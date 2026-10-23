@@ -1,42 +1,46 @@
-import { AbsoluteFill } from "remotion";
-import { TransitionSeries, linearTiming } from "@remotion/transitions";
-import { fade } from "@remotion/transitions/fade";
+import { AbsoluteFill, Sequence } from "remotion";
 import { fontFamily } from "./theme.js";
-import { Background } from "./ui.jsx";
-import { Intro } from "./scenes/Intro.jsx";
-import { Attendance } from "./scenes/Attendance.jsx";
-import { Fees } from "./scenes/Fees.jsx";
-import { Parent } from "./scenes/Parent.jsx";
-import { MapScene } from "./scenes/MapScene.jsx";
-import { Outro } from "./scenes/Outro.jsx";
+import { Grain, Iris } from "./fx.jsx";
+import { Hook } from "./scenes/Hook.jsx";
+import { Eye } from "./scenes/Eye.jsx";
+import { Attend } from "./scenes/Attend.jsx";
+import { Money } from "./scenes/Money.jsx";
+import { Parents } from "./scenes/Parents.jsx";
+import { Radar } from "./scenes/Radar.jsx";
+import { Wall } from "./scenes/Wall.jsx";
+import { End } from "./scenes/End.jsx";
 
 export const FPS = 30;
-const CROSS = 12; // frames each cross-fade overlaps
+export const DURATION = 900; // 30s. Cuts land on 120 BPM beats (every 15 frames).
 
-// Scene lengths include the overlap, so the cut lands on the storyboard times.
+// [scene, start, length, wipe origin]. Later scenes sit on top and open with a circle wipe
+// over the scene underneath, so each one overlaps the previous by 14 frames.
 const SCENES = [
-  [Intro, 72], // 0 to 2s
-  [Attendance, 102], // 2 to 5s
-  [Fees, 102], // 5 to 8s
-  [Parent, 102], // 8 to 11s
-  [MapScene, 72], // 11 to 13s
-  [Outro, 60], // 13 to 15s
+  [Hook, 0, 120],
+  [Eye, 120, 100],
+  [Attend, 206, 130, ["50%", "50%"]], // opens out of the pupil
+  [Money, 322, 134, ["30%", "75%"]],
+  [Parents, 442, 134, ["70%", "30%"]],
+  [Radar, 562, 134, ["64%", "52%"]],
+  [Wall, 682, 104, ["50%", "50%"]],
+  [End, 780, 120],
 ];
-
-export const DURATION = SCENES.reduce((t, [, d]) => t + d, 0) - CROSS * (SCENES.length - 1); // 450 = 15s
 
 export function Video() {
   return (
-    <AbsoluteFill style={{ fontFamily }}>
-      <Background />
-      <TransitionSeries>
-        {SCENES.flatMap(([Scene, d], i) => [
-          <TransitionSeries.Sequence key={`s${i}`} durationInFrames={d}>
+    <AbsoluteFill style={{ fontFamily, background: "#070a2b" }}>
+      {SCENES.map(([Scene, from, len, wipe], i) => (
+        <Sequence key={i} from={from} durationInFrames={len}>
+          {wipe ? (
+            <Iris x={wipe[0]} y={wipe[1]}>
+              <Scene />
+            </Iris>
+          ) : (
             <Scene />
-          </TransitionSeries.Sequence>,
-          i < SCENES.length - 1 && <TransitionSeries.Transition key={`t${i}`} presentation={fade()} timing={linearTiming({ durationInFrames: CROSS })} />,
-        ]).filter(Boolean)}
-      </TransitionSeries>
+          )}
+        </Sequence>
+      ))}
+      <Grain />
     </AbsoluteFill>
   );
 }
