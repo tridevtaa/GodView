@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "scripts": {
     "studio": "remotion studio src/index.jsx",
-    "render": "npm run render:wide && npm run render:tall",
+    "audio": "node scripts/make-audio.mjs",
+    "render": "npm run audio && npm run render:wide && npm run render:tall",
     "render:wide": "remotion render src/index.jsx Wide out/godview-16x9.mp4",
     "render:tall": "remotion render src/index.jsx Tall out/godview-9x16.mp4",
     "still": "remotion still src/index.jsx"
