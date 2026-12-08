@@ -1005,6 +1005,13 @@ export async function setConcession(invoiceId, amount, reason) {
   );
 }
 
+// Creates a student's dues for a session from the fee structure (class and
+// bus stop), from this month on; dues already there are kept. Returns how
+// many were made. New admissions get these by themselves.
+export async function makeStudentDues(studentId, sessionId) {
+  return must(await supabase.rpc("make_student_dues", { p_student: studentId, p_session: sessionId }));
+}
+
 // A student's transport concession for a session: { value, kind, reason },
 // or null. kind: "amount" (₹ off each transport due) or "percent".
 export async function transportConcession(studentId, sessionId) {

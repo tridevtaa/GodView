@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { addMiscCharge, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, setTransportConcession, studentLedger, transportConcession } from "../data/api.js";
+import { addMiscCharge, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, makeStudentDues, setTransportConcession, studentLedger, transportConcession } from "../data/api.js";
 import { METHODS, rupees } from "../data/money.js";
 import PaymentHistory from "./PaymentHistory.jsx";
 import Receipt from "./Receipt.jsx";
@@ -131,7 +131,11 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
       {yearDues.length > 0 ? (
         <FeeTypes yearDues={yearDues} toneOf={toneOf} todayStr={todayStr} person={person} canEdit={canEdit} picked={picked} onPick={pick} onChanged={changed} />
       ) : (
-        <p className="row-sub fees2-empty">No dues yet. Set up the fee structure in Fees and create the dues for the session.</p>
+        <NoDues canEdit={canEdit && sid === sessionId} onMake={async () => {
+          const made = await makeStudentDues(person.id, sessionId);
+          await changed();
+          return made;
+        }} />
       )}
 
       {sid && (person.uses_bus || yearDues.some((d) => isTransport(d.head_name))) && (
@@ -749,6 +753,38 @@ function TransportConcession({ person, sessionId, canEdit, onChanged }) {
         {error && <span className="field-error">{error}</span>}
       </div>
     </section>
+  );
+}
+
+// No dues this year: a fee editor makes them from the fee structure (for
+// students admitted before admissions made their own dues).
+function NoDues({ canEdit, onMake }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function make() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const made = await onMake();
+      if (!made) setMsg("Nothing to add: the fee structure has no fee for this class or bus stop yet.");
+    } catch (err) {
+      setMsg(err?.code === "PGRST202" ? "The latest database update needs to be applied first." : "Couldn’t create the dues. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="fees2-empty">
+      <p className="row-sub">No dues yet for this year.</p>
+      {canEdit ? (
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={make}>
+          {busy ? "Creating…" : "Create this year’s dues"}
+        </button>
+      ) : (
+        <p className="row-sub">Set up the fee structure in Fees and create the dues for the session.</p>
+      )}
+      {msg && <p className="row-sub">{msg}</p>}
+    </div>
   );
 }
 
