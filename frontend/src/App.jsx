@@ -807,7 +807,7 @@ export default function App() {
   });
   const screenNow = {
     homework: { attendance: "attendance", homework: "homework", syllabus: "syllabus", results: "marks" }[academicsView],
-    fees: { overview: "fees", collection: "collection", class: "class-report", structure: "structure", log: "payment-log" }[feesView],
+    fees: { overview: "fees", collection: "collection", class: "class-report", dues: "dues-report", structure: "structure", log: "payment-log" }[feesView],
     calendar: { calendar: "calendar", datesheet: "datesheet", timetable: "timetable", notices: "notices" }[plannerView],
   }[mode];
   const bigLinks = (section, names = {}) => screens.filter((s) => s.section === section).map((s) => [names[s.key] ?? s.label, () => switchMode(s.key), { current: s.key === screenNow }]);
@@ -831,7 +831,7 @@ export default function App() {
       ],
       columns: screens.some((s) => s.key === "admissions") && perms.admissions >= 2 && !viewOnly ? [{ title: "Quick actions", links: [["New enquiry", () => runAction("enquiry")]] }] : [],
     },
-    fees: { big: bigLinks("fees", { fees: "Overview", "class-report": "Class-wise", collection: "Report", structure: "Structure", "payment-log": "Payment log" }), columns: [actions("fee", "bulk")] },
+    fees: { big: bigLinks("fees", { fees: "Overview", "class-report": "Class-wise", "dues-report": "Month-wise dues", collection: "Report", structure: "Structure", "payment-log": "Payment log" }), columns: [actions("fee", "bulk")] },
     academics: { big: bigLinks("academics"), columns: [actions("attendance", "homework", "result")] },
     planner: { big: bigLinks("planner"), columns: [actions("event", "datesheet", "notice")] },
     requests: {

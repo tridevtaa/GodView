@@ -1005,6 +1005,76 @@ export async function setConcession(invoiceId, amount, reason) {
   );
 }
 
+// A student's transport concession for a session: { value, kind, reason },
+// or null. kind: "amount" (₹ off each transport due) or "percent".
+export async function transportConcession(studentId, sessionId) {
+  const { data, error } = await supabase
+    .from("student_enrolments")
+    .select("transport_concession, transport_concession_kind, transport_concession_reason")
+    .eq("student_id", studentId)
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.transport_concession ? { value: Number(data.transport_concession), kind: data.transport_concession_kind, reason: data.transport_concession_reason ?? "" } : null;
+}
+
+// Sets it (value 0 removes it) and puts it on the unpaid transport dues.
+// Errors: "concession-reason" (no remark). Returns how many dues changed.
+export async function setTransportConcession(studentId, sessionId, kind, value, reason) {
+  return must(
+    await supabase.rpc("set_transport_concession", {
+      p_student: studentId,
+      p_session: sessionId,
+      p_kind: kind,
+      p_value: Number(value) || 0,
+      p_reason: reason?.trim() || null,
+    })
+  );
+}
+
+// Fees > Month-wise dues: what each student still owes on dues due by the
+// end of `month` ("YYYY-MM"), arrears and old balances included, split into
+// transport and the rest. Returns [{ student_id, tuition, transport }].
+export async function duesUpTo(schoolId, sessionId, month) {
+  const [y, m] = month.split("-").map(Number);
+  const end = `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, "0")}`;
+  const [heads, stopLines, rows] = await Promise.all([
+    must(await supabase.from("fee_heads").select("id, name").eq("school_id", schoolId)),
+    must(await supabase.from("fee_schedule").select("head_id").eq("session_id", sessionId).not("stop_id", "is", null)),
+    all(() =>
+      supabase
+        .from("fee_invoice_balances")
+        .select("id, student_id, head_id, balance")
+        .eq("school_id", schoolId)
+        .eq("session_id", sessionId)
+        .or(`due_date.is.null,due_date.lte.${end}`)
+        .gt("balance", 0.009)
+        .order("id")
+    ),
+  ]);
+  const transport = new Set([...heads.filter((h) => /transport|\bbus\b|\bvan\b|conveyance/i.test(h.name)).map((h) => h.id), ...stopLines.map((l) => l.head_id)]);
+  const by = new Map();
+  for (const r of rows) {
+    if (!by.has(r.student_id)) by.set(r.student_id, { student_id: r.student_id, tuition: 0, transport: 0 });
+    by.get(r.student_id)[transport.has(r.head_id) ? "transport" : "tuition"] += Number(r.balance);
+  }
+  return [...by.values()];
+}
+
+// ------------------------------------------------------------- siblings ---
+
+export async function listSiblings(studentId) {
+  return must(await supabase.rpc("student_siblings", { p_student: studentId })).map((r) => (typeof r === "string" ? r : r.student_siblings));
+}
+
+export async function linkSibling(studentId, otherId) {
+  must(await supabase.rpc("link_sibling", { p_student: studentId, p_other: otherId }));
+}
+
+export async function unlinkSibling(studentId) {
+  must(await supabase.rpc("unlink_sibling", { p_student: studentId }));
+}
+
 // Every concession in a session, with its remark (Fees > Class-wise).
 export async function sessionConcessions(sessionId) {
   return all(() =>

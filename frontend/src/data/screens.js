@@ -13,6 +13,7 @@ export const SCREEN_AT = {
   marks: ["homework", "results"],
   collection: ["fees", "collection"],
   "class-report": ["fees", "class"],
+  "dues-report": ["fees", "dues"],
   structure: ["fees", "structure"],
   "payment-log": ["fees", "log"],
   calendar: ["calendar", "calendar"],
@@ -50,6 +51,7 @@ export function listScreens({ isAdmin, isOwner, leads, seesAttendance, canWrite,
             : [
                 { key: "collection", label: "Collection report", icon: "chart", section: "fees", words: "fee collected payments modes cash" },
                 { key: "class-report", label: "Class-wise report", icon: "table", section: "fees", words: "fee dues concession collected" },
+                { key: "dues-report", label: "Month-wise dues", icon: "file", section: "fees", words: "fee dues pending defaulters month tuition transport download list father contact" },
               ]),
         ]
       : []),
