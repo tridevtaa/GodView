@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { addMiscCharge, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, studentLedger } from "../data/api.js";
+import { addMiscCharge, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, setTransportConcession, studentLedger, transportConcession } from "../data/api.js";
 import { METHODS, rupees } from "../data/money.js";
 import PaymentHistory from "./PaymentHistory.jsx";
 import Receipt from "./Receipt.jsx";
@@ -132,6 +132,10 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
         <FeeTypes yearDues={yearDues} toneOf={toneOf} todayStr={todayStr} person={person} canEdit={canEdit} picked={picked} onPick={pick} onChanged={changed} />
       ) : (
         <p className="row-sub fees2-empty">No dues yet. Set up the fee structure in Fees and create the dues for the session.</p>
+      )}
+
+      {sid && (person.uses_bus || yearDues.some((d) => isTransport(d.head_name))) && (
+        <TransportConcession person={person} sessionId={sid} canEdit={canEdit} onChanged={changed} />
       )}
 
       {canEdit && sid && (
@@ -606,6 +610,144 @@ function EarlierYears({ dues, heads, toneOf, todayStr, picked, onPick, canEdit, 
             <Icon name="plus" size={13} /> {dues.length ? "Add more pending" : "Add pending from last year"}
           </button>
         ))}
+    </section>
+  );
+}
+
+// A concession on the student's transport fee for the whole year: ₹ off
+// each transport due, or a percentage. It goes on the unpaid transport dues
+// now and on ones created later; dues with a payment keep what they had.
+function TransportConcession({ person, sessionId, canEdit, onChanged }) {
+  const [current, setCurrent] = useState(undefined); // undefined: loading
+  const [editing, setEditing] = useState(false);
+  const [kind, setKind] = useState("amount");
+  const [value, setValue] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    let stale = false;
+    transportConcession(person.id, sessionId).then(
+      (c) => !stale && setCurrent(c),
+      () => !stale && setCurrent(null)
+    );
+    return () => {
+      stale = true;
+    };
+  }, [person.id, sessionId]);
+
+  if (current === undefined || (!current && !canEdit)) return null;
+
+  const open = () => {
+    setKind(current?.kind ?? "amount");
+    setValue(current ? String(current.value) : "");
+    setReason(current?.reason ?? "");
+    setError("");
+    setNote("");
+    setEditing(true);
+  };
+  const v = n(value);
+  const bad = v <= 0 || (kind === "percent" && v > 100);
+
+  async function save(next, e) {
+    e?.preventDefault();
+    if (next.value > 0 && !next.reason.trim()) return setError("Add a remark saying why.");
+    setBusy(true);
+    setError("");
+    try {
+      const count = await setTransportConcession(person.id, sessionId, next.kind, next.value, next.reason);
+      setCurrent(next.value > 0 ? { kind: next.kind, value: next.value, reason: next.reason.trim() } : null);
+      setEditing(false);
+      setNote(count ? `${count} unpaid transport ${count === 1 ? "due" : "dues"} updated.` : "No unpaid transport dues to change right now.");
+      await onChanged();
+    } catch (err) {
+      setError(
+        err?.message === "concession-reason"
+          ? "Add a remark saying why."
+          : err?.code === "PGRST202"
+            ? "The latest database update needs to be applied first."
+            : "Couldn’t save the concession. Try again."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const what = current && (current.kind === "percent" ? `${current.value}% off` : `${rupees(current.value)} off`);
+  return (
+    <section className="fees2-block">
+      <div className="fees2-card fees2-type tone-amber tc-card">
+        <div className="fees2-type-head">
+          <i className="fees2-tone" aria-hidden="true" />
+          <div className="fees2-head-main">
+            <strong>Transport concession</strong>
+            <span className="row-sub">{current ? `${what} every transport due this year` : "None. Give one to take ₹ or % off every transport due this year."}</span>
+            {current?.reason && (
+              <span className="fees2-remark">
+                <Icon name="note" size={13} />
+                {current.reason}
+              </span>
+            )}
+            {note && <span className="row-sub">{note}</span>}
+          </div>
+        </div>
+        {canEdit && !editing && (
+          <div className="tc-actions">
+            <button type="button" className="link-btn" onClick={open}>
+              {current ? "Change concession" : "Give transport concession"}
+            </button>
+            {current && (
+              <button type="button" className="link-btn is-danger" disabled={busy} onClick={() => save({ kind: current.kind, value: 0, reason: "" })}>
+                {busy ? "Removing…" : "Remove"}
+              </button>
+            )}
+          </div>
+        )}
+        {editing && (
+          <form className="tc-form" onSubmit={(e) => !bad && save({ kind, value: v, reason }, e)}>
+            <span className="tc-kind" role="group" aria-label="Concession in">
+              <button type="button" className={kind === "amount" ? "is-on" : ""} onClick={() => setKind("amount")}>
+                ₹ off
+              </button>
+              <button type="button" className={kind === "percent" ? "is-on" : ""} onClick={() => setKind("percent")}>
+                % off
+              </button>
+            </span>
+            <input
+              className="input input-num"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max={kind === "percent" ? 100 : undefined}
+              step="any"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              placeholder={kind === "percent" ? "e.g. 50" : "e.g. 200"}
+              aria-label={kind === "percent" ? "Percent off each transport due" : "Rupees off each transport due"}
+              autoFocus
+            />
+            <input
+              className="input tc-reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              maxLength={160}
+              placeholder="Remark (required), e.g. Staff ward"
+              aria-label="Why the concession is given"
+              required
+            />
+            <button className="btn btn-primary btn-sm" disabled={busy || bad || !reason.trim()}>
+              {busy ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className="link-btn" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+            {kind === "percent" && v > 100 && <span className="field-error">Can’t be more than 100%.</span>}
+          </form>
+        )}
+        {error && <span className="field-error">{error}</span>}
+      </div>
     </section>
   );
 }

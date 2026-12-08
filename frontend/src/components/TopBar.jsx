@@ -314,6 +314,7 @@ const MORE_TONE = {
   transport: "orange",
   collection: "green",
   "class-report": "teal",
+  "dues-report": "pink",
   structure: "amber",
 };
 

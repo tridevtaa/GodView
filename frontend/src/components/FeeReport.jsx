@@ -4,6 +4,7 @@ import { feeCollection, listSessions } from "../data/api.js";
 import { downloadCsv } from "../data/exportCsv.js";
 import { METHODS, rupees } from "../data/money.js";
 import FeeClassReport, { Concessions } from "./FeeClassReport.jsx";
+import FeeDuesReport from "./FeeDuesReport.jsx";
 import StatCards from "./StatCards.jsx";
 import { classOf } from "./StudentPicker.jsx";
 import Icon from "./Icon.jsx";
@@ -23,7 +24,7 @@ const dayName = (d) => {
 const SHOW = 100;
 
 export default function FeeReport({ view, ...props }) {
-  return view === "class" ? <FeeClassReport {...props} /> : <Collection {...props} />;
+  return view === "class" ? <FeeClassReport {...props} /> : view === "dues" ? <FeeDuesReport {...props} /> : <Collection {...props} />;
 }
 
 // Collection: the money received in a period, day by day. The period and modes

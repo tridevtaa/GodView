@@ -24508,3 +24508,151 @@ button.hc-card:hover .hc-value {
   font-size: 11.5px;
   opacity: 0.75;
 }
+
+/* Fees > Month-wise dues */
+.md-controls {
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.md-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.md-download {
+  margin-left: auto;
+}
+
+.md-scroll {
+  overflow-x: auto;
+}
+
+.md-table td,
+.md-table th {
+  white-space: nowrap;
+}
+
+.md-table .md-num {
+  text-align: right;
+}
+
+.md-table .md-total {
+  font-weight: 600;
+}
+
+.md-table tfoot td {
+  border-top: 2px solid var(--border);
+}
+
+/* Fees tab: a transport concession set once for the year */
+.tc-card .tc-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.tc-card .tc-form .input-num {
+  width: 110px;
+}
+
+.tc-card .tc-form .tc-reason {
+  flex: 1 1 220px;
+}
+
+.tc-kind {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.tc-kind button {
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tc-kind button.is-on {
+  background: var(--brand);
+  color: #fff;
+}
+
+.tc-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+/* Student profile: siblings */
+.sib-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.sib-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sib-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sib-open strong {
+  color: var(--brand);
+}
+
+.sib-add {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.sib-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.sib-results button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sib-results button:hover {
+  background: color-mix(in srgb, var(--brand) 6%, transparent);
+}

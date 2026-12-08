@@ -129,7 +129,7 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
     <div className="page-header">
       <div>
         <div className="page-meta">
-          <h1 className="page-title">{{ overview: "Overview", collection: "Report", class: "Class-wise", structure: "Fee structure", log: "Payment log" }[tab]}</h1>
+          <h1 className="page-title">{{ overview: "Overview", collection: "Report", class: "Class-wise", dues: "Month-wise dues", structure: "Fee structure", log: "Payment log" }[tab]}</h1>
           {pastSession && <span className="badge badge-neutral">Session {session.name}</span>}
         </div>
       </div>
@@ -163,7 +163,7 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
       </>
     );
 
-  if (tab === "collection" || tab === "class") return <FeeReport view={tab} school={school} session={session} students={students} header={headerWith} onOpenStudent={onOpenStudent} />;
+  if (tab === "collection" || tab === "class" || tab === "dues") return <FeeReport view={tab} school={school} role={role} session={session} students={students} header={headerWith} onOpenStudent={onOpenStudent} />;
 
   if (isOwner && tab === "log") return <PaymentLog school={school} header={headerWith} />;
 
