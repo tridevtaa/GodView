@@ -46,7 +46,7 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
   const [transportScope, setTransportScope] = useState("now"); // "now" | "all"
   const [transportRoute, setTransportRoute] = useState(null);
   // Premium: the AI card above the charts, and short lines by the figures
-  const ins = useInsights(school, "fees", (role === "owner" || role === "admin" || role === "principal") && !pastSession);
+  const ins = useInsights(school, "fees", (role === "owner" || role === "admin" || role === "principal" || role === "accountant") && !pastSession);
   // Transport dues on their own (the Overview's Transport tile and list)
   const transport = useTransportPending(school, tab === "overview" ? session : null, students, refreshAt);
 

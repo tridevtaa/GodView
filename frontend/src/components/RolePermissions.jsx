@@ -8,6 +8,7 @@ import Icon from "./Icon.jsx";
 const ROLES = [
   ["admin", "Admin"],
   ["principal", "Principal"],
+  ["accountant", "Accountant"],
   ["teacher", "Teacher"],
 ];
 const LEVELS = [

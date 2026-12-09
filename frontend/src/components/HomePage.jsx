@@ -23,10 +23,11 @@ const dayLabel = (d, todayIso) => (d <= todayIso ? "Today" : new Date(`${d}T12:0
 // Sundays and calendar holidays are days off: no attendance to chase.
 export default function HomePage({ school, role, students, loading, session, today, pendingCount, actions = [], onAction, onGo, onNeed }) {
   const isAdmin = role === "owner" || role === "admin";
-  const leads = isAdmin || role === "principal";
+  const isAccountant = role === "accountant";
+  const leads = isAdmin || role === "principal" || isAccountant;
   const isOwner = role === "owner";
   const perms = usePerms();
-  const seesFees = isAdmin && perms.fees >= 1;
+  const seesFees = (isAdmin || isAccountant) && perms.fees >= 1;
   const seesAtt = leads ? perms.attendance >= 1 : Boolean(today);
   const go = (to) => () => onGo(to);
   // Quick actions show on computers; phones have the + beside search
@@ -134,13 +135,14 @@ export default function HomePage({ school, role, students, loading, session, tod
     action: !leads && !today?.marked && !dayOff ? "Take attendance" : "Open register",
     onClick: go("attendance"),
   };
-  const focus = seesFees
-    ? [
-        { key: "fees", label: "Fees remaining", value: loading ? undefined : rupeesShort(due), action: "View fees", onClick: go("fees") },
-        docsSeg,
-        resultsSeg,
-      ]
-    : leads
+  const feesSeg = { key: "fees", label: "Fees remaining", value: loading ? undefined : rupeesShort(due), action: "View fees", onClick: go("fees") };
+  // Accountants: fees only, what's left and who's late
+  const overdueSeg = { key: "overdue", label: "Overdue", value: loading ? undefined : pl(overdue, "student"), action: "See who owes", onClick: go("fees") };
+  const focus = isAccountant
+    ? seesFees ? [feesSeg, overdueSeg] : []
+    : seesFees
+      ? [feesSeg, docsSeg, resultsSeg]
+      : leads
       ? [seesAtt && attSeg, resultsSeg, perms.students >= 1 ? docsSeg : { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean)
       : [seesAtt && attSeg, resultsSeg, { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean);
 
@@ -270,7 +272,7 @@ export default function HomePage({ school, role, students, loading, session, tod
       {wide && <QuickActions actions={actions} onAction={onAction} />}
 
       {role !== "owner" && <CheckInCard schoolId={school.id} />}
-      <NotifyPrompt text="Get notified when parents write." />
+      {!isAccountant && <NotifyPrompt text="Get notified when parents write." />}
 
       <div className={`hc-bento ${seesFees ? "is-office" : "is-staff"}${latest.length ? " has-notices" : ""}${focus.length < 3 ? " has-two" : ""}`}>
         {focus.map((f, i) => (

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { savePhoto } from "../data/photos.js";
-import { attendanceMonth, listAssignments, listResults, staffDocumentsFor, staffDocumentUrl, studentDocumentUrl, updateStudent, uploadStudentDocument } from "../data/api.js";
-import { idText } from "./Designation.jsx";
+import { addMember, attendanceMonth, listAssignments, memberRoleFor, listResults, staffDocumentsFor, staffDocumentUrl, studentDocumentUrl, updateStudent, uploadStudentDocument } from "../data/api.js";
+import { idText, roleFor } from "./Designation.jsx";
+import RolePicker, { ROLE_LABEL } from "./RolePicker.jsx";
+import { LeavingSection, isLeaving } from "./StaffLeaving.jsx";
 import ProfileEdit from "./ProfileEdit.jsx";
 import DeletePerson from "./DeletePerson.jsx";
 import Chat, { useBackToClose } from "./Chat.jsx";
@@ -228,6 +230,69 @@ const ADDRESS_PROOF_LABEL = { aadhaar: "Aadhaar card", pan: "PAN card", dl: "Dri
 // joined that way — owners and admins only, unlike the student documents
 // above, which anyone who can see that student also sees. Nothing shows for
 // staff added directly (no request), or once there's truly nothing on file.
+// Owner: whether this staff member can sign in, and if not, give them
+// access with a role (their staff profile and the login join by email).
+function StaffAccess({ schoolId, person }) {
+  const email = String(person.email).trim().toLowerCase();
+  const [role, setRole] = useState(undefined); // undefined: loading, null: no access
+  const [pick, setPick] = useState(() => roleFor(`${person.designation ?? ""} ${person.department ?? ""}`));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    setRole(undefined);
+    memberRoleFor(schoolId, email).then(
+      (r) => live && setRole(r),
+      () => live && setRole(undefined)
+    );
+    return () => {
+      live = false;
+    };
+  }, [schoolId, email]);
+
+  async function give() {
+    setBusy(true);
+    setError("");
+    try {
+      await addMember(schoolId, email, pick, { full_name: person.name ?? "", designation: person.designation ?? "", phone: person.phone ?? "" });
+      setRole(pick);
+    } catch {
+      setError("Couldn’t give access. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (role === undefined) return null;
+  return (
+    <section className="profile-group profile-facts g-access">
+      <h3 className="facts-title">App access</h3>
+      {role ? (
+        <ul className="facts">
+          <li>
+            <span className="fact-icon is-pic" aria-hidden="true">
+              <img src="/icons/3d/door.png" alt="" width="34" height="34" loading="lazy" decoding="async" />
+            </span>
+            <span className="fact-text">
+              <span className="fact-value">{ROLE_LABEL[role] ?? role}</span>
+              <span className="fact-label">Can sign in</span>
+            </span>
+          </li>
+        </ul>
+      ) : (
+        <div className="staff-access-give">
+          <span className="fact-label">Can’t sign in yet</span>
+          <RolePicker value={pick} onChange={setPick} disabled={busy} className="select select-sm" />
+          <button type="button" className="btn btn-primary btn-sm" onClick={give} disabled={busy}>
+            Give access
+          </button>
+          {error && <p className="field-error">{error}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function StaffDocuments({ schoolId, email }) {
   const [request, setRequest] = useState(null); // null = still loading
   const [opening, setOpening] = useState("");
@@ -409,7 +474,7 @@ function StudentStatus({ person, sessionId, onUpdate }) {
   );
 }
 
-function StudentHero({ person, mode, school, schoolId, sessionId, routes, isAdmin, canEdit, canWrite, editing, callNo, onEdit, onDelete, onUpdate, onTab }) {
+function StudentHero({ person, mode, school, schoolId, sessionId, routes, isAdmin, chats = true, canEdit, canWrite, editing, callNo, onEdit, onDelete, onUpdate, onTab }) {
   const [att, setAtt] = useState(null);
   const [result, setResult] = useState(null);
   const teachers = useClassTeachers(person.id, sessionId);
@@ -519,9 +584,11 @@ function StudentHero({ person, mode, school, schoolId, sessionId, routes, isAdmi
         {!editing && (
           <div className="ig-actions">
             {/* Messages with the parents, beside the other ways to reach them */}
-            <button className="ig-act ig-act-msg" onClick={() => onTab("messages")} aria-label="Messages" title="Messages">
-              <Icon name="message" size={18} />
-            </button>
+            {chats && (
+              <button className="ig-act ig-act-msg" onClick={() => onTab("messages")} aria-label="Messages" title="Messages">
+                <Icon name="message" size={18} />
+              </button>
+            )}
             {callNo && (
               <a className="ig-act" href={`tel:${callNo}`} aria-label="Call parent" title="Call parent">
                 <Icon name="phone" size={18} />
@@ -652,7 +719,9 @@ function GenderMark({ gender }) {
 // canWrite: photos, notes and results (anyone who can see the student, current session)
 // A student's or employee's profile. Students open as a full page (asPage),
 // with a back bar and previous/next; employees as a pop-up.
-export default function ProfileModal({ person, mode, initialTab = "details", school, schoolId, sessionId, me, isAdmin, isOwner = false, canEdit, canWrite, onUpdate, onDeleted, onFeesChanged, onClose, routes = [], asPage = false, students = [], onOpenStudent }) {
+// accountant: the office view for fees, without parent chats, results or
+// the parents panel (those stay with the office and teachers).
+export default function ProfileModal({ person, mode, initialTab = "details", school, schoolId, sessionId, me, isAdmin, accountant = false, isOwner = false, canEdit, canWrite, onUpdate, onDeleted, onFeesChanged, onClose, routes = [], asPage = false, students = [], onOpenStudent }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState(initialTab);
@@ -705,8 +774,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
     ["details", "Details"],
     ...(isAdmin && (perms.fees >= 1 || perms.transport >= 1) ? [["fees", "Fees"]] : []),
     // On the full page, Messages is a button beside Call instead
-    ...(asPage ? [] : [["messages", "Messages"]]),
-    ["results", "Results"],
+    ...(asPage || accountant ? [] : [["messages", "Messages"]]),
+    ...(accountant ? [] : [["results", "Results"]]),
     ...(isAdmin && isStudent && perms.certificates >= 1 ? [["certificates", "Certificates"]] : []),
   ];
 
@@ -726,6 +795,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
             sessionId={sessionId}
             routes={routes}
             isAdmin={isAdmin}
+            chats={!accountant}
             canEdit={canEdit}
             canWrite={canWrite}
             editing={editing}
@@ -742,7 +812,11 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
             <div className="ig-head">
               <div>
                 {/* Account status, on top */}
-                <span className={`staff-status is-${person.status || "active"}`}>{{ active: "Active", inactive: "Inactive", left: "Left" }[person.status || "active"]}</span>
+                {isLeaving(person) ? (
+                  <span className="staff-status is-leaving">Leaving {new Date(`${person.left_on}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span>
+                ) : (
+                  <span className={`staff-status is-${person.status || "active"}`}>{{ active: "Active", inactive: "Inactive", left: "Left" }[person.status || "active"]}</span>
+                )}
                 <h2 className="ig-name">{person.name}</h2>
                 <p className="ig-id">{[person.ref_no, person.designation, person.department].filter(Boolean).join(" · ")}</p>
               </div>
@@ -867,8 +941,10 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
               {isStudent && <StudentSiblings person={person} students={students} canEdit={canEdit && isAdmin && perms.students >= 2} onOpenStudent={onOpenStudent} />}
               {isStudent && <StudentClass person={person} sessionId={sessionId} students={students} onOpenStudent={onOpenStudent} />}
               {isStudent && (!isAdmin || perms.students >= 1) && <StudentDocuments person={person} schoolId={schoolId} sessionId={sessionId} canEdit={canEdit && perms.students >= 2} onUpdate={onUpdate} />}
+              {!isStudent && isOwner && person.email && person.status !== "left" && <StaffAccess schoolId={schoolId} person={person} />}
               {!isStudent && isAdmin && perms.staff >= 1 && person.email && <StaffDocuments schoolId={schoolId} email={person.email} />}
-              {isStudent && isAdmin && perms.students >= 1 && (
+              {!isStudent && isAdmin && perms.staff >= 1 && <LeavingSection person={person} canManage={perms.staff >= 2 && canEdit} onUpdate={onUpdate} />}
+              {isStudent && isAdmin && !accountant && perms.students >= 1 && (
                 <section className="profile-group profile-facts g-parents">
                   <StudentParents person={person} canEdit={canEdit} />
                 </section>
