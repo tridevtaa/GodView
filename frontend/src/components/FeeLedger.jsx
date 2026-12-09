@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { addMiscCharge, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, makeStudentDues, setTransportConcession, studentLedger, transportConcession } from "../data/api.js";
+import { addMiscCharge, applyFeeCredit, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, makeStudentDues, setTransportConcession, studentLedger, transportConcession } from "../data/api.js";
 import { METHODS, rupees } from "../data/money.js";
 import PaymentHistory from "./PaymentHistory.jsx";
 import Receipt from "./Receipt.jsx";
@@ -74,6 +74,8 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
   const dueNow = open.filter((d) => !d.due_date || d.due_date <= todayStr).reduce((t, d) => t + n(d.balance), 0);
   const later = open.filter((d) => d.due_date && d.due_date > todayStr).reduce((t, d) => t + n(d.balance), 0);
   const pickedDues = open.filter((d) => picked.has(d.id));
+  // Money in that isn't set against any due
+  const credit = payments.filter((p) => p.status === "success").reduce((t, p) => t + n(p.amount) - (p.allocations ?? []).reduce((u, a) => u + n(a.amount), 0), 0);
   const pickedTotal = pickedDues.reduce((t, d) => t + n(d.balance), 0);
 
   return (
@@ -107,6 +109,8 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
           }}
         />
       )}
+
+      {canEdit && credit > 0.009 && open.length > 0 && <UnusedCredit credit={credit} onUse={async () => (await applyFeeCredit(person.id), await changed())} />}
 
       {canEdit && open.length > 0 && picked.size === 0 && <p className="row-sub fees2-hint">Tick the circles to collect particular months.</p>}
 
@@ -788,6 +792,32 @@ function NoDues({ canEdit, onMake }) {
   );
 }
 
+function UnusedCredit({ credit, onUse }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function use() {
+    setBusy(true);
+    setError("");
+    try {
+      await onUse();
+    } catch (err) {
+      setError(err?.code === "PGRST202" ? "The latest database update needs to be applied first." : "Couldn’t do that. Try again.");
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="callout fees2-credit">
+      <span>
+        <strong>{rupees(credit)} received but not set against any due.</strong> Use it to pay the open dues, oldest first.
+      </span>
+      <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={use}>
+        {busy ? "Applying…" : "Use for dues"}
+      </button>
+      {error && <span className="field-error">{error}</span>}
+    </div>
+  );
+}
+
 function StatusDot({ status, part }) {
   return (
     <span className={`fees2-dot is-${status}${part ? " is-part" : ""}`} aria-hidden="true">
@@ -803,10 +833,14 @@ function FeeLine({ due, tone, showLabel = false, canEdit, onChanged }) {
   const [reason, setReason] = useState(due.concession_reason ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const settled = n(due.balance) <= 0;
+  // The most it can be: whatever hasn't been paid (part-paid dues too, so a
+  // leftover can be written off)
+  const most = Math.max(0, n(due.amount) - n(due.paid));
   // A concession needs a remark; taking it back to 0 doesn't
   const needsReason = n(value) > 0 && !reason.trim();
-  const tooMuch = n(value) > n(due.amount);
+  const tooMuch = n(value) > most;
 
   async function save(e) {
     e.preventDefault();
@@ -860,8 +894,13 @@ function FeeLine({ due, tone, showLabel = false, canEdit, onChanged }) {
           <form className="concession-edit concession-form" onSubmit={save}>
             <label className="concession-amount">
               <span className="row-sub">Concession ₹</span>
-              <input className="input input-num" type="number" inputMode="decimal" min="0" max={due.amount} value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+              <input className="input input-num" type="number" inputMode="decimal" min="0" max={most} step="any" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
             </label>
+            {n(value) !== most && (
+              <button type="button" className="link-btn" onClick={() => setValue(String(most))} title="Write off everything still unpaid on this due">
+                Clear the rest ({rupees(most - n(due.concession))})
+              </button>
+            )}
             <input
               className="input concession-reason"
               value={reason}
@@ -879,23 +918,35 @@ function FeeLine({ due, tone, showLabel = false, canEdit, onChanged }) {
                 Cancel
               </button>
             </span>
-            {tooMuch && <span className="field-error">Can’t be more than {rupees(due.amount)}.</span>}
+            {tooMuch && <span className="field-error">Can’t be more than {rupees(most)}{n(due.paid) > 0 ? ` (${rupees(due.paid)} is already paid)` : ""}.</span>}
             {error && <span className="field-error">{error}</span>}
           </form>
         )}
       </div>
       <div className="fees2-fee-side">
         <strong className={settled ? "is-paid" : ""}>{settled ? "Paid" : rupees(due.balance)}</strong>
-        {canEdit && n(due.paid) === 0 && !settled && !editing && (
+        {canEdit && (!settled || n(due.concession) > 0) && !editing && (
           <button className="link-btn" onClick={() => setEditing(true)}>
-            {n(due.concession) > 0 ? "Change concession" : "Give concession"}
+            {n(due.concession) > 0 ? "Change concession" : n(due.paid) > 0 ? "Concession / clear the rest" : "Give concession"}
           </button>
         )}
-        {canEdit && isMisc(due) && n(due.paid) === 0 && !editing && (
-          <button className="link-btn is-danger" disabled={busy} onClick={remove}>
-            {busy ? "Removing…" : "Remove charge"}
-          </button>
-        )}
+        {/* A due with nothing paid can be taken off (one made by mistake) */}
+        {canEdit && n(due.paid) === 0 && !editing &&
+          (confirmRemove ? (
+            <span className="cancel-confirm">
+              <span className="row-sub">Remove this due?</span>
+              <button className="link-btn is-danger" disabled={busy} onClick={remove}>
+                {busy ? "Removing…" : "Remove"}
+              </button>
+              <button className="link-btn" onClick={() => setConfirmRemove(false)}>
+                Keep
+              </button>
+            </span>
+          ) : (
+            <button className="link-btn is-danger" disabled={busy} onClick={() => (isMisc(due) ? remove() : setConfirmRemove(true))}>
+              {busy ? "Removing…" : isMisc(due) ? "Remove charge" : "Remove due"}
+            </button>
+          ))}
       </div>
     </li>
   );

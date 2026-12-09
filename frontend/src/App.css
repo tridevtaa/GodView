@@ -24656,3 +24656,13 @@ button.hc-card:hover .hc-value {
 .sib-results button:hover {
   background: color-mix(in srgb, var(--brand) 6%, transparent);
 }
+
+/* Fees tab: money received but not yet set against a due */
+.fees2-credit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+}
