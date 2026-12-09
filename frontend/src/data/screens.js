@@ -36,11 +36,14 @@ export const SECTION_OF = { homework: "academics", calendar: "planner", admissio
 // structure (App.jsx)
 // seesX: role permissions for each area (data/permissions.js); left out,
 // they follow the role as before.
-export function listScreens({ isAdmin, isOwner, leads, seesAttendance, canWrite, computerOnly = false, pendingCount = 0, seesFees = isAdmin, seesAdmissions = leads, seesCertificates = isAdmin, seesTransport = isAdmin, seesStaff = leads, seesNotices = true, editsFees = false, structureCount = 0 }) {
+export function listScreens({ isAdmin, isOwner, leads, isAccountant = false, seesAttendance, canWrite, computerOnly = false, pendingCount = 0, seesFees = isAdmin, seesAdmissions = leads, seesCertificates = isAdmin, seesTransport = isAdmin, seesStaff = leads, seesNotices = true, editsFees = false, structureCount = 0 }) {
+  // Accountants: no parent chats or classroom screens (homework, syllabus,
+  // datesheet, timetable).
+  const classroom = !isAccountant;
   return [
     { key: "home", label: "Home", icon: "home", words: "dashboard" },
     { key: "students", label: "Students", icon: "scholar", words: "active inactive" },
-    { key: "requests", label: "Inbox", icon: "plane", words: "messages parents chat" },
+    ...(classroom ? [{ key: "requests", label: "Inbox", icon: "plane", words: "messages parents chat" }] : []),
     ...(seesAdmissions ? [{ key: "admissions", label: "Admissions", icon: "newAdmission", section: "office", words: "enquiry enquiries registration register new applicant" }] : []),
     ...(seesCertificates ? [{ key: "certificates", label: "Certificates", icon: "certificate", section: "office", words: "bona fide slc tc transfer leaving no dues character fee paid date of birth register" }] : []),
     ...(seesFees
@@ -66,15 +69,27 @@ export function listScreens({ isAdmin, isOwner, leads, seesAttendance, canWrite,
         ]
       : []),
     ...(seesAttendance ? [{ key: "attendance", label: "Attendance", icon: "register", section: "academics", words: "register present absent" }] : []),
-    { key: "homework", label: "Homework", icon: "book", section: "academics" },
-    { key: "syllabus", label: "Syllabus", icon: "academics", section: "academics" },
+    ...(classroom
+      ? [
+          { key: "homework", label: "Homework", icon: "book", section: "academics" },
+          { key: "syllabus", label: "Syllabus", icon: "academics", section: "academics" },
+        ]
+      : []),
     ...(canWrite ? [{ key: "marks", label: "Results", icon: "chart", section: "academics", words: "marks exam test" }] : []),
     { key: "calendar", label: "Calendar", icon: "calendar", section: "planner", words: "planner holidays events" },
-    { key: "datesheet", label: "Datesheet", icon: "exam", section: "planner", words: "planner exams" },
-    { key: "timetable", label: "Timetable", icon: "table", section: "planner", words: "planner periods schedule" },
+    ...(classroom
+      ? [
+          { key: "datesheet", label: "Datesheet", icon: "exam", section: "planner", words: "planner exams" },
+          { key: "timetable", label: "Timetable", icon: "table", section: "planner", words: "planner periods schedule" },
+        ]
+      : []),
     ...(seesNotices ? [{ key: "notices", label: "Notices", icon: "notice", section: "planner", words: "noticeboard circulars news achievements wins awards" }] : []),
-    { key: "unread", label: "Unread", icon: "mail", section: "requests", words: "messages" },
-    { key: "open-requests", label: "Requests", icon: "plane", section: "requests", words: "leave parents" },
+    ...(classroom
+      ? [
+          { key: "unread", label: "Unread", icon: "mail", section: "requests", words: "messages" },
+          { key: "open-requests", label: "Requests", icon: "plane", section: "requests", words: "leave parents" },
+        ]
+      : []),
     ...(seesStaff ? [{ key: "employees", label: "Staff", icon: "teacher", section: "school", words: "teachers employees" }] : []),
     ...(seesStaff ? [{ key: "staff-attendance", label: "Staff attendance", icon: "register", section: "school", words: "check in check out late present teachers staff" }] : []),
     ...(seesStaff ? [{ key: "org-chart", label: "Org chart", icon: "users", section: "school", words: "staff hierarchy" }] : []),

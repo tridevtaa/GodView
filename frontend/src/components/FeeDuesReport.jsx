@@ -121,7 +121,7 @@ export default function FeeDuesReport({ school, role, session, students, header,
               ))}
             </select>
           </label>
-          {(role === "owner" || role === "admin") && (
+          {(role === "owner" || role === "admin" || role === "accountant") && (
             <button type="button" className="btn btn-secondary btn-sm md-download" onClick={download} disabled={!list.length}>
               <Icon name="download" /> Download
             </button>

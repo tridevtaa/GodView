@@ -10,7 +10,7 @@ import Icon from "./Icon.jsx";
 import DeleteAccount from "./DeleteAccount.jsx";
 import { haptic } from "../pwa/haptics.js";
 
-const ROLE = { owner: "Owner", admin: "Admin", principal: "Principal", teacher: "Teacher" };
+const ROLE = { owner: "Owner", admin: "Admin", principal: "Principal", accountant: "Accountant", teacher: "Teacher" };
 // A staff record made from an email gets the part before @ as a stand-in
 // name; their sign-in name is better until they save their own.
 const realName = (name, email) => (name && name !== String(email).split("@")[0] ? name : "");

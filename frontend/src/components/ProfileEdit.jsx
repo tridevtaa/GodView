@@ -215,7 +215,10 @@ export default function ProfileEdit({ person, kind, sessionId, schoolId, onSaved
                 <span>{label}</span>
                 {Array.isArray(type) ? (
                   <select value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })}>
-                    {(type.includes(form[key]) ? type : [form[key], ...type]).map((opt) => (
+                    {/* Staff leave through "Leaving the school" on their profile, which ends access too */}
+                    {(type.includes(form[key]) ? type : [form[key], ...type])
+                      .filter((opt) => !(kind === "employees" && key === "status" && opt === "left" && initial.status !== "left"))
+                      .map((opt) => (
                       <option key={opt} value={opt}>{optionLabel(key, opt)}</option>
                     ))}
                   </select>

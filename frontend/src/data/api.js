@@ -446,6 +446,44 @@ export async function setMemberRole(schoolId, email, role) {
   must(await supabase.from("school_members").update({ role }).eq("school_id", schoolId).eq("email", email));
 }
 
+// ------------------------------------------------------- staff leaving ---
+// (migration 20261214000000)
+
+// What marking someone as leaving would change: { access, self, classes, reports, manager }.
+export async function offboardPreview(id) {
+  return must(await supabase.rpc("offboard_preview", { p_id: id }));
+}
+
+// Returns "left" (done now: the last day is today or earlier) or "leaving".
+export async function offboardStaff(id, lastDay, reason, note) {
+  const { data, error } = await supabase.rpc("offboard_staff", { p_id: id, p_last_day: lastDay, p_reason: reason, p_note: note || null });
+  if (error) throw error;
+  return data;
+}
+
+export async function undoLeaving(id) {
+  must(await supabase.rpc("undo_leaving", { p_id: id }));
+}
+
+export async function saveExitChecklist(id, checklist) {
+  must(await supabase.from("employees").update({ exit_checklist: checklist }).eq("id", id));
+}
+
+// Someone's app role in the school, or null if they can't sign in (owner).
+export async function memberRoleFor(schoolId, email) {
+  const row = must(await supabase.from("school_members").select("role").eq("school_id", schoolId).eq("email", email.trim().toLowerCase()).maybeSingle());
+  return row?.role ?? null;
+}
+
+// Removes someone's app access and deletes their staff profile too
+// (delete_employee does both). No profile: just the access.
+export async function deleteStaffByEmail(schoolId, email) {
+  const exact = email.replace(/[\\%_]/g, (c) => `\\${c}`);
+  const rows = must(await supabase.from("employees").select("id, photo_path").eq("school_id", schoolId).ilike("email", exact));
+  if (!rows.length) return removeMember(schoolId, email);
+  for (const e of rows) await deletePerson("employees", e);
+}
+
 export async function removeMember(schoolId, email) {
   must(await supabase.from("school_members").delete().eq("school_id", schoolId).eq("email", email));
 }

@@ -6,7 +6,7 @@ import { HapticsMenuItem, NotifyMenuItem } from "./Notify.jsx";
 
 export default function AccountMenu({ onSettings, onProfile }) {
   const { user, school, role, schools = [] } = useAuth();
-  const ROLE = { owner: "Owner", admin: "Admin", principal: "Principal", teacher: "Teacher" };
+  const ROLE = { owner: "Owner", admin: "Admin", principal: "Principal", accountant: "Accountant", teacher: "Teacher" };
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, useCallback(() => setOpen(false), []));
   const initial = (user?.displayName || user?.email || "?")[0].toUpperCase();

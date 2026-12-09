@@ -10,7 +10,7 @@ const lastDay = (month) => {
   return dayKey(new Date(y, m, 0));
 };
 const RADII = [50, 100, 200, 300];
-const ROLE = { admin: "Admin", principal: "Principal", teacher: "Teacher" };
+const ROLE = { admin: "Admin", principal: "Principal", accountant: "Accountant", teacher: "Teacher" };
 
 // Staff attendance from the app's check-in: who's in today, and each
 // person's month. Settings (on/off, radius, late time) for Staff Edit;

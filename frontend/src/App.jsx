@@ -135,6 +135,8 @@ export default function App() {
   const thisMonth = now.toLocaleDateString("en-CA").slice(0, 7); // "YYYY-MM", device time
   const monthName = now.toLocaleDateString("en-IN", { month: "long" });
   const [statusPick, setStatusPick] = useState("active"); // active | inactive
+  // Staff page: former staff (who left) instead of the current team
+  const [showFormer, setShowFormer] = useState(false);
   const [importing, setImporting] = useState(false);
   const [pickedSession, setPickedSession] = useState(null);
   const { school, role, user, setSchool } = useAuth();
@@ -146,8 +148,13 @@ export default function App() {
   // Principal: sees students, attendance, homework, requests and employees
   // across the school, and changes nothing (no imports, exports or edits).
   const isPrincipal = role === "principal";
-  // Owners, admins and the principal: they see the whole school.
-  const leads = isAdmin || isPrincipal;
+  // Accountant: fees across the school (as the owner allows), student
+  // records read-only, no classroom screens.
+  const isAccountant = role === "accountant";
+  // Principal and accountant: the whole school, records read-only.
+  const readsAll = isPrincipal || isAccountant;
+  // Owners, admins, the principal and accountants: they see the whole school.
+  const leads = isAdmin || readsAll;
   // Role permissions: what the owner lets this person see (1) and change
   // (2) in each area (data/permissions.js; the database enforces them).
   const perms = useMyPermissions(school.id, role);
@@ -284,7 +291,7 @@ export default function App() {
   const viewOnly = mode !== "employees" && Boolean(currentSession) && sessionId !== currentSession.id;
   // Records: owners/admins. Photos, notes, results: anyone who can see the student.
   const canEdit = source === "supabase" && !viewOnly && isAdmin;
-  const canWrite = source === "supabase" && !viewOnly && !isPrincipal;
+  const canWrite = source === "supabase" && !viewOnly && !readsAll;
   // Entering results: teachers for their classes, the office for any class.
   const writesResults = source === "supabase" && !viewOnly && perms.results >= 2;
   // AI insights (Premium): Transport on its page, Results on Students
@@ -292,20 +299,23 @@ export default function App() {
   const insS = useInsights(school, "staff", seesStaff && !viewOnly && source === "supabase" && mode === "employees" && staffTab === "people");
   const insR = useInsights(school, "results", leads && perms.results >= 1 && !viewOnly && source === "supabase" && mode === "students");
 
-  // Students who left stay in the database (history) but aren't shown.
+  // Students and staff who left stay in the database (history) but aren't
+  // shown; the Staff page can list former staff instead.
   // Ordered by grade (Nursery → 12), then section, then name.
+  const formerOnly = mode === "employees" && showFormer;
   const current = useMemo(
     () =>
       people
-        .filter((p) => p.status !== "left")
+        .filter((p) => (formerOnly ? p.status === "left" : p.status !== "left"))
         .sort(
           (a, b) =>
             gradeRank(a.class ?? "") - gradeRank(b.class ?? "") ||
             String(a.section ?? "").localeCompare(String(b.section ?? "")) ||
             String(a.name ?? "").localeCompare(String(b.name ?? ""))
         ),
-    [people]
+    [people, formerOnly]
   );
+  const formerCount = mode === "employees" ? people.filter((p) => p.status === "left").length : 0;
   const gradeChoices = useMemo(() => (mode === "students" ? gradeOptions(current) : []), [current, mode]);
   const inGrade = useMemo(() => {
     let rows = current;
@@ -482,7 +492,7 @@ export default function App() {
   const countLabel = (() => {
     const inactive = isStudents ? current.filter((p) => p.status === "inactive").length : 0;
     const n = `${(current.length - inactive).toLocaleString("en-IN")} ${isStudents ? (current.length - inactive === 1 ? "student" : "students") : "staff"}${inactive ? ` · ${inactive.toLocaleString("en-IN")} inactive` : ""}`;
-    if (!isStudents || isAdmin || isPrincipal) return n;
+    if (!isStudents || leads) return n;
     const classes = new Set(current.map((p) => `${p.class}|${p.section ?? ""}`)).size;
     return classes ? `${n} in your ${classes} class${classes === 1 ? "" : "es"}` : n;
   })();
@@ -571,22 +581,45 @@ export default function App() {
     // One tile: how many staff, with who teaches and who's inactive
     const teaching = visible.filter((p) => /teach|prt|tgt|pgt|lecturer|faculty/i.test(`${p.designation ?? ""} ${p.department ?? ""}`)).length;
     const inactive = visible.filter((p) => p.status === "inactive").length;
+    const leaving = visible.filter((p) => p.left_on && p.status !== "left").length;
+    if (formerOnly) {
+      return [
+        {
+          color: "pink",
+          label: query.trim() ? "Matching former staff" : "Former staff",
+          value: loading ? undefined : visible.length,
+          note: (
+            <span className="sw-facts">
+              <button type="button" className="link-btn" onClick={() => setShowFormer(false)}>
+                Back to current staff
+              </button>
+            </span>
+          ),
+        },
+      ];
+    }
     return [
       {
         color: "pink",
         label: query.trim() ? "Matching staff" : "Staff",
         value: loading ? undefined : visible.length,
-        note: !loading && visible.length > 0 && (
+        note: !loading && (visible.length > 0 || formerCount > 0) && (
           <span className="sw-facts">
-            <span>{teaching.toLocaleString("en-IN")} teaching</span>
-            <span>{(visible.length - teaching).toLocaleString("en-IN")} other staff</span>
+            {visible.length > 0 && <span>{teaching.toLocaleString("en-IN")} teaching</span>}
+            {visible.length > 0 && <span>{(visible.length - teaching).toLocaleString("en-IN")} other staff</span>}
             {inactive > 0 && <span>{inactive.toLocaleString("en-IN")} inactive</span>}
+            {leaving > 0 && <span>{leaving.toLocaleString("en-IN")} leaving</span>}
+            {formerCount > 0 && (
+              <button type="button" className="link-btn" onClick={() => setShowFormer(true)}>
+                {formerCount.toLocaleString("en-IN")} former
+              </button>
+            )}
           </span>
         ),
       },
     ];
   })();
-  const screens = listScreens({ isAdmin, isOwner, leads, seesAttendance, canWrite: writesResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
+  const screens = listScreens({ isAdmin, isOwner, leads, isAccountant, seesAttendance, canWrite: writesResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
   // The top bar has every section, so nothing is more than one row of tabs
   // away (data/screens.js). School settings are in the account menu.
   const sections = [
@@ -594,14 +627,14 @@ export default function App() {
     ["students", "Students"],
     ...(screens.some((s) => s.section === "office") ? [["office", "Office"]] : []),
     ...(seesFees ? [["fees", "Fees"]] : []),
-    ["academics", "Academics"],
+    ...(isAccountant ? [] : [["academics", "Academics"]]),
     ["planner", "Planner"],
-    ["requests", "Inbox", mode === "requests" ? 0 : inboxCount],
+    ...(isAccountant ? [] : [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]]),
     ...(seesStaff || isOwner ? [["employees", "Staff", isOwner ? pendingCount : 0]] : []),
     ...(seesTransport ? [["transport", "Transport"]] : []),
   ];
   // Phones have room for these; More lists everything else directly.
-  const barKeys = ["home", "students", seesFees ? "fees" : "academics", "requests"];
+  const barKeys = isAccountant ? ["home", "students", ...(seesFees ? ["fees"] : []), "planner"] : ["home", "students", seesFees ? "fees" : "academics", "requests"];
   const litMode = SECTION_OF[mode] ?? mode;
   // Phones: swipe sideways to the next or previous tab (not on a profile).
   useSwipeTabs(barKeys, litMode, switchMode, !studentPage);
@@ -984,7 +1017,8 @@ export default function App() {
             schoolId={school.id}
             sessionId={sessionId}
             me={user.email}
-            isAdmin={isAdmin}
+            isAdmin={isAdmin || isAccountant}
+            accountant={isAccountant}
             canEdit={canEdit}
             canWrite={canWrite}
             onUpdate={patchStudent}
@@ -1082,10 +1116,10 @@ export default function App() {
               students={current}
               me={user.email}
               dsIsAdmin={isAdmin}
-              dsReadOnly={isPrincipal || viewOnly}
+              dsReadOnly={readsAll || viewOnly}
               dsCreateAt={quick.kind === "datesheet" ? quick.at : 0}
               ttIsAdmin={isAdmin}
-              ttReadOnly={isPrincipal || viewOnly}
+              ttReadOnly={readsAll || viewOnly}
             />
           </>
         ) : mode === "team" && isAdmin ? (
@@ -1216,7 +1250,7 @@ export default function App() {
             filter={inboxView}
             onFilter={setInboxView}
             openThread={openThread}
-            readOnly={isPrincipal}
+            readOnly={readsAll}
             canBulk={isAdmin && !viewOnly}
             bulkAt={quick.kind === "bulk" ? quick.at : 0}
             school={school}
@@ -1238,7 +1272,7 @@ export default function App() {
           <p className="notice notice-error">Couldn’t load this month’s fee dues. Check your connection and try again.</p>
         )}
 
-        {!loading && isStudents && !isAdmin && !isPrincipal && current.length === 0 && (
+        {!loading && isStudents && !leads && current.length === 0 && (
           <p className="notice">
             You haven’t been given any classes for this session yet. Ask the school’s owner to assign your classes.
           </p>
@@ -1415,7 +1449,8 @@ export default function App() {
           schoolId={school.id}
           sessionId={sessionId}
           me={user.email}
-          isAdmin={isAdmin}
+          isAdmin={isAdmin || isAccountant}
+          accountant={isAccountant}
           canEdit={canEdit}
           canWrite={canWrite}
           onUpdate={patchStudent}

@@ -28,6 +28,7 @@ export const ON_OFF = ["assistant"];
 export function defaultLevel(role, area) {
   if (role === "owner" || role === "admin") return 2;
   if (role === "principal") return { notices: 2, assistant: 2, admissions: 1, staff: 1, students: 1, attendance: 1, results: 1 }[area] ?? 0;
+  if (role === "accountant") return { fees: 2, transport: 1, students: 1, notices: 1 }[area] ?? 0;
   if (role === "teacher") return { attendance: 2, results: 2, notices: 2 }[area] ?? 0;
   return 0;
 }
@@ -68,14 +69,14 @@ const must = ({ data, error }) => {
   return data;
 };
 
-// { roles: { admin: { fees: 2, ... }, principal, teacher }, members: { email: { area: level } } }
+// { roles: { admin: { fees: 2, ... }, principal, accountant, teacher }, members: { email: { area: level } } }
 export async function loadPermissionSettings(schoolId) {
   const [roles, members] = await Promise.all([
     supabase.from("role_permissions").select("role, area, level").eq("school_id", schoolId).then(must),
     supabase.from("member_permissions").select("email, area, level").eq("school_id", schoolId).then(must),
   ]);
   const out = { roles: {}, members: {} };
-  for (const role of ["admin", "principal", "teacher"]) out.roles[role] = defaultsFor(role);
+  for (const role of ["admin", "principal", "accountant", "teacher"]) out.roles[role] = defaultsFor(role);
   for (const r of roles) out.roles[r.role][r.area] = r.level;
   for (const m of members) (out.members[m.email] ??= {})[m.area] = m.level;
   return out;

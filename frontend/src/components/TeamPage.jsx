@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   addAssignment,
   addMember,
+  deleteStaffByEmail,
   approveAccessRequest,
   approveClassAllocation,
   decideExport,
@@ -31,14 +32,9 @@ import { isOutdatedApp, reloadForNewRelease } from "../pwa/release.js";
 import RolePermissions, { MemberPermissions } from "./RolePermissions.jsx";
 import { loadPermissionSettings } from "../data/permissions.js";
 import { roleFor } from "./Designation.jsx";
+import RolePicker from "./RolePicker.jsx";
+import { forget } from "../data/cache.js";
 
-const ROLE_LABEL = { owner: "Owner", admin: "Admin", principal: "Principal", teacher: "Teacher" };
-// What each role can do, shown when picking one.
-const ROLE_HINT = {
-  teacher: "Their classes only",
-  admin: "Everything except users",
-  principal: "Sees everything, changes nothing",
-};
 const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 // Two places:
@@ -225,6 +221,10 @@ export default function TeamPage({ view = "access", school, session, me, isOwner
             assignments={sessionAssignments.filter((a) => a.email === m.email)}
             onRole={act((role) => setMemberRole(school.id, m.email, role))}
             onRemove={act(() => removeMember(school.id, m.email))}
+            onRemoveAll={act(async () => {
+              await deleteStaffByEmail(school.id, m.email);
+              forget("people:employees");
+            })}
             onAssign={act((k, s) => addAssignment(school.id, session.id, m.email, k, s))}
             onUnassign={act((id) => removeAssignment(id))}
             onClassTeacher={async (a) => {
@@ -274,18 +274,6 @@ const memberGroup = (m) => {
   if (!d.trim() || /teach|coordinator|hod|pgt|tgt|prt|lecturer|faculty|incharge|in-charge/i.test(d)) return "teachers";
   return "others";
 };
-
-function RolePicker({ value, onChange, disabled }) {
-  return (
-    <select className="select" value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} title={ROLE_HINT[value]}>
-      {["teacher", "admin", "principal"].map((r) => (
-        <option key={r} value={r} title={ROLE_HINT[r]}>
-          {ROLE_LABEL[r]}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 function JoinCode({ school }) {
   const [code, setCode] = useState(school.join_code);
@@ -451,7 +439,7 @@ function ClassAllocationRequestRow({ request, name, classOptions, onApprove, onR
   );
 }
 
-function MemberRow({ member, isMe, classes, assignments, onRole, onRemove, onAssign, onUnassign, onClassTeacher, canAssign, onPermissions, custom = 0 }) {
+function MemberRow({ member, isMe, classes, assignments, onRole, onRemove, onRemoveAll, onAssign, onUnassign, onClassTeacher, canAssign, onPermissions, custom = 0 }) {
   const [confirming, setConfirming] = useState(false);
   const [pick, setPick] = useState("");
   const isOwner = member.role === "owner";
@@ -524,12 +512,15 @@ function MemberRow({ member, isMe, classes, assignments, onRole, onRemove, onAss
           <span className="badge badge-brand">Owner</span>
         ) : confirming ? (
           <>
-            <span className="row-sub">Remove access?</span>
+            <span className="row-sub">Remove {member.full_name || "them"}?</span>
             <button className="btn btn-secondary btn-sm" onClick={() => setConfirming(false)}>
               Cancel
             </button>
-            <button className="btn btn-danger btn-sm" onClick={onRemove}>
-              Remove
+            <button className="btn btn-secondary btn-sm" onClick={onRemove} title="They can't sign in; their staff profile stays">
+              Remove access
+            </button>
+            <button className="btn btn-danger btn-sm" onClick={onRemoveAll} title="Also deletes their staff profile">
+              Remove and delete profile
             </button>
           </>
         ) : (
