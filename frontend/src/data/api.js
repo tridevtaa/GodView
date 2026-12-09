@@ -1005,6 +1005,13 @@ export async function setConcession(invoiceId, amount, reason) {
   );
 }
 
+// Money received but not set against any due (paid before the dues were
+// made, or more than was due) goes to the open dues, oldest first.
+// Returns how much was used.
+export async function applyFeeCredit(studentId) {
+  return Number(must(await supabase.rpc("apply_fee_credit", { p_student: studentId })) ?? 0);
+}
+
 // Creates a student's dues for a session from the fee structure (class and
 // bus stop), from this month on; dues already there are kept. Returns how
 // many were made. New admissions get these by themselves.
