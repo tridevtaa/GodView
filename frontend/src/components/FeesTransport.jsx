@@ -24,12 +24,13 @@ export function useTransportPending(school, session, students, refreshAt = 0) {
     for (const d of rows) {
       const p = byId.get(d.student_id);
       if (!p) continue;
-      const t = per.get(p.id) ?? { student: p, now: 0, later: 0, late: false, months: [] };
+      const t = per.get(p.id) ?? { student: p, now: 0, later: 0, late: false, oldest: null, months: [] };
       const bal = Number(d.balance);
       const now = !d.due_date || d.due_date <= today;
       if (now) t.now += bal;
       else t.later += bal;
       if (d.due_date && d.due_date < today) t.late = true;
+      if (d.due_date && (!t.oldest || d.due_date < t.oldest)) t.oldest = d.due_date;
       t.months.push({ label: d.label, now });
       per.set(p.id, t);
     }

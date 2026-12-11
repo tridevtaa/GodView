@@ -5,14 +5,52 @@ import { gradeOptions } from "./GradeFilter.jsx";
 import Icon from "./Icon.jsx";
 
 // Fees overview: one Filter button for the lists on both tabs (Monthly fee
-// and Transport). Grades, sections, active or inactive and "late only"; changes apply straight
-// away and the button counts what's on. Uses the Students page's filter
-// sheet styles. value: { grades: [], sections: [], late: false, status }.
+// and Transport). Grades, sections, active or inactive and how old the dues
+// are; changes apply straight away and the button counts what's on. Uses the
+// Students page's filter sheet styles.
+// value: { grades: [], sections: [], dues, status }.
 // status: "all", "active" or "inactive" (students who've left aren't listed).
-export const NO_FEE_FILTER = { grades: [], sections: [], late: false, status: "all" };
+// dues: "all" (anything pending), "late" (the school's late rule), or "1",
+// "3", "6": the oldest unpaid due is at least that many months old.
+export const NO_FEE_FILTER = { grades: [], sections: [], dues: "all", status: "all" };
+
+export const DUES_OPTIONS = [
+  ["all", "All pending"],
+  ["late", "Late only"],
+  ["1", "1+ month"],
+  ["3", "3+ months"],
+  ["6", "6+ months"],
+];
 
 export function feeFilterOn(f) {
-  return (f.grades.length ? 1 : 0) + (f.sections.length ? 1 : 0) + (f.late ? 1 : 0) + (f.status !== "all" ? 1 : 0);
+  return (f.grades.length ? 1 : 0) + (f.sections.length ? 1 : 0) + (f.dues !== "all" ? 1 : 0) + (f.status !== "all" ? 1 : 0);
+}
+
+const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+// "YYYY-MM-DD" n months before today (same day of month, clamped to the
+// month's last day).
+export function monthsAgo(n, today = new Date()) {
+  const d = new Date(today.getFullYear(), today.getMonth() - n, 1);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(today.getDate(), last));
+  return localDay(d);
+}
+
+// Whole months since a "YYYY-MM-DD" due date (0 when not yet a month, or none).
+export function monthsSince(date, today = new Date()) {
+  if (!date) return 0;
+  let n = 0;
+  while (n < 120 && monthsAgo(n + 1, today) >= String(date).slice(0, 10)) n++;
+  return n;
+}
+
+// Do a student's dues pass the Dues filter? late: past the late rule;
+// oldest: the oldest unpaid due date ("YYYY-MM-DD").
+export function feeDuesMatch(f, { late, oldest }) {
+  if (f.dues === "all") return true;
+  if (f.dues === "late") return !!late;
+  return !!oldest && String(oldest).slice(0, 10) <= monthsAgo(Number(f.dues));
 }
 
 // Does a student pass the grade, section and status filters?
@@ -108,12 +146,10 @@ export default function FeesFilter({ students, value, onChange, shown }) {
                   ))}
                 </div>
                 <h3>Dues</h3>
+                <p className="row-sub filter-hint">Months: the oldest unpaid due is at least that old.</p>
                 <div className="filter-chips">
-                  {[
-                    [false, "All pending"],
-                    [true, "Late only"],
-                  ].map(([v, label]) => (
-                    <button key={label} type="button" className={`chip-btn${value.late === v ? " is-on" : ""}`} onClick={() => set({ late: v })}>
+                  {DUES_OPTIONS.map(([v, label]) => (
+                    <button key={v} type="button" className={`chip-btn${value.dues === v ? " is-on" : ""}`} onClick={() => set({ dues: v })}>
                       {label}
                     </button>
                   ))}
