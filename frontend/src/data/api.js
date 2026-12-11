@@ -964,14 +964,18 @@ export async function cancelPayment(id, reason) {
   must(await supabase.rpc("cancel_payment", { payment: id, p_reason: reason?.trim() || null, p_device: deviceInfo() }));
 }
 
-// Open transport dues for a session (the Fees overview's Transport figures):
-// heads named like transport, or charged by bus stop.
-export async function transportBalances(schoolId, sessionId) {
+// Transport fee heads: named like transport, or charged by bus stop.
+async function transportHeadIds(schoolId, sessionId) {
   const [heads, lines] = await Promise.all([
     must(await supabase.from("fee_heads").select("id, name").eq("school_id", schoolId)),
     must(await supabase.from("fee_schedule").select("head_id").eq("session_id", sessionId).not("stop_id", "is", null)),
   ]);
-  const ids = [...new Set([...heads.filter((h) => /transport|\bbus\b|\bvan\b|conveyance/i.test(h.name)).map((h) => h.id), ...lines.map((l) => l.head_id)])];
+  return [...new Set([...heads.filter((h) => /transport|\bbus\b|\bvan\b|conveyance/i.test(h.name)).map((h) => h.id), ...lines.map((l) => l.head_id)])];
+}
+
+// Open transport dues for a session (the Fees overview's Transport figures).
+export async function transportBalances(schoolId, sessionId) {
+  const ids = await transportHeadIds(schoolId, sessionId);
   if (!ids.length) return [];
   return all(() =>
     supabase
@@ -983,6 +987,40 @@ export async function transportBalances(schoolId, sessionId) {
       .order("due_date")
       .order("id")
   );
+}
+
+// Which months each student still owes on the fee (everything but
+// transport), due by today: Map(student_id -> ["Apr 2026", "May 2026"…]).
+// For the Fees overview's pending-fees download.
+export async function feePendingMonths(schoolId, sessionId) {
+  const [ids, rows] = await Promise.all([
+    transportHeadIds(schoolId, sessionId),
+    all(() =>
+      supabase
+        .from("fee_invoice_balances")
+        .select("id, student_id, head_id, label, due_date")
+        .eq("school_id", schoolId)
+        .eq("session_id", sessionId)
+        .gt("balance", 0.009)
+        .order("due_date")
+        .order("id")
+    ),
+  ]);
+  const skip = new Set(ids);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const out = new Map();
+  for (const r of rows) {
+    if (skip.has(r.head_id) || (r.due_date && r.due_date > today)) continue;
+    // One entry per month (a month may have several fees); a due without a
+    // date goes by its own label
+    const name = r.due_date ? `${NAMES[Number(r.due_date.slice(5, 7)) - 1]} ${r.due_date.slice(0, 4)}` : r.label;
+    const list = out.get(r.student_id) ?? [];
+    if (name && !list.includes(name)) list.push(name);
+    out.set(r.student_id, list);
+  }
+  return out;
 }
 
 // Students list "Fee due this month": what's still unpaid on dues whose due

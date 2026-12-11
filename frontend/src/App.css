@@ -12795,6 +12795,12 @@ button.report-row:hover {
   font-weight: 600;
 }
 
+/* A line under a filter heading saying what its chips mean */
+.filter-body .filter-hint {
+  margin: -4px 0 8px;
+  font-size: 12.5px;
+}
+
 .filter-chips {
   display: flex;
   flex-wrap: wrap;

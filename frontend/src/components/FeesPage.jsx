@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { feeClassSummary, feeMonthlyCollection, feeSessionSummary } from "../data/api.js";
+import { useDismiss } from "./useDismiss.js";
+import { feeClassSummary, feeMonthlyCollection, feePendingMonths, feeSessionSummary } from "../data/api.js";
 import { peek, swr } from "../data/cache.js";
 import { rupees, rupeesShort } from "../data/money.js";
 import { gradeLabel } from "./PersonCard.jsx";
@@ -12,7 +13,7 @@ import FeeStructure from "./FeeStructure.jsx";
 import PaymentLog from "./PaymentLog.jsx";
 import FeesTransport, { transportShownRows, useTransportPending } from "./FeesTransport.jsx";
 import { downloadCsv } from "../data/exportCsv.js";
-import FeesFilter, { NO_FEE_FILTER, feeFilterMatch, feeFilterOn } from "./FeesFilter.jsx";
+import FeesFilter, { DUES_OPTIONS, NO_FEE_FILTER, feeDuesMatch, feeFilterMatch, feeFilterOn, monthsSince } from "./FeesFilter.jsx";
 import Icon from "./Icon.jsx";
 import StatCards from "./StatCards.jsx";
 import { AiCard, InsightsButton, useInsights } from "./AiInsights.jsx";
@@ -109,15 +110,18 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
   );
 
   // Full-fee defaulters: something is due and nothing has been paid this session.
-  // Both lists follow the Filter (grade, section, late only).
+  // Both lists follow the Filter (grade, section, status, how old the dues are).
   const owing = useMemo(
-    () => students.filter((s) => s.fee_due > 0 && feeFilterMatch(filter, s) && (!filter.late || s.fee_status === "overdue")).sort((a, b) => b.fee_due - a.fee_due),
+    () =>
+      students
+        .filter((s) => s.fee_due > 0 && feeFilterMatch(filter, s) && feeDuesMatch(filter, { late: s.fee_status === "overdue", oldest: s.fee_next_due }))
+        .sort((a, b) => b.fee_due - a.fee_due),
     [students, filter]
   );
   const defaulters = useMemo(() => owing.filter((s) => !(s.fee_paid > 0)), [owing]);
   // Transport dues, filtered the same way (the tile keeps the whole school's)
   const transportShown = useMemo(
-    () => transport && { ...transport, list: transport.list.filter((t) => feeFilterMatch(filter, t.student) && (!filter.late || t.late)) },
+    () => transport && { ...transport, list: transport.list.filter((t) => feeFilterMatch(filter, t.student) && feeDuesMatch(filter, t)) },
     [transport, filter]
   );
 
@@ -193,30 +197,110 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
   const notSetUp = summary && billed === 0;
   const list = showAll ? owing : defaulters;
 
-  // Export (owners): exactly the list on screen, with only name, roll no.,
-  // class, a parent phone and what's pending. The Transport tab's list
-  // follows its Due now / All pending switch and route too.
-  const exportRows =
-    feeTab === "monthly"
-      ? list.map((s) => ({ s, amount: s.fee_due }))
-      : (() => {
-          const t = transportShownRows(transportShown, routes, transportScope, transportRoute);
-          return t.shown.map((r) => ({ s: r.student, amount: t.amount(r) }));
-        })();
-  const downloadPending = () => {
-    const what = feeTab === "monthly" ? (showAll ? "fees-pending" : "fees-paid-nothing") : "transport-pending";
+  // Download pending fees (owners and admins), following the Filter: the
+  // Monthly fee list on screen, the Transport list (its Due now / All pending
+  // switch and route), or both. "together" is one sheet, a row per student
+  // with both amounts; "separate" is two files. Sorted by class, then name.
+  const phone = (s) => s.parent_phone || s.father_phone || s.mother_phone;
+  const classOf = (s) => gradeLabel(s.class) + (s.section ? ` ${s.section}` : "");
+  const classOrder = (a, b) =>
+    gradeRank(a.s.class) - gradeRank(b.s.class) ||
+    String(a.s.section ?? "").localeCompare(String(b.s.section ?? ""), undefined, { numeric: true }) ||
+    String(a.s.name).localeCompare(String(b.s.name));
+  const money = (v) => Math.round(Number(v || 0) * 100) / 100;
+  const ddmmyyyy = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join("-") : "");
+  const transportRows = (routeId) => {
+    const t = transportShownRows(transportShown, routes, transportScope, routeId);
+    return t.shown.map((r) => {
+      const at = t.stopOf.get(r.student.bus_stop_id);
+      return {
+        s: r.student,
+        amount: t.amount(r),
+        oldest: r.oldest,
+        route: at ? `${at.route.name} · ${at.stop.name}` : "",
+        months: r.months.filter((m) => transportScope === "all" || m.now).map((m) => m.label).join(", "),
+      };
+    });
+  };
+  const monthlyRows = (people) => people.map((s) => ({ s, amount: s.fee_due, oldest: s.fee_next_due }));
+  const stamp = new Date().toISOString().slice(0, 10);
+  const duesTag = filter.dues === "all" ? "" : `-${filter.dues === "late" ? "late" : `${filter.dues}m-plus`}`;
+  const fileName = (what) => `${school.slug}-${what}${duesTag}-${stamp}.csv`;
+
+  // The months each student owes on the fee, fetched when a download needs them
+  const feeMonths = async () => {
+    try {
+      return await feePendingMonths(school.id, session.id);
+    } catch {
+      return new Map(); // still download, just without the month list
+    }
+  };
+  const downloadMonthly = async () => {
+    const months = await feeMonths();
     downloadCsv(
-      ["Name", "Roll no.", "Class", "Phone", feeTab === "monthly" ? "Fee pending" : "Transport pending"],
-      exportRows.map(({ s, amount }) => [
-        s.name,
-        s.roll_no,
-        gradeLabel(s.class) + (s.section ? ` ${s.section}` : ""),
-        s.parent_phone || s.father_phone || s.mother_phone,
-        Math.round(Number(amount) * 100) / 100,
-      ]),
-      `${school.slug}-${what}-${new Date().toISOString().slice(0, 10)}.csv`
+      ["Name", "Admission no.", "Roll no.", "Class", "Phone", "Months pending", "Unpaid since", "Months overdue", "Fee pending"],
+      monthlyRows(feeTab === "monthly" ? list : owing)
+        .sort(classOrder)
+        .map(({ s, amount, oldest }) => [s.name, s.admission_no, s.roll_no, classOf(s), phone(s), (months.get(s.id) ?? []).join(", "), ddmmyyyy(oldest), monthsSince(oldest), money(amount)]),
+      fileName(feeTab === "monthly" && !showAll ? "fees-paid-nothing" : "fees-pending")
     );
   };
+  const downloadTransport = () =>
+    downloadCsv(
+      ["Name", "Admission no.", "Roll no.", "Class", "Phone", "Route · stop", "Months pending", "Unpaid since", "Months overdue", "Transport pending"],
+      transportRows(feeTab === "transport" ? transportRoute : null)
+        .sort(classOrder)
+        .map(({ s, amount, oldest, route, months }) => [s.name, s.admission_no, s.roll_no, classOf(s), phone(s), route, months, ddmmyyyy(oldest), monthsSince(oldest), money(amount)]),
+      fileName("transport-pending")
+    );
+  // One row per student who owes either: everyone who owes the monthly fee,
+  // and transport by the Transport tab's Due now / All pending (all routes).
+  const downloadTogether = async () => {
+    const months = await feeMonths();
+    const per = new Map();
+    for (const r of monthlyRows(owing)) per.set(r.s.id, { s: r.s, fee: r.amount, feeSince: r.oldest, bus: 0 });
+    for (const r of transportRows(null)) {
+      const row = per.get(r.s.id) ?? { s: r.s, fee: 0, feeSince: null, bus: 0 };
+      Object.assign(row, { bus: r.amount, busSince: r.oldest, route: r.route, months: r.months });
+      per.set(r.s.id, row);
+    }
+    const rows = [...per.values()].sort(classOrder);
+    const total = (k) => money(rows.reduce((t, r) => t + Number(r[k] || 0), 0));
+    downloadCsv(
+      ["Name", "Admission no.", "Roll no.", "Class", "Phone", "Fee months pending", "Fee unpaid since", "Fee pending", "Route · stop", "Transport months pending", "Transport unpaid since", "Transport pending", "Total pending"],
+      [
+        ...rows.map((r) => [
+          r.s.name,
+          r.s.admission_no,
+          r.s.roll_no,
+          classOf(r.s),
+          phone(r.s),
+          r.fee > 0 ? (months.get(r.s.id) ?? []).join(", ") : "",
+          ddmmyyyy(r.feeSince),
+          money(r.fee),
+          r.route ?? "",
+          r.months ?? "",
+          ddmmyyyy(r.busSince),
+          money(r.bus),
+          money(Number(r.fee) + Number(r.bus)),
+        ]),
+        ["Total", "", "", `${rows.length} students`, "", "", "", total("fee"), "", "", "", total("bus"), money(total("fee") + total("bus"))],
+      ],
+      fileName("fees-and-transport-pending")
+    );
+  };
+  const download = async (kind) => {
+    if (kind === "monthly") await downloadMonthly();
+    else if (kind === "transport") downloadTransport();
+    else if (kind === "together") await downloadTogether();
+    else {
+      await downloadMonthly();
+      // Browsers can drop a second download started in the same instant
+      setTimeout(downloadTransport, 400);
+    }
+  };
+  const transportCount = transportRows(feeTab === "transport" ? transportRoute : null).length;
+  const togetherCount = new Set([...owing.map((s) => s.id), ...transportRows(null).map((t) => t.s.id)]).size;
   // One tile: what's due now, with what's collected and what's still to come
   const tile = (
     <StatCards
@@ -336,17 +420,23 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
         </div>
         <div className="fees-tabs-actions">
           <FeesFilter students={students} value={filter} onChange={setFilter} shown={feeTab === "monthly" ? list.length : transportShown?.list.length ?? 0} />
-          {isOwner && (
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={!exportRows.length}
-              onClick={downloadPending}
-              title={`Download ${exportRows.length} ${exportRows.length === 1 ? "student" : "students"}: name, roll no., class, phone and fee pending`}
-            >
-              <Icon name="download" />
-              <span className="btn-label">Export</span>
-            </button>
+          {(isOwner || role === "admin") && (
+            <PendingDownload
+              onPick={download}
+              filterNote={[
+                filter.grades.length ? filter.grades.map(gradeLabel).join(", ") : "All classes",
+                filter.sections.length ? `Section ${filter.sections.join(", ")}` : "",
+                DUES_OPTIONS.find(([v]) => v === filter.dues)?.[1],
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              options={[
+                ["monthly", "Monthly fee", `${(feeTab === "monthly" ? list : owing).length} students`],
+                ["transport", "Transport", `${transportCount} students · ${transportScope === "now" ? "due now" : "all pending"}`],
+                ["together", "Both in one list", `${togetherCount} students · a row each, with totals`],
+                ["separate", "Both as two files", "Monthly fee and transport"],
+              ]}
+            />
           )}
         </div>
       </div>
@@ -413,6 +503,63 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
         </Dialog>
       )}
     </>
+  );
+}
+
+// The Download button by Filter: which pending list to save as a spreadsheet.
+// options: [kind, label, note]; filterNote: what the Filter limits it to.
+// onPick may take a moment (it fetches the months owed): the button says
+// "Preparing…" until the file is ready.
+function PendingDownload({ options, filterNote, onPick }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ref = useDismiss(open, useCallback(() => setOpen(false), []));
+  return (
+    <div className="popover-anchor" ref={ref}>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="true"
+        aria-expanded={open}
+        disabled={busy}
+        aria-busy={busy}
+        title={busy ? "Preparing your download" : "Download pending fees"}
+      >
+        <Icon name="download" />
+        <span className="btn-label" role="status">{busy ? "Preparing…" : "Download"}</span>
+      </button>
+      {open && (
+        <div className="menu menu-right" role="menu">
+          <div className="menu-header">
+            <div className="menu-title">Download pending fees</div>
+            <div className="menu-subtitle">{filterNote}</div>
+          </div>
+          {options.map(([kind, label, note]) => (
+            <button
+              key={kind}
+              type="button"
+              role="menuitem"
+              className="menu-item"
+              onClick={async () => {
+                setOpen(false);
+                setBusy(true);
+                try {
+                  await onPick(kind);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <span className="menu-item-text">
+                {label}
+                <span className="menu-item-sub">{note}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
