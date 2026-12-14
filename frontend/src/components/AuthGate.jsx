@@ -80,6 +80,11 @@ export async function logOut() {
   window.location.assign("/");
 }
 
+// An iPhone can stall a request when the home-screen app wakes up: it never
+// answers and never fails. Give up after a while so the screen can recover.
+const withTimeout = (promise, ms) =>
+  Promise.race([promise, new Promise((_, fail) => setTimeout(() => fail(new Error("timed out")), ms))]);
+
 const toUser = (u) => ({
   email: u.email,
   displayName: u.user_metadata?.full_name || u.user_metadata?.name || "",
@@ -475,7 +480,9 @@ export default function AuthGate({ children }) {
       if (u.phone && !u.email) return setState({ status: "parent", phone: u.phone });
       setState({ status: "checking" });
       try {
-        const memberships = await listMemberships(u.email);
+        // One quiet retry before asking the person to try again
+        const load = () => withTimeout(listMemberships(u.email), 10000);
+        const memberships = await load().catch(load);
         if (!memberships.length) {
           const requests = await myAccessRequests().catch(() => []);
           return setState({ status: "denied", user: toUser(u), requests });
@@ -485,8 +492,7 @@ export default function AuthGate({ children }) {
         setState({ status: "member", user: toUser(u), school, role, schools: memberships });
       } catch {
         current = null;
-        setState({ status: "signed-out" });
-        setError("Couldn’t check your access. Please try again.");
+        setState({ status: "stuck" });
       }
     }
 
@@ -557,6 +563,16 @@ export default function AuthGate({ children }) {
         </div>
         {state.status === "checking" ? (
           <p className="muted">Checking access…</p>
+        ) : state.status === "stuck" ? (
+          <>
+            <p className="muted">Couldn’t reach Godview. Check your internet and try again.</p>
+            <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
+              Try again
+            </button>
+            <button className="btn btn-secondary btn-block" onClick={logOut}>
+              Sign out
+            </button>
+          </>
         ) : (
           <JoinStatus requests={state.requests} user={state.user} onSchool={setJoinSchool} />
         )}
