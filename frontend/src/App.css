@@ -24752,3 +24752,95 @@ button.hc-card:hover .hc-value {
   color: var(--text-3);
   text-decoration: line-through;
 }
+
+/* Fee structure: yearly % increase (FeeIncrease.jsx) */
+.fee-tools {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+.fee-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.fee-copy > div {
+  display: grid;
+  gap: 2px;
+}
+.modal.fee-inc {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  overflow-y: auto;
+}
+.fee-inc > * {
+  flex-shrink: 0;
+}
+.fee-inc h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.fee-inc-icon {
+  background: var(--brand-soft, var(--surface-2));
+  color: var(--brand);
+}
+.fee-inc-field {
+  display: grid;
+  gap: 6px;
+}
+.fee-inc-field > span:first-child {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.fee-inc-pct {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.fee-inc .fee-inc-pct .input {
+  flex: none;
+  width: 110px;
+  min-height: 42px;
+  font-size: 18px;
+}
+.fee-inc-preview {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg);
+  list-style: none;
+}
+.fee-inc-preview li {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+}
+.fee-inc-preview li > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+@media (max-width: 760px) {
+  .modal.fee-inc {
+    align-self: flex-end;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+  }
+  .fee-inc .del-foot .btn {
+    flex: 1;
+  }
+}
