@@ -24844,3 +24844,52 @@ button.hc-card:hover .hc-value {
     flex: 1;
   }
 }
+
+
+/* Top bar: Godview's own pictures (data/icons.js), a little muted until
+   their tab is open (grey would lose the white and gold ones) */
+.tab-pic {
+  object-fit: contain;
+  filter: saturate(0.6) opacity(0.8);
+  transition: filter 0.2s;
+}
+.tab-pic.is-on {
+  filter: none;
+}
+
+/* More menu: a screen's own picture (data/icons.js) instead of a tinted tile */
+.more-icon.is-pic {
+  background: none;
+}
+.more-icon.is-pic img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+/* Student and staff profiles: Godview's pictures on the action buttons
+   (on white, so the pictures keep their colours) and on the section tabs */
+.ig-act.is-pic,
+.profile-page .ig-act.is-pic {
+  border: none;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(29, 35, 102, 0.12);
+}
+.ig-act.is-pic:hover,
+.profile-page .ig-act.is-pic:hover {
+  background: var(--brand-soft);
+}
+.profile-page .ig-act-del.is-pic:hover {
+  background: var(--danger-soft);
+}
+.pic-icon {
+  display: block;
+  object-fit: contain;
+}
+.ig-tabs .ig-tab-pic {
+  filter: saturate(0.6) opacity(0.8);
+  transition: filter 0.2s;
+}
+.ig-tabs button.is-on .ig-tab-pic {
+  filter: none;
+}

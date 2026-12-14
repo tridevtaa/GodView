@@ -17,6 +17,7 @@ import { Photo, gradeLabel, tintFor } from "./PersonCard.jsx";
 import { rupees } from "../data/money.js";
 import { mapsLink } from "../data/maps.js";
 import Icon, { WhatsAppLogo } from "./Icon.jsx";
+import { ACTION_PIC, PROFILE_TAB_PIC, picUrl } from "../data/icons.js";
 import ClassCard, { ClassTeacherBadge, useClassTeachers } from "./ClassCard.jsx";
 import { usePerms } from "../data/permissions.js";
 
@@ -34,10 +35,7 @@ const digits = (n = "") => String(n).replace(/\D/g, "").slice(-10);
 
 // Facts shown as an icon and the value (the label is the tooltip); facts
 // without an icon keep a small label.
-// Each detail's picture: a small 3D image in public/icons/3d/<name>.png.
-// To redraw one, save it under a new name: browsers and the app's offline
-// copy keep these pictures for days, so a file changed in place keeps
-// showing the old one.
+// Each detail's picture: one of Godview's icons (data/icons.js).
 const FACT_PIC = {
   Father: "man",
   Mother: "woman",
@@ -45,7 +43,7 @@ const FACT_PIC = {
   "Father phone": "mobile-phone",
   "Mother phone": "mobile-phone",
   Email: "email",
-  "Date of birth": "birthday-cake",
+  "Date of birth": "cake",
   Category: "label",
   Religion: "place-of-worship",
   Aadhaar: "id-card",
@@ -271,7 +269,7 @@ function StaffAccess({ schoolId, person }) {
         <ul className="facts">
           <li>
             <span className="fact-icon is-pic" aria-hidden="true">
-              <img src="/icons/3d/door.png" alt="" width="34" height="34" loading="lazy" decoding="async" />
+              <img src={picUrl("door")} alt="" width="34" height="34" loading="lazy" decoding="async" />
             </span>
             <span className="fact-text">
               <span className="fact-value">{ROLE_LABEL[role] ?? role}</span>
@@ -380,13 +378,20 @@ export function MonthAttendance({ studentId, title = "This month" }) {
 
 const TAB_ICONS = { details: "file", fees: "rupee", messages: "plane", results: "chart", certificates: "certificate" };
 
+// One of Godview's pictures (data/icons.js), or the line icon until it exists
+function Pic({ name, size, fallback, className = "" }) {
+  const [missing, setMissing] = useState(false);
+  if (missing || !name) return <Icon name={fallback} size={size} />;
+  return <img className={`pic-icon ${className}`} src={picUrl(name)} alt="" width={size} height={size} decoding="async" onError={() => setMissing(true)} />;
+}
+
 // The student page's sections (the highlight slides: see pwa/slideTabs.js)
 function SectionTabs({ tabs, tab, onTab }) {
   return (
     <nav className="ig-tabs" aria-label="Profile sections">
       {tabs.map(([value, label]) => (
         <button key={value} className={tab === value ? "is-on" : ""} onClick={() => onTab(value)} aria-current={tab === value ? "page" : undefined}>
-          <Icon name={TAB_ICONS[value]} size={18} weight={tab === value ? "fill" : "regular"} />
+          <Pic name={PROFILE_TAB_PIC[value]} size={22} fallback={TAB_ICONS[value]} className="ig-tab-pic" />
           <span>{label}</span>
         </button>
       ))}
@@ -585,13 +590,13 @@ function StudentHero({ person, mode, school, schoolId, sessionId, routes, isAdmi
           <div className="ig-actions">
             {/* Messages with the parents, beside the other ways to reach them */}
             {chats && (
-              <button className="ig-act ig-act-msg" onClick={() => onTab("messages")} aria-label="Messages" title="Messages">
-                <Icon name="message" size={18} />
+              <button className="ig-act ig-act-msg is-pic" onClick={() => onTab("messages")} aria-label="Messages" title="Messages">
+                <Pic name={ACTION_PIC.message} size={24} fallback="message" />
               </button>
             )}
             {callNo && (
-              <a className="ig-act" href={`tel:${callNo}`} aria-label="Call parent" title="Call parent">
-                <Icon name="phone" size={18} />
+              <a className="ig-act is-pic" href={`tel:${callNo}`} aria-label="Call parent" title="Call parent">
+                <Pic name={ACTION_PIC.call} size={24} fallback="phone" />
               </a>
             )}
             {callNo && (
@@ -600,14 +605,14 @@ function StudentHero({ person, mode, school, schoolId, sessionId, routes, isAdmi
               </a>
             )}
             {canEdit && (
-              <button className="ig-act" onClick={onEdit} aria-label="Edit details" title="Edit details">
-                <Icon name="edit" size={18} />
+              <button className="ig-act is-pic" onClick={onEdit} aria-label="Edit details" title="Edit details">
+                <Pic name={ACTION_PIC.edit} size={24} fallback="edit" />
               </button>
             )}
             {/* Owners only: opens the delete check (what goes with it, or Mark as Left) */}
             {onDelete && (
-              <button className="ig-act ig-act-del" onClick={onDelete} aria-label="Delete student" title="Delete student">
-                <Icon name="trash" size={18} />
+              <button className="ig-act ig-act-del is-pic" onClick={onDelete} aria-label="Delete student" title="Delete student">
+                <Pic name={ACTION_PIC.delete} size={24} fallback="trash" />
               </button>
             )}
           </div>
@@ -823,8 +828,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
               {!editing && (
                 <div className="ig-actions">
                   {callNo && (
-                    <a className="ig-act" href={`tel:${callNo}`} aria-label="Call" title="Call">
-                      <Icon name="phone" size={18} />
+                    <a className="ig-act is-pic" href={`tel:${callNo}`} aria-label="Call" title="Call">
+                      <Pic name={ACTION_PIC.call} size={24} fallback="phone" />
                     </a>
                   )}
                   {callNo && (
@@ -833,8 +838,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
                     </a>
                   )}
                   {canEdit && (
-                    <button className="ig-act" onClick={() => setEditing(true)} aria-label="Edit details" title="Edit details">
-                      <Icon name="edit" size={18} />
+                    <button className="ig-act is-pic" onClick={() => setEditing(true)} aria-label="Edit details" title="Edit details">
+                      <Pic name={ACTION_PIC.edit} size={24} fallback="edit" />
                     </button>
                   )}
                 </div>
@@ -927,7 +932,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
                     {rows.map(([label, value, wide]) => (
                       <li key={label} className={wide ? "is-wide" : ""}>
                         <span className="fact-icon is-pic" aria-hidden="true">
-                          <img src={`/icons/3d/${FACT_PIC[label] ?? "memo"}.png`} alt="" width="34" height="34" loading="lazy" decoding="async" />
+                          <img src={picUrl(FACT_PIC[label] ?? "memo")} alt="" width="34" height="34" loading="lazy" decoding="async" />
                         </span>
                         <span className="fact-text">
                           <span className="fact-value">{value}</span>
