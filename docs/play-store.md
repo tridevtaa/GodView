@@ -1,10 +1,14 @@
 # Godview on Google Play
 
-The Android app is a **Trusted Web Activity**: a small Android wrapper that
-opens godview.in full screen, with no browser bar. There is no second
-codebase; every release of the website reaches the app at once, without a
-new Play release. A new Play release is only needed to change the wrapper
-itself (name, icon, package settings).
+> **For releasing updates, see [android-release.md](android-release.md).**
+> This file is the original setup checklist (store listing, data safety,
+> closed test), kept for reference. Godview has been live in production
+> since 14 Dec 2026.
+
+The Android app was first planned as a Trusted Web Activity (PWABuilder,
+section 1 below). It is now a **Capacitor** app in `frontend/android/`: the
+website is copied into the app when it's built, so web changes reach the app
+only with a new Play release.
 
 - Package name: **`in.godview.app`** (permanent; it can never change)
 - Developer account: **personal**, so Google requires a **closed test with
@@ -13,7 +17,9 @@ itself (name, icon, package settings).
 - Account deletion: https://godview.in/delete-account/ (also in the app's
   account menu: Delete account)
 
-## 1. Build the app (PWABuilder, about 10 minutes)
+## 1. Build the app (PWABuilder, about 10 minutes; no longer used)
+
+Replaced by the Capacitor build in [android-release.md](android-release.md).
 
 1. Open **pwabuilder.com**, enter `https://godview.in` and press **Start**.
 2. **Package for stores > Android > Generate package**, then **Options**:
