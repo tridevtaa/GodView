@@ -16,7 +16,12 @@
     </style>
 
 
+    <!-- Launch screen. Android 12+ draws its own: the app icon on white.
+         Older Android shows drawable/splash (the Godview icon on white). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">#FFFFFF</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>
