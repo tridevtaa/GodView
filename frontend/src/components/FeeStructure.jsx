@@ -11,6 +11,7 @@ import {
   listPlans,
   listRoutes,
   listSchedule,
+  listSessions,
   removeFeeFromStructure,
   renameFeeHead,
   requestFeeStructureChange,
@@ -20,6 +21,7 @@ import {
 import { rupees } from "../data/money.js";
 import { bestLine } from "../data/feeDues.js";
 import Icon from "./Icon.jsx";
+import FeeIncrease, { bumpAmount } from "./FeeIncrease.jsx";
 import { useAuth } from "./AuthGate.jsx";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -52,6 +54,29 @@ const earlyText = (p) =>
 const monthsText = (months) =>
   months.length === 12 ? "Apr to Mar" : SESSION_ORDER.filter((m) => months.includes(m)).map((m) => MONTHS[m - 1]).join(", ");
 const timesText = (n) => (n === 1 ? "once a year" : `${n} times a year`);
+// A card's rows from saved lines: one per grade (or per stream of a grade),
+// and one per bus stop. amount(n) turns a saved amount into the row's text
+// (the % increase passes its own).
+function rowsFromLines(grades, gradeLines, amount = amountText) {
+  return grades.flatMap((g) => {
+    const key = g.id ?? g.code;
+    const byStream = gradeLines.filter((l) => l.class === g.code && l.streams);
+    const plain = gradeLines.find((l) => l.class === g.code && !l.streams) ?? gradeLines.find((l) => !l.class);
+    if (!byStream.length) return [{ key, grade: g, label: g.label, amount: amount(plain?.amount) }];
+    return [
+      ...byStream.map((l) => ({ key: `${key}-${l.streams.join("|")}`, grade: g, label: g.label, streams: l.streams, amount: amount(l.amount) })),
+      ...(gradeLines.find((l) => l.class === g.code && !l.streams)
+        ? [{ key: `${key}-other`, grade: g, label: g.label, streams: null, other: true, amount: amount(plain.amount) }]
+        : []),
+    ];
+  });
+}
+function stopRowsFromLines(routes, allLines, amount = amountText) {
+  return routes.flatMap((r) =>
+    r.stops.map((st) => ({ key: st.id, stopId: st.id, route: r, label: st.name, amount: amount(allLines.find((l) => l.stop_id === st.id)?.amount) }))
+  );
+}
+
 // A fee card as plain data, for an admin's change waiting for the owner.
 // Approving passes it back to saveFee unchanged.
 const cardPayload = ({ name, plan, rows, byStop, stopRows }) => ({
@@ -88,6 +113,10 @@ export default function FeeStructure({ school, session, grades, onGradesChanged,
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  // % increase: "this" (this session's fees) or "copy" (last session's, into this one)
+  const [increasing, setIncreasing] = useState(null);
+  // A new session with no fees yet: last session's structure, to start from
+  const [lastYear, setLastYear] = useState(null); // { session, lines }
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -103,6 +132,15 @@ export default function FeeStructure({ school, session, grades, onGradesChanged,
       setSchedule(s);
       setRoutes(r);
       setError("");
+      if (s.length) setLastYear(null);
+      else
+        listSessions(school.id)
+          .then(async (list) => {
+            const prev = list.find((x) => x.name < session.name); // newest first
+            const lines = prev ? await listSchedule(prev.id) : [];
+            setLastYear(lines.length ? { session: prev, lines } : null);
+          })
+          .catch(() => setLastYear(null));
       // Before the database has requests, there are none
       listFeeStructureRequests(session.id).then(setRequests, () => setRequests([]));
     } catch (err) {
@@ -265,6 +303,48 @@ export default function FeeStructure({ school, session, grades, onGradesChanged,
       );
       return false;
     }
+  }
+
+  // The yearly increase: each picked fee saved as its card would be, with
+  // every amount raised by pct and rounded to step. src: the lines to start
+  // from (this session's, or last session's to copy).
+  async function applyIncrease(headIds, pct, step, src) {
+    const bump = (n) => amountText(bumpAmount(n, pct, step));
+    // Lines from before frequencies were named: the matching named one
+    const oldPlan = { monthly: ["Monthly"], quarterly: ["Quarterly"], half_yearly: ["Bi-annually"], annual: ["Annual", "One time"], one_time: ["One time"] };
+    const named = (f) => (oldPlan[f] ?? []).find((n) => savedPlans.some((p) => p.name === n));
+    const failed = [];
+    for (const id of headIds) {
+      const head = heads.find((h) => h.id === id);
+      const lines = src.filter((l) => l.head_id === id);
+      const plan = planName(lines.find((l) => l.plan_id)?.plan_id) ?? named(lines[0]?.frequency);
+      if (!head || !plan) {
+        failed.push(head?.name ?? "A fee");
+        continue;
+      }
+      const card = {
+        name: head.name,
+        plan,
+        byStop: lines.some((l) => l.stop_id),
+        rows: rowsFromLines(gradeList, lines.filter((l) => !l.stop_id), bump),
+        stopRows: stopRowsFromLines(routes, lines, bump),
+      };
+      if (!(await saveFee(head, card))) failed.push(head.name);
+    }
+    const done = headIds.length - failed.length;
+    if (failed.length) setError(`Couldn’t change ${failed.join(", ")}. Try again, or edit ${failed.length === 1 ? "it" : "them"} by hand.`);
+    if (done) {
+      const what = `${done} ${done === 1 ? "fee" : "fees"}`;
+      setNotice(
+        !approver
+          ? `${what} sent to the owner for approval.`
+          : increasing === "copy"
+            ? `${what} copied to ${session.name}${pct ? ` with ${pct}% more` : ""}. Create the dues when they look right.`
+            : `${what} increased by ${pct}%.`
+      );
+    }
+    setIncreasing(null);
+    return true;
   }
 
   async function removeFee(head) {
@@ -443,6 +523,39 @@ export default function FeeStructure({ school, session, grades, onGradesChanged,
         </section>
       )}
 
+      {fees.length === 0 && lastYear && (
+        <section className="panel fee-copy">
+          <div>
+            <strong>Start {session.name} from {lastYear.session.name}</strong>
+            <span className="row-sub">Copy last year’s fees, with an increase if you like.</span>
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={() => setIncreasing("copy")}>
+            Copy fees
+          </button>
+        </section>
+      )}
+      {fees.length > 0 && (
+        <div className="fee-tools">
+          <button className="btn btn-secondary btn-sm" onClick={() => setIncreasing("this")}>
+            <Icon name="arrowUp" size={15} /> Increase fees by %
+          </button>
+        </div>
+      )}
+      {increasing && (() => {
+        const src = increasing === "copy" ? lastYear?.lines ?? [] : schedule;
+        const list = heads.filter((h) => src.some((l) => l.head_id === h.id)).map((h) => ({ id: h.id, name: h.name, lines: src.filter((l) => l.head_id === h.id) }));
+        return (
+          <FeeIncrease
+            fees={list}
+            from={increasing === "copy" ? lastYear?.session.name : null}
+            to={session.name}
+            approver={approver}
+            onClose={() => setIncreasing(null)}
+            onApply={(ids, pct, step) => applyIncrease(ids, pct, step, src)}
+          />
+        );
+      })()}
+
       <button className="fc-add" onClick={() => setDrafts((d) => [Date.now(), ...d])}>
         <span className="fc-add-icon">
           <Icon name="plus" size={26} />
@@ -507,29 +620,8 @@ export default function FeeStructure({ school, session, grades, onGradesChanged,
 function FeeCard({ head, lines: allLines, savedPlan, grades, plans, counts, streamsByGrade, routes, riders, onSave, onCancel, onRemove, onRemoveGrade, onAddFrequency, requestMode = false, waiting = false }) {
   const lines = useMemo(() => allLines.filter((l) => !l.stop_id), [allLines]);
   const savedByStop = allLines.some((l) => l.stop_id);
-  const startStopRows = useCallback(
-    () =>
-      routes.flatMap((r) =>
-        r.stops.map((st) => ({ key: st.id, stopId: st.id, route: r, label: st.name, amount: amountText(allLines.find((l) => l.stop_id === st.id)?.amount) }))
-      ),
-    [routes, allLines]
-  );
-  const startRows = useCallback(
-    () =>
-      grades.flatMap((g) => {
-        const key = g.id ?? g.code;
-        const byStream = lines.filter((l) => l.class === g.code && l.streams);
-        const plain = lines.find((l) => l.class === g.code && !l.streams) ?? lines.find((l) => !l.class);
-        if (!byStream.length) return [{ key, grade: g, label: g.label, amount: amountText(plain?.amount) }];
-        return [
-          ...byStream.map((l) => ({ key: `${key}-${l.streams.join("|")}`, grade: g, label: g.label, streams: l.streams, amount: amountText(l.amount) })),
-          ...(lines.find((l) => l.class === g.code && !l.streams)
-            ? [{ key: `${key}-other`, grade: g, label: g.label, streams: null, other: true, amount: amountText(plain.amount) }]
-            : []),
-        ];
-      }),
-    [grades, lines]
-  );
+  const startStopRows = useCallback(() => stopRowsFromLines(routes, allLines), [routes, allLines]);
+  const startRows = useCallback(() => rowsFromLines(grades, lines), [grades, lines]);
   const startPlan = savedPlan ?? "Monthly";
   const [name, setName] = useState(head?.name ?? "");
   const [plan, setPlan] = useState(startPlan);
