@@ -36,10 +36,10 @@ export const SECTION_OF = { homework: "academics", calendar: "planner", admissio
 // structure (App.jsx)
 // seesX: role permissions for each area (data/permissions.js); left out,
 // they follow the role as before.
-export function listScreens({ isAdmin, isOwner, leads, isAccountant = false, seesAttendance, canWrite, computerOnly = false, pendingCount = 0, seesFees = isAdmin, seesAdmissions = leads, seesCertificates = isAdmin, seesTransport = isAdmin, seesStaff = leads, seesNotices = true, editsFees = false, structureCount = 0 }) {
-  // Accountants: no parent chats or classroom screens (homework, syllabus,
-  // datesheet, timetable).
-  const classroom = !isAccountant;
+export function listScreens({ isAdmin, isOwner, leads, classroom = true, seesAttendance, canWrite, reviewsResults = false, computerOnly = false, pendingCount = 0, seesFees = isAdmin, seesAdmissions = leads, seesCertificates = isAdmin, seesTransport = isAdmin, seesStaff = leads, seesNotices = true, editsFees = false, structureCount = 0 }) {
+  // classroom: parent chats and classroom screens (homework, syllabus,
+  // datesheet, timetable); not for accountants or academic heads.
+  // reviewsResults: every class's results, read-only (ResultsReview).
   return [
     { key: "home", label: "Home", icon: "home", words: "dashboard" },
     { key: "students", label: "Students", icon: "scholar", words: "active inactive" },
@@ -75,7 +75,7 @@ export function listScreens({ isAdmin, isOwner, leads, isAccountant = false, see
           { key: "syllabus", label: "Syllabus", icon: "academics", section: "academics" },
         ]
       : []),
-    ...(canWrite ? [{ key: "marks", label: "Results", icon: "chart", section: "academics", words: "marks exam test" }] : []),
+    ...(canWrite || reviewsResults ? [{ key: "marks", label: "Results", icon: "chart", section: "academics", words: "marks exam test" }] : []),
     { key: "calendar", label: "Calendar", icon: "calendar", section: "planner", words: "planner holidays events" },
     ...(classroom
       ? [

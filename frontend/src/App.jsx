@@ -58,6 +58,7 @@ const SCREENS = {
   FeesPage: () => import("./components/FeesPage.jsx"),
   InboxPage: () => import("./components/InboxPage.jsx"),
   MarksPage: () => import("./components/MarksPage.jsx"),
+  ResultsReview: () => import("./components/ResultsReview.jsx"),
   CollectFee: () => import("./components/CollectFee.jsx"),
 };
 const HomeworkPage = lazy(SCREENS.HomeworkPage);
@@ -71,6 +72,7 @@ const TransportRoutes = lazy(SCREENS.TransportRoutes);
 const FeesPage = lazy(SCREENS.FeesPage);
 const InboxPage = lazy(SCREENS.InboxPage);
 const MarksPage = lazy(SCREENS.MarksPage);
+const ResultsReview = lazy(SCREENS.ResultsReview);
 const CollectFee = lazy(SCREENS.CollectFee);
 const StudentMap = lazy(() => import("./components/StudentMap.jsx"));
 const MyProfile = lazy(() => import("./components/MyProfile.jsx"));
@@ -151,8 +153,13 @@ export default function App() {
   // Accountant: fees across the school (as the owner allows), student
   // records read-only, no classroom screens.
   const isAccountant = role === "accountant";
-  // Principal and accountant: the whole school, records read-only.
-  const readsAll = isPrincipal || isAccountant;
+  // Academic head: checks every teacher's results (as the owner allows),
+  // records read-only, no parent chats or classroom screens.
+  const isAcademicHead = role === "academic_head";
+  // Principal, accountant and academic head: the whole school, read-only.
+  const readsAll = isPrincipal || isAccountant || isAcademicHead;
+  // Homework, syllabus, datesheet, timetable and parent chats
+  const classroom = !isAccountant && !isAcademicHead;
   // Owners, admins, the principal and accountants: they see the whole school.
   const leads = isAdmin || readsAll;
   // Role permissions: what the owner lets this person see (1) and change
@@ -294,6 +301,8 @@ export default function App() {
   const canWrite = source === "supabase" && !viewOnly && !readsAll;
   // Entering results: teachers for their classes, the office for any class.
   const writesResults = source === "supabase" && !viewOnly && perms.results >= 2;
+  // Principal and academic head (results View): every class's results, read-only
+  const reviewsResults = !writesResults && leads && source === "supabase" && perms.results >= 1;
   // AI insights (Premium): Transport on its page, Results on Students
   const insT = useInsights(school, "transport", seesTransport && mode === "transport");
   const insS = useInsights(school, "staff", seesStaff && !viewOnly && source === "supabase" && mode === "employees" && staffTab === "people");
@@ -462,7 +471,7 @@ export default function App() {
     setQuick({ kind: "", at: 0 });
     if (next === "people" || next === "org-chart") chooseStaffView(next === "people" ? "list" : "chart");
     const setTab = { homework: setAcademicsView, fees: setFeesView, calendar: setPlannerView, employees: setStaffTab, requests: setInboxView }[page];
-    const first = { homework: seesAttendance ? "attendance" : "homework", fees: "overview", calendar: "calendar", employees: "people", requests: "all" }[page];
+    const first = { homework: seesAttendance ? "attendance" : classroom ? "homework" : "results", fees: "overview", calendar: "calendar", employees: "people", requests: "all" }[page];
     if (page === mode) {
       // The lit section again: out of a profile, or back to its first tab
       if (openId !== null) closeProfile();
@@ -619,7 +628,7 @@ export default function App() {
       },
     ];
   })();
-  const screens = listScreens({ isAdmin, isOwner, leads, isAccountant, seesAttendance, canWrite: writesResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
+  const screens = listScreens({ isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
   // The top bar has every section, so nothing is more than one row of tabs
   // away (data/screens.js). School settings are in the account menu.
   const sections = [
@@ -629,12 +638,16 @@ export default function App() {
     ...(seesFees ? [["fees", "Fees"]] : []),
     ...(isAccountant ? [] : [["academics", "Academics"]]),
     ["planner", "Planner"],
-    ...(isAccountant ? [] : [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]]),
+    ...(classroom ? [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]] : []),
     ...(seesStaff || isOwner ? [["employees", "Staff", isOwner ? pendingCount : 0]] : []),
     ...(seesTransport ? [["transport", "Transport"]] : []),
   ];
   // Phones have room for these; More lists everything else directly.
-  const barKeys = isAccountant ? ["home", "students", ...(seesFees ? ["fees"] : []), "planner"] : ["home", "students", seesFees ? "fees" : "academics", "requests"];
+  const barKeys = isAccountant
+    ? ["home", "students", ...(seesFees ? ["fees"] : []), "planner"]
+    : isAcademicHead
+    ? ["home", "students", "academics", "planner"]
+    : ["home", "students", seesFees ? "fees" : "academics", "requests"];
   const litMode = SECTION_OF[mode] ?? mode;
   // Phones: swipe sideways to the next or previous tab (not on a profile).
   useSwipeTabs(barKeys, litMode, switchMode, !studentPage);
@@ -1019,6 +1032,7 @@ export default function App() {
             me={user.email}
             isAdmin={isAdmin || isAccountant}
             accountant={isAccountant}
+            noChats={!classroom}
             canEdit={canEdit}
             canWrite={canWrite}
             onUpdate={patchStudent}
@@ -1220,7 +1234,7 @@ export default function App() {
             )}
           </>
         ) : mode === "homework" ? (
-          <HomeworkPage school={school} session={currentSession} students={current} me={user.email} isAdmin={isAdmin} readOnly={leads} giveAt={quick.kind === "homework" ? quick.at : 0} view={academicsView === "results" && !writesResults ? "homework" : academicsView} onView={setAcademicsView} attIsAdmin={leads} attReadOnly={perms.attendance < 2} onOpenStudent={(id) => openStudent(id)} results={writesResults ? <MarksPage school={school} session={currentSession} students={current} noUpload={computerOnly} onOpenStudent={(id) => openStudent(id)} /> : null} />
+          <HomeworkPage school={school} session={currentSession} students={current} me={user.email} isAdmin={isAdmin} readOnly={leads} giveAt={quick.kind === "homework" ? quick.at : 0} view={academicsView === "results" && !writesResults && !reviewsResults ? "homework" : academicsView} onView={setAcademicsView} attIsAdmin={leads} attReadOnly={perms.attendance < 2} onOpenStudent={(id) => openStudent(id)} results={writesResults ? <MarksPage school={school} session={currentSession} students={current} noUpload={computerOnly} onOpenStudent={(id) => openStudent(id)} /> : reviewsResults ? <ResultsReview school={school} session={currentSession} students={current} onOpenStudent={(id) => openStudent(id)} /> : null} />
         ) : mode === "certificates" && seesCertificates ? (
           <CertificatesRegister school={school} kind={certKind} onKind={setCertKind} students={current} sessionId={currentSession?.id} onUpdate={patch} />
         ) : mode === "admissions" && seesAdmissions ? (
@@ -1451,6 +1465,7 @@ export default function App() {
           me={user.email}
           isAdmin={isAdmin || isAccountant}
           accountant={isAccountant}
+          noChats={!classroom}
           canEdit={canEdit}
           canWrite={canWrite}
           onUpdate={patchStudent}

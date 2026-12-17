@@ -367,6 +367,18 @@ export async function saveClassResults(schoolId, sessionId, { exam, subject, max
   return must(await supabase.from("exam_results").upsert(list, { onConflict: "student_id,session_id,exam,subject" }).select("student_id"));
 }
 
+// Every mark this session the caller can see, with who entered it (the
+// read-only Results review).
+export async function sessionResultsAll(sessionId) {
+  return all(() =>
+    supabase
+      .from("exam_results")
+      .select("id, student_id, exam, subject, marks, max_marks, entered_by, updated_by, updated_at")
+      .eq("session_id", sessionId)
+      .order("id")
+  );
+}
+
 // Each student's overall result this session (all marks / all max marks),
 // for the students the caller can see. Map: student id -> percent.
 export async function sessionResultPercents(sessionId) {
