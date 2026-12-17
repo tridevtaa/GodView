@@ -185,8 +185,8 @@ export function RequestAccess({ user, onSchool }) {
   }
 
   const hasPolicy = Boolean(school?.staff_policy?.trim());
-  const docsOk = Boolean(form.idProofPath) && Boolean(form.addressProofType) && Boolean(form.addressProofPath) && Boolean(form.educationCertPath)
-    && !Object.values(docs).some((d) => d.busy);
+  // Documents are optional; an address proof needs its type
+  const docsOk = (!form.addressProofPath || Boolean(form.addressProofType)) && !Object.values(docs).some((d) => d.busy);
   const partOk = [
     Boolean(form.photoPath) && !photo.busy,
     Boolean(form.fullName.trim() && form.designation.trim()),
@@ -218,7 +218,7 @@ export function RequestAccess({ user, onSchool }) {
           : /policy/i.test(msg)
           ? "Agree to the school policy first."
           : /proof|certificate/i.test(msg)
-          ? "Add the documents below before sending."
+          ? "One of your documents didn’t upload. Pick it again."
           : "Couldn’t send the request. Please try again."
       );
     } finally {
@@ -337,21 +337,24 @@ export function RequestAccess({ user, onSchool }) {
       {part === 3 && (
         <div className="field-block">
           <span className="field-label">Your documents</span>
-          <p className="row-sub">A photo or scan of each. These are only seen by {school.school_name}’s owner and admins.</p>
-          <DocPicker label="ID proof (Aadhaar / PAN) *" kind="id_proof" doc={docs.id_proof} onPick={pickDocument} />
-          <label className="field-block">
-            <span>Address proof type *</span>
-            <select value={form.addressProofType} onChange={set("addressProofType")} required>
-              <option value="">Choose one</option>
-              {ADDRESS_PROOF_TYPES.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </label>
-          <DocPicker label="Address proof *" kind="address_proof" doc={docs.address_proof} onPick={pickDocument} />
-          <DocPicker label="Education / employment certificate *" kind="education_cert" doc={docs.education_cert} onPick={pickDocument} />
+          <p className="row-sub">Optional. A photo or scan of each, seen only by {school.school_name}’s owner and admins.</p>
+          <DocPicker label="ID proof (Aadhaar / PAN)" kind="id_proof" doc={docs.id_proof} onPick={pickDocument} />
+          <DocPicker label="Address proof" kind="address_proof" doc={docs.address_proof} onPick={pickDocument} />
+          {/* Asked only once an address proof is attached */}
+          {form.addressProofPath && (
+            <label className="field-block">
+              <span>Address proof type *</span>
+              <select value={form.addressProofType} onChange={set("addressProofType")} required>
+                <option value="">Choose one</option>
+                {ADDRESS_PROOF_TYPES.map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <DocPicker label="Education / employment certificate" kind="education_cert" doc={docs.education_cert} onPick={pickDocument} />
         </div>
       )}
 
