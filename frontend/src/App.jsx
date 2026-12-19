@@ -986,9 +986,11 @@ export default function App() {
 
   return (
     <PermsContext.Provider value={perms}>
-    <div className={`app${plusActions.length ? " has-plus" : ""}`} data-clarity-mask="True">
+    <div className={`app${plusActions.length && !studentPage ? " has-plus" : ""}`} data-clarity-mask="True">
       <TopBar
         mode={litMode}
+        // A student's page has its own tabs at the bottom: no Active / Inactive strip over them
+        subNav={!studentPage}
         onMode={switchMode}
         sections={sections}
         barKeys={barKeys}
@@ -1404,8 +1406,9 @@ export default function App() {
         </Suspense>
       </main>
 
-      {/* Phones: the + at the right end of the search row. */}
-      <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />
+      {/* Phones: the + at the right end of the search row (not on a student's
+          page, where it would sit on the page's own tabs). */}
+      {!studentPage && <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />}
 
       <Suspense fallback={null}>
         {(asking || askPeek) && canAsk && (

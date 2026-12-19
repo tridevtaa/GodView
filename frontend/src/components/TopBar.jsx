@@ -43,7 +43,7 @@ const useMedia = (query) => {
 // onSettings: School settings (owners and admins), from the account menu.
 // session: the session picker, shown beside the logo.
 // onAsk: opens the assistant (Premium leads), her portrait beside the account.
-export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, onSettings, onProfile, session, search, onAsk }) {
+export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, subNav = true, onSettings, onProfile, session, search, onAsk }) {
   const [more, setMore] = useState(false);
   const [finding, setFinding] = useState(false);
   const wide = useMedia("(min-width: 761px)");
@@ -214,7 +214,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
           </button>
         </nav>
       )}
-      {!wide && mode !== "home" && menus[mode]?.big.length > 1 && <SubNav links={menus[mode].big} />}
+      {!wide && subNav && mode !== "home" && menus[mode]?.big.length > 1 && <SubNav links={menus[mode].big} />}
       {finding && !wide && (
         <SearchSheet
           search={search}
