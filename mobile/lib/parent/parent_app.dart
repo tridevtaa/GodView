@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../widgets/ph.dart';
 
 import '../push.dart' as push;
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/logo_splash.dart';
 import '../widgets/tab_bar.dart';
 import 'parent_api.dart';
 import 'parent_home.dart';
@@ -33,11 +35,11 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   String? seenChild;
 
   static const _tabs = [
-    ('home', Icons.home_outlined, Icons.home_rounded, 'Home', ''),
-    ('fees', Icons.currency_rupee_rounded, Icons.currency_rupee_rounded, 'Fees', 'fees'),
-    ('results', Icons.assessment_outlined, Icons.assessment_rounded, 'Results', 'results'),
-    ('homework', Icons.menu_book_outlined, Icons.menu_book_rounded, 'Homework', 'homework'),
-    ('messages', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Messages', 'inbox'),
+    ('home', Ph.house, PhFill.house, 'Home', ''),
+    ('fees', Ph.currencyInr, PhBold.currencyInr, 'Fees', 'fees'),
+    ('results', Ph.chartBar, PhFill.chartBar, 'Results', 'results'),
+    ('homework', Ph.books, PhFill.books, 'Homework', 'homework'),
+    ('messages', Ph.paperPlaneTilt, PhFill.paperPlaneTilt, 'Messages', 'inbox'),
   ];
 
   ParentState get state => ParentScope.of(context);
@@ -144,6 +146,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _enter() : null);
     }
     final child = st.child;
+    if (child == null && st.error == null && st.children == null) return const LogoSplash(intro: false);
     if (child == null) {
       return Scaffold(
         body: SafeArea(

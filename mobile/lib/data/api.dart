@@ -54,7 +54,9 @@ AcademicSession? currentSession(List<AcademicSession> sessions) {
 
 Future<List<Grade>> listGrades(String schoolId) async {
   final rows = await db.from('school_grades').select('*').eq('school_id', schoolId).order('sort').order('code');
-  return rows.map((r) => Grade('${r['code']}', '${r['label'] ?? r['code']}', (r['sort'] as num?) ?? 0)).toList();
+  return rows
+      .map((r) => Grade('${r['code']}', '${r['label'] ?? r['code']}', (r['sort'] as num?) ?? 0, [for (final x in (r['sections'] as List?) ?? const []) '$x']))
+      .toList();
 }
 
 Future<T?> _quiet<T>(Future<T> f) => f.then<T?>((v) => v).catchError((_) => null);
@@ -96,6 +98,105 @@ Future<List<Student>> loadStudents(String schoolId, String sessionId) async {
         return Student(s, e, duesBy[s['id']]);
       })
       .toList();
+}
+
+// ------------------------------------------------ adding and editing ---
+
+// Where each field is saved, as the web's personMapping.js: students (seen by
+// the student's teachers), student_private (the office only) and this
+// session's enrolment. Fields here use the column names.
+const _studentCols = {
+  'admission_no', 'name', 'gender', 'dob', 'father_name', 'mother_name', 'admission_date', 'admission_type', 'remarks', 'status', 'left_on', //
+  'aadhaar_doc_path', 'birth_cert_path', 'transfer_cert_path', 'transfer_cert_pending',
+};
+const _privateCols = {
+  'parent_phone', 'father_phone', 'mother_phone', 'email', 'category', 'religion', 'srn', 'aadhaar_last4', 'admission_category', //
+  'transport_route', 'pickup_point', 'uses_bus', 'bus_stop_id',
+};
+const _enrolCols = {'class', 'section', 'stream', 'roll_no', 'status'};
+
+// Empty text is saved as no value; Aadhaar keeps its last 4 digits only.
+Object? _clean(String column, Object? v) {
+  if (v is! String) return v;
+  final t = v.trim();
+  if (t.isEmpty) return column == 'gender' ? '' : null;
+  if (column == 'aadhaar_last4') {
+    final d = t.replaceAll(RegExp(r'\D'), '');
+    return d.length >= 4 && !RegExp(r'^0+$').hasMatch(d) ? d.substring(d.length - 4) : null;
+  }
+  return t;
+}
+
+({DbRow student, DbRow private, DbRow enrolment}) _split(Map<String, Object?> fields) {
+  final student = <String, dynamic>{}, private = <String, dynamic>{}, enrolment = <String, dynamic>{};
+  fields.forEach((k, v) {
+    final c = _clean(k, v);
+    if (_enrolCols.contains(k)) enrolment[k] = k == 'status' ? (c ?? 'active') : (k == 'class' ? c ?? '' : c);
+    if (_studentCols.contains(k)) student[k] = c;
+    if (_privateCols.contains(k)) private[k] = c;
+  });
+  return (student: student, private: private, enrolment: enrolment);
+}
+
+// A new student in this session. [id] is made first so documents can be
+// uploaded to their final place before the student is saved.
+Future<Student> Function(String schoolId, String sessionId, String id, Map<String, Object?> fields) addStudent = _addStudent;
+
+Future<Student> _addStudent(String schoolId, String sessionId, String id, Map<String, Object?> fields) async {
+  final p = _split(fields);
+  final saved = await db.from('students').insert({...p.student, 'id': id, 'school_id': schoolId}).select().single();
+  if (p.private.values.any((v) => v != null)) {
+    await db.from('student_private').upsert({...p.private, 'student_id': id, 'school_id': schoolId}, onConflict: 'student_id');
+  }
+  final enrol = {'class': '', ...p.enrolment, 'student_id': id, 'session_id': sessionId, 'school_id': schoolId};
+  await db.from('student_enrolments').insert(enrol);
+  return Student({...saved, 'private': p.private}, enrol, null);
+}
+
+// Saves only [changes]. Leaving (status "left") dates it today, as the web.
+Future<Student> Function(String schoolId, String sessionId, Student s, Map<String, Object?> changes) updateStudent = _updateStudent;
+
+Future<Student> _updateStudent(String schoolId, String sessionId, Student s, Map<String, Object?> changes) async {
+  final p = _split(changes);
+  final student = {...p.student};
+  if (p.enrolment.containsKey('status')) {
+    student['status'] = p.enrolment['status'];
+    student['left_on'] = p.enrolment['status'] == 'left' ? localDay() : null;
+  }
+  if (student.isNotEmpty) await db.from('students').update(student).eq('id', s.id);
+  if (p.private.isNotEmpty) {
+    await db.from('student_private').upsert({...p.private, 'student_id': s.id, 'school_id': schoolId}, onConflict: 'student_id');
+  }
+  if (p.enrolment.isNotEmpty) await db.from('student_enrolments').update(p.enrolment).eq('student_id', s.id).eq('session_id', sessionId);
+  return s.edited({...student, ...p.private}, p.enrolment);
+}
+
+// Bus routes with their stops in order.
+Future<List<DbRow>> Function(String schoolId) listRoutes = _listRoutes;
+
+Future<List<DbRow>> _listRoutes(String schoolId) async {
+  final rows = await db.from('bus_routes').select('id, name, sort, stops:bus_stops(id, name, sort, created_at)').eq('school_id', schoolId).order('sort').order('name');
+  return [
+    for (final r in rows)
+      {
+        ...r,
+        'stops': [...((r['stops'] as List?) ?? const [])]..sort((a, b) {
+          final x = ((a['sort'] as num?) ?? 0).compareTo((b['sort'] as num?) ?? 0);
+          return x != 0 ? x : '${a['created_at']}'.compareTo('${b['created_at']}');
+        }),
+      },
+  ];
+}
+
+// A photo of an Aadhaar card, birth certificate or transfer certificate, at
+// <school>/students/<student>/<kind>.<ext> like the web.
+Future<String> Function(String schoolId, String studentId, String kind, Uint8List bytes, String type) uploadStudentDocument = _uploadStudentDocument;
+
+Future<String> _uploadStudentDocument(String schoolId, String studentId, String kind, Uint8List bytes, String type) async {
+  final ext = type == 'image/png' ? 'png' : 'jpg';
+  final path = '$schoolId/students/$studentId/$kind.$ext';
+  await db.storage.from('student-documents').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type == 'image/png' ? type : 'image/jpeg', upsert: true));
+  return path;
 }
 
 // Signed links to uploaded photos, kept for the life of the app so the same
@@ -404,6 +505,9 @@ Future<Map<String, String>> _noticeImageUrls(List<String> paths) async {
 
 String? logoUrl(String? path) => path == null || path.isEmpty ? null : db.storage.from('school-logos').getPublicUrl(path);
 
+// The school's own Home film and its still (set by Godview admins).
+String? heroUrl(String? path) => path == null || path.isEmpty ? null : db.storage.from('school-videos').getPublicUrl(path);
+
 // ------------------------------------------------------------- homework ---
 
 // Homework the signed-in staff member can see this session (their classes;
@@ -490,7 +594,133 @@ Future<void> sendBulkMessage(String schoolId, List<String> studentIds, String bo
 }
 
 // Swappable so previews (test/preview_test.dart) can show sample data.
+// ----------------------------------------- syllabus, datesheet, timetable ---
+
+// What the signed-in staff member can see this session (the database keeps
+// teachers to their classes).
+Future<List<DbRow>> _listSyllabus(String schoolId, String sessionId) async =>
+    await db.from('syllabus').select().eq('school_id', schoolId).eq('session_id', sessionId).order('created_at', ascending: false).limit(500);
+
+// One unit of a subject for a class (section null = every section).
+Future<DbRow> addSyllabusEntry(String schoolId, String sessionId, {required String klass, String? section, required String subject, required String unit, required String chapter, required String body}) async =>
+    await db
+        .from('syllabus')
+        .insert({'school_id': schoolId, 'session_id': sessionId, 'class': klass, 'section': (section ?? '').isEmpty ? null : section, 'subject': subject.trim(), 'unit': unit.trim(), 'chapter': chapter.trim(), 'body': body.trim()})
+        .select()
+        .single();
+
+Future<void> deleteSyllabusEntry(String id) async => await db.from('syllabus').delete().eq('id', id);
+
+Future<List<DbRow>> _listDatesheet(String schoolId, String sessionId) async =>
+    await db.from('datesheets').select().eq('school_id', schoolId).eq('session_id', sessionId).order('exam_date').limit(500);
+
+Future<DbRow> addDatesheetEntry(String schoolId, String sessionId, {required String klass, String? section, required String examName, required String subject, required String examDate, String? startTime, String? notes}) async => await db
+    .from('datesheets')
+    .insert({
+      'school_id': schoolId,
+      'session_id': sessionId,
+      'class': klass,
+      'section': (section ?? '').isEmpty ? null : section,
+      'exam_name': examName.trim(),
+      'subject': subject.trim(),
+      'exam_date': examDate,
+      'start_time': (startTime ?? '').trim().isEmpty ? null : startTime!.trim(),
+      'notes': (notes ?? '').trim().isEmpty ? null : notes!.trim(),
+    })
+    .select()
+    .single();
+
+Future<void> deleteDatesheetEntry(String id) async => await db.from('datesheets').delete().eq('id', id);
+
+Future<List<DbRow>> _listTimetable(String schoolId, String sessionId) async =>
+    await db.from('timetable_slots').select().eq('school_id', schoolId).eq('session_id', sessionId).order('day_of_week').order('period_no');
+
+// Sets one period for a class (section is never null here: '' when the
+// school doesn't split sections, so the upsert finds the same row).
+Future<DbRow> saveTimetableSlot(String schoolId, String sessionId, {required String klass, required String section, required int day, required int period, required String subject, String? teacherEmail}) async => await db
+    .from('timetable_slots')
+    .upsert({
+      'school_id': schoolId,
+      'session_id': sessionId,
+      'class': klass,
+      'section': section,
+      'day_of_week': day,
+      'period_no': period,
+      'subject': subject.trim(),
+      'teacher_email': (teacherEmail ?? '').isEmpty ? null : teacherEmail,
+    }, onConflict: 'school_id,session_id,class,section,day_of_week,period_no')
+    .select()
+    .single();
+
+Future<void> deleteTimetableSlot(String schoolId, String sessionId, {required String klass, required String section, required int day, required int period}) async => await db
+    .from('timetable_slots')
+    .delete()
+    .eq('school_id', schoolId)
+    .eq('session_id', sessionId)
+    .eq('class', klass)
+    .eq('section', section)
+    .eq('day_of_week', day)
+    .eq('period_no', period);
+
+// -------------------------------------------------------------- calendar ---
+
+// The school's calendar from a year back to a year ahead (staff see every
+// entry; parents only those meant for them).
+Future<List<DbRow>> _listCalendar(String schoolId) async {
+  final y = DateTime.now().year;
+  return await db.from('calendar_events').select().eq('school_id', schoolId).gte('starts_on', '${y - 1}-01-01').lte('starts_on', '${y + 1}-12-31').order('starts_on').limit(1000);
+}
+
+DbRow _calendarRow(DbRow e) => {
+      'title': '${e['title']}'.trim(),
+      'kind': e['kind'],
+      'starts_on': e['starts_on'],
+      'ends_on': e['ends_on'] != null && e['ends_on'] != e['starts_on'] ? e['ends_on'] : null,
+      'note': '${e['note'] ?? ''}'.trim(),
+      'for_parents': e['for_parents'] ?? true,
+    };
+
+Future<DbRow> saveCalendarEvent(String schoolId, DbRow entry, {String? id}) async => id == null
+    ? await db.from('calendar_events').insert({'school_id': schoolId, ..._calendarRow(entry)}).select().single()
+    : await db.from('calendar_events').update(_calendarRow(entry)).eq('id', id).select().single();
+
+Future<void> deleteCalendarEvent(String id) async => await db.from('calendar_events').delete().eq('id', id);
+
+// ------------------------------------------------------- staff check-in ---
+
+// Is check-in on for this school, and today's check-in/out for me:
+// {enabled, radius, late_after, in_at, out_at}.
+Future<DbRow> _checkinToday(String schoolId) async => Map<String, dynamic>.from(await db.rpc('checkin_today', params: {'p_school': schoolId}) as Map);
+
+// action 'in' or 'out', from where the phone is. The database checks the
+// distance; errors come back as their message (off, rough, too-far,
+// already-in, not-in) with the metres in details.
+Future<DbRow> staffCheck(String schoolId, String action, double lat, double lng, double accuracy) async => Map<String, dynamic>.from(
+      await db.rpc('staff_check', params: {'p_school': schoolId, 'p_action': action, 'p_lat': lat, 'p_lng': lng, 'p_accuracy': accuracy}) as Map,
+    );
+
+// Everyone who signs in (not owners), with their check-ins from..to.
+Future<List<DbRow>> _checkinRegister(String schoolId, String from, String to) async =>
+    List<DbRow>.from(await db.rpc('staff_checkin_register', params: {'p_school': schoolId, 'p_from': from, 'p_to': to}) as List? ?? const []);
+
+Future<DbRow> _checkinSettings(String schoolId) async =>
+    await db.from('schools').select('checkin_enabled, checkin_radius_m, checkin_late_after, lat, lng').eq('id', schoolId).single();
+
+Future<void> setCheckinSettings(String schoolId, {required bool enabled, required int radius, String? lateAfter}) async => await db.rpc(
+      'set_checkin_settings',
+      params: {'p_school': schoolId, 'p_enabled': enabled, 'p_radius': radius, 'p_late_after': (lateAfter ?? '').isEmpty ? null : lateAfter},
+    );
+
+Future<void> setSchoolLocation(String schoolId, double lat, double lng) async => await db.rpc('set_school_location', params: {'school': schoolId, 'lat': lat, 'lng': lng});
+
 Future<List<DbRow>> Function(String sessionId, String day) loadAttendance = _loadAttendance;
+Future<DbRow> Function(String schoolId) checkinToday = _checkinToday;
+Future<List<DbRow>> Function(String schoolId, String sessionId) listSyllabus = _listSyllabus;
+Future<List<DbRow>> Function(String schoolId, String sessionId) listDatesheet = _listDatesheet;
+Future<List<DbRow>> Function(String schoolId, String sessionId) listTimetable = _listTimetable;
+Future<List<DbRow>> Function(String schoolId) listCalendar = _listCalendar;
+Future<List<DbRow>> Function(String schoolId, String from, String to) checkinRegister = _checkinRegister;
+Future<DbRow> Function(String schoolId) checkinSettings = _checkinSettings;
 Future<Set<String>> Function(String sessionId, String day) leaveOn = _leaveOn;
 Future<List<DbRow>> Function(String sessionId, String day) attendanceOverview = _attendanceOverview;
 Future<DbRow?> Function(String sessionId) feeSessionSummary = _feeSessionSummary;

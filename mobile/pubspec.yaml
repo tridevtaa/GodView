@@ -44,6 +44,10 @@ dependencies:
   firebase_messaging: ^17.2.0
   share_plus: ^13.3.1
   path_provider: ^2.1.7
+  geolocator: ^14.2.0
+  video_player: ^2.14.1
+  phosphor_flutter: ^2.1.0
+  flutter_cache_manager: ^3.6.0
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +73,9 @@ flutter:
 
   assets:
     - assets/logo.png
+    - assets/hero.mp4
+    - assets/hero_poster.jpg
+    - assets/icons/
 
   fonts:
     - family: Montserrat

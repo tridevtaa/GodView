@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/ph.dart';
 
 import '../data/app_state.dart';
 import 'academics.dart';
@@ -8,14 +9,20 @@ import '../push.dart';
 import '../widgets/tab_bar.dart';
 import 'messages.dart';
 import 'notices.dart';
+import 'planner.dart';
+import 'search.dart';
+import 'student_fees.dart';
+import 'student_form.dart';
 import 'students.dart';
+import '../widgets/quick_actions.dart';
+import '../widgets/student_picker.dart';
 
 // The signed-in app: one screen per tab, and the floating tab bar the web
 // app has on phones.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
-  static void goTo(BuildContext context, String tab) => context.findAncestorStateOfType<_ShellState>()?.go(tab);
+  static void goTo(BuildContext context, String tab, [String? view]) => context.findAncestorStateOfType<_ShellState>()?.go(tab, view);
 
   @override
   State<Shell> createState() => _ShellState();
@@ -25,10 +32,19 @@ class _ShellState extends State<Shell> {
   String key = 'home';
   final _built = <String>{'home'}; // tabs opened so far (the rest wait)
 
-  void go(String k) => setState(() {
-        key = k;
-        _built.add(k);
-      });
+  // Academics isn't a tab any more (Search took its place): it opens as a
+  // page, from Home's cards, Search, quick actions and notifications.
+  void go(String k, [String? view]) {
+    if (k == 'academics') {
+      final app = AppScope.of(context);
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: AcademicsScreen(initial: view))));
+      return;
+    }
+    setState(() {
+      key = k;
+      _built.add(k);
+    });
+  }
 
   @override
   void initState() {
@@ -54,8 +70,8 @@ class _ShellState extends State<Shell> {
       nav.push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
     } else {
       nav.popUntil((r) => r.isFirst);
+      if (to.go == 'attendance' || to.go == 'homework') return go('academics', to.go);
       go(switch (to.go) {
-        'attendance' || 'homework' => 'academics',
         'fees' || 'payment-log' => app.seesFees ? 'fees' : 'home',
         'requests' => app.classroom ? 'messages' : 'home',
         _ => 'home',
@@ -77,37 +93,71 @@ class _ShellState extends State<Shell> {
       ));
   }
 
+  // Outline at rest, filled when chosen (Phosphor, as one family).
   static const _all = [
-    ('home', Icons.home_outlined, Icons.home_rounded, 'Home'),
-    ('students', Icons.school_outlined, Icons.school_rounded, 'Students'),
-    ('fees', Icons.currency_rupee_rounded, Icons.currency_rupee_rounded, 'Fees'),
-    ('academics', Icons.fact_check_outlined, Icons.fact_check_rounded, 'Academics'),
-    ('messages', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Messages'),
+    ('home', Ph.house, PhFill.house, 'Home'),
+    ('students', Ph.graduationCap, PhFill.graduationCap, 'Students'),
+    ('fees', Ph.currencyInr, PhBold.currencyInr, 'Fees'),
+    ('search', Ph.magnifyingGlass, PhBold.magnifyingGlass, 'Search'),
+    ('messages', Ph.paperPlaneTilt, PhFill.paperPlaneTilt, 'Messages'),
   ];
 
   static Widget _screen(String k) => switch (k) {
         'students' => const StudentsScreen(),
         'fees' => const FeesScreen(),
-        'academics' => const AcademicsScreen(),
         'messages' => const MessagesScreen(),
         _ => const HomeScreen(),
       };
 
+  // The + menu, as on the web: what this person does most, by role.
+  List<QuickAction> _actions(AppState app) {
+    void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: w)));
+    return [
+      if (app.editsStudents) QuickAction('Add student', Ph.userPlus, () => openStudentForm(context, app)),
+      if (app.collectsFees)
+        QuickAction('Collect fee', Ph.currencyInr, () async {
+          final s = await pickStudent(context, app, showDue: true);
+          if (s != null && mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentFees(student: s, app: app, collectNow: true)));
+        }),
+      if (app.role == 'teacher' && app.classTeacherOf.isNotEmpty && app.marksAttendance) QuickAction('Mark attendance', Ph.checkSquareOffset, () => go('academics', 'attendance')),
+      if (app.givesHomework) QuickAction('Give homework', Ph.books, () => go('academics', 'homework')),
+      if (app.role == 'teacher' && app.writesResults) QuickAction('Add result', Ph.chartBar, () => go('academics', 'results')),
+      if (app.role == 'teacher' || (app.isAdmin && app.writesPlanner)) QuickAction('Add exam', Ph.exam, () => openPlanner(context, app, 'datesheet')),
+      if (app.postsNotices) QuickAction('Post notice', Ph.megaphone, () => push(ComposeNotice(app: app))),
+      if (app.editsCalendar) QuickAction('Add to calendar', Ph.calendarPlus, () => openPlanner(context, app, 'calendar')),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'academics' => app.seesAttendance || app.seesResults || app.classroom, 'messages' => app.classroom, _ => true }).toList();
+    final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'messages' => app.classroom, _ => true }).toList();
+    final pages = tabs.where((t) => t.$1 != 'search').toList();
     final tab = tabs.indexWhere((t) => t.$1 == key).clamp(0, tabs.length - 1);
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return PopScope(
-      canPop: tab == 0,
+      canPop: tabs[tab].$1 == 'home',
       onPopInvokedWithResult: (didPop, _) => didPop ? null : go('home'),
       child: Scaffold(
         extendBody: true,
-        body: IndexedStack(index: tab, children: [for (final t in tabs) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()]),
+        body: Stack(children: [
+          IndexedStack(
+            index: pages.indexWhere((t) => t.$1 == tabs[tab].$1).clamp(0, pages.length - 1),
+            children: [for (final t in pages) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()],
+          ),
+          // Not over a conversation list's own button: Messages has none, so it shows everywhere.
+          Positioned.fill(child: QuickActions(actions: _actions(app), bottom: (bottom > 0 ? bottom : 10) + 82)),
+        ]),
         bottomNavigationBar: PillTabBar(
           index: tab,
-          onTap: (i) => go(tabs[i].$1),
-          items: [for (final t in tabs) TabItem(t.$2, t.$3, t.$4, badge: t.$1 == 'messages' ? app.inboxCount : 0)],
+          onTap: (i) {
+            if (tabs[i].$1 == 'search') {
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: SearchScreen(app: app))));
+            } else {
+              go(tabs[i].$1);
+            }
+          },
+          items: [for (final t in tabs) TabItem(t.$2, t.$3, t.$4, badge: t.$1 == 'messages' ? app.inboxCount : 0, action: t.$1 == 'search')],
         ),
       ),
     );

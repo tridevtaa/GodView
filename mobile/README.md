@@ -22,8 +22,8 @@ cp env.example.json env.json   # Supabase URL and publishable key
 flutter run --dart-define-from-file=env.json
 ```
 
-Debug builds install as `in.godview.app.dev` (on Android, named "Godview
-dev"), next to the store app. Release builds use `in.godview.app`. With more
+Debug builds install as `in.godview.app.dev`, next to the store app, with
+the same name and icon (the Play app's, from `../frontend/android`). Release builds use `in.godview.app`. With more
 than one device connected, pick one: `flutter devices`, then `-d <id>`.
 
 Google sign-in returns to `in.godview.app://login-callback`, which must be in
@@ -36,6 +36,35 @@ flutter test --update-goldens --dart-define=PREVIEW=true test/preview_test.dart
 ```
 
 Writes `test/goldens/*.png` from sample students.
+
+## Staff check-in
+
+Off until the owner turns it on (here or on the website). Staff (not the
+owner) get a Check in / Check out card on Home; the phone sends where it is
+and `staff_check` measures the distance, so the time and the distance come
+from the database. Whoever can see Staff gets a "Staff today" card on Home
+with today's list and each person's month. Staff Edit changes the settings;
+owners and admins pin the school's location standing at school. Uses
+`geolocator` (location only while the app is open).
+
+## Planner and syllabus
+
+Home has a "Coming up" card (the school calendar) and a "Next exam" card;
+both open the Planner: Calendar, Datesheet and Timetable. Owners and admins
+add and edit calendar entries (for parents and staff, or staff only).
+Teachers add exams for their classes and class teachers set their class's
+periods. The syllabus is under Academics, next to Homework: teachers post it
+unit by unit and parents see it in their app. The database checks each of
+these again.
+
+## Adding and editing students
+
+Owners and admins get "Add student" on Students and an edit button on a
+student's profile. Adding goes in steps, as on the web: Student, Class (with
+the next admission no. in the grade's series and photos of the Aadhaar card,
+birth certificate and SLC), Family, then Bus. Editing adds a step for the
+admission details, saves only what changed, and keeps the admission no.
+Home addresses on the map are still set on the website.
 
 ## Parents
 

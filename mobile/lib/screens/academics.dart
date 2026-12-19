@@ -9,7 +9,8 @@ import 'results.dart';
 // Attendance, Homework and Results under one tab (the web's Academics),
 // with a switch in the title when someone has more than one.
 class AcademicsScreen extends StatefulWidget {
-  const AcademicsScreen({super.key});
+  const AcademicsScreen({super.key, this.initial});
+  final String? initial; // the view to open on: attendance, homework or results
 
   @override
   State<AcademicsScreen> createState() => _AcademicsScreenState();
@@ -18,7 +19,7 @@ class AcademicsScreen extends StatefulWidget {
 const _labels = {'attendance': 'Attendance', 'homework': 'Homework', 'results': 'Results'};
 
 class _AcademicsScreenState extends State<AcademicsScreen> {
-  String? view;
+  late String? view = widget.initial;
   final _built = <String>{};
 
   @override

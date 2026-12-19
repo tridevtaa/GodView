@@ -50,6 +50,16 @@ class AppState extends ChangeNotifier {
   bool get givesHomework => role == 'teacher';
   bool get writesMessages => classroom && !readsAll;
   bool get seesNotices => level('notices') >= 1;
+  // The Planner, as on the web: owners and admins keep the calendar; teachers
+  // and admins add exams and syllabus for their classes; a class's timetable
+  // is set by admins or that class's own class teacher. The principal,
+  // accountant and academic head read.
+  bool get editsCalendar => isAdmin;
+  // Adding and editing students: owners and admins, as on the web.
+  bool get editsStudents => isAdmin && session != null;
+  bool get writesPlanner => !readsAll;
+  bool setsTimetable(String klass, String section) =>
+      !readsAll && (isAdmin || classTeacherOf.any((c) => c['class'] == klass && ('${c['section'] ?? ''}'.isEmpty || c['section'] == section)));
   bool get postsNotices => level('notices') >= 2;
   String get displayName =>
       membership.fullName ?? (user.userMetadata?['full_name'] as String?) ?? (user.userMetadata?['name'] as String?) ?? user.email ?? '';
@@ -130,6 +140,16 @@ class AppState extends ChangeNotifier {
     final kg = RegExp(r'^kg\s*(\d)$', caseSensitive: false).firstMatch(code);
     if (kg != null) return -3 + int.parse(kg.group(1)!);
     return int.tryParse(code) ?? 100;
+  }
+
+  // A student just added or edited, in its place on the list.
+  void putStudent(Student s) {
+    final list = [...?students]..removeWhere((x) => x.id == s.id);
+    list
+      ..add(s)
+      ..sort(_byClass);
+    students = list;
+    notifyListeners();
   }
 
   int _byClass(Student a, Student b) {

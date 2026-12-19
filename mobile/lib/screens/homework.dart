@@ -8,6 +8,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'syllabus.dart';
 
 // Homework, as on the web: teachers give it to a class (or some students in
 // it) and parents see it in their app; leads see every class's, read only.
@@ -19,8 +20,8 @@ String _dayText(String iso) {
   return d == null ? iso : DateFormat('EEE, d MMM', 'en_IN').format(d);
 }
 
-class _Class {
-  _Class(this.klass, this.section, this.kids);
+class ClassGroup {
+  ClassGroup(this.klass, this.section, this.kids);
   final String klass;
   final String section;
   final List<Student> kids;
@@ -28,11 +29,11 @@ class _Class {
 }
 
 // The classes this person can set work for, from the students they see.
-List<_Class> _classes(AppState app) {
-  final byKey = <String, _Class>{};
+List<ClassGroup> classGroups(AppState app) {
+  final byKey = <String, ClassGroup>{};
   for (final s in app.students ?? const <Student>[]) {
     if (s.klass.isEmpty || s.status != 'active') continue;
-    byKey.putIfAbsent('${s.klass}|${s.section ?? ''}', () => _Class(s.klass, s.section ?? '', [])).kids.add(s);
+    byKey.putIfAbsent('${s.klass}|${s.section ?? ''}', () => ClassGroup(s.klass, s.section ?? '', [])).kids.add(s);
   }
   final list = byKey.values.toList()
     ..sort((a, b) {
@@ -58,6 +59,9 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
   String? error;
   String? sessionId;
   String? filter; // a class key, or null for every class
+  String view = 'homework'; // or 'syllabus'
+  String? syllabusClass; // one class at a time for the syllabus
+  final _syllabus = GlobalKey<SyllabusViewState>();
 
   Future<void> _load(AppState app) async {
     final id = app.session?.id;
@@ -82,7 +86,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
     }
   }
 
-  Future<void> _give(AppState app, List<_Class> classes) async {
+  Future<void> _give(AppState app, List<ClassGroup> classes) async {
     final saved = await Navigator.of(context).push<DbRow>(
       MaterialPageRoute(fullscreenDialog: true, builder: (_) => _GiveHomework(app: app, classes: classes, initial: filter)),
     );
@@ -119,7 +123,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final classes = _classes(app);
+    final classes = classGroups(app);
     final shown = (items ?? const <DbRow>[]).where(_inFilter).toList();
     final byDay = <String, List<DbRow>>{};
     for (final h in shown) {
@@ -127,24 +131,45 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
     }
     final today = localDay();
     final gives = app.givesHomework && classes.isNotEmpty && app.session != null;
+    final posts = app.writesPlanner && classes.isNotEmpty && app.session != null;
+    Widget fab(String label, VoidCallback onTap) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: FloatingActionButton.extended(
+            onPressed: onTap,
+            backgroundColor: C.brand,
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        );
 
     return Scaffold(
-      appBar: AppBar(title: widget.title ?? const Text('Homework')),
-      floatingActionButton: gives
-          ? Padding(
-              padding: const EdgeInsets.only(bottom: 78),
-              child: FloatingActionButton.extended(
-                onPressed: () => _give(app, classes),
-                backgroundColor: C.brand,
-                foregroundColor: Colors.white,
-                shape: const StadiumBorder(),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Give homework', style: TextStyle(fontWeight: FontWeight.w600)),
+      appBar: AppBar(
+        title: widget.title ?? const Text('Homework'),
+        bottom: app.session == null
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(50),
+                child: SizedBox(
+                  height: 50,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+                    children: [
+                      for (final (k, l) in const [('homework', 'Homework'), ('syllabus', 'Syllabus')]) PickChip(label: l, on: view == k, onTap: () => setState(() => view = k)),
+                    ],
+                  ),
+                ),
               ),
-            )
-          : null,
+      ),
+      floatingActionButton: view == 'syllabus'
+          ? (posts ? fab('Post syllabus', () => _syllabus.currentState?.post()) : null)
+          : (gives ? fab('Give homework', () => _give(app, classes)) : null),
       body: app.session == null
           ? const EmptyNote('Import your students first; homework is kept per session.')
+          : view == 'syllabus'
+          ? SyllabusView(key: _syllabus, app: app, groups: classes, on: syllabusClass ?? filter, onPick: (k) => setState(() => syllabusClass = k))
           : error != null && items == null
               ? Padding(padding: const EdgeInsets.all(16), child: ErrorNote(error!, onRetry: () => _load(app)))
               : items == null
@@ -234,7 +259,7 @@ class _Card extends StatelessWidget {
 class _GiveHomework extends StatefulWidget {
   const _GiveHomework({required this.app, required this.classes, this.initial});
   final AppState app;
-  final List<_Class> classes;
+  final List<ClassGroup> classes;
   final String? initial;
 
   @override

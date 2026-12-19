@@ -6,7 +6,6 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/student_picker.dart';
 import 'student_fees.dart';
 
 // Fees at a glance: the session's totals, what came in today, and who has
@@ -48,11 +47,6 @@ class _FeesScreenState extends State<FeesScreen> {
     if (mounted) _load(app);
   }
 
-  Future<void> _pickAndCollect(AppState app) async {
-    final s = await pickStudent(context, app, showDue: true);
-    if (s != null && mounted) _open(app, s, collect: true);
-  }
-
   num _n(Object? v) => v is num ? v : num.tryParse('${v ?? ''}') ?? 0;
 
   @override
@@ -75,19 +69,6 @@ class _FeesScreenState extends State<FeesScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Fees')),
-      floatingActionButton: app.collectsFees && app.session != null
-          ? Padding(
-              padding: const EdgeInsets.only(bottom: 78),
-              child: FloatingActionButton.extended(
-                onPressed: () => _pickAndCollect(app),
-                backgroundColor: C.brand,
-                foregroundColor: Colors.white,
-                shape: const StadiumBorder(),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('Collect', style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            )
-          : null,
       body: app.session == null
           ? const Padding(padding: EdgeInsets.all(24), child: Text('Import your students first; fees are tracked per session.', style: TextStyle(color: C.text3)))
           : RefreshIndicator(

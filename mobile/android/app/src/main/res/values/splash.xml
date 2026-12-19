@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The opening indigo, the same as splashIndigo in lib/widgets/logo_splash.dart -->
+    <color name="splash_indigo">#1D2366</color>
+</resources>
