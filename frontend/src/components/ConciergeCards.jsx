@@ -3,6 +3,7 @@ import Icon from "./Icon.jsx";
 import { attendanceOverview, feeClassSummary, feeMonthlyCollection, feeSessionSummary } from "../data/api.js";
 import { swr } from "../data/cache.js";
 import { rupees, rupeesShort } from "../data/money.js";
+import { today as todayIso } from "../data/dates.js";
 
 // Report cards on the assistant's page: fees and today's attendance, shown
 // beside the answer without leaving. Same remembered data (and cache keys)
@@ -15,10 +16,6 @@ const className = (c) => (/^\d+$/.test(String(c)) ? `Class ${c}` : String(c || "
 // Read aloud: "₹4.2 lakh", not "₹4.2 L".
 const spoken = (n) => rupeesShort(n).replace(/ L$/, " lakh").replace(/ Cr$/, " crore");
 
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 // The last six months, oldest first, as "YYYY-MM".
 function lastMonths(n = 6) {

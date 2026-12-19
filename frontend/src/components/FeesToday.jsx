@@ -5,13 +5,13 @@ import { METHODS, rupees } from "../data/money.js";
 import { gradeLabel } from "./PersonCard.jsx";
 import { ColumnChart } from "./charts.jsx";
 import { useWide } from "./HomeTrend.jsx";
+import { localDay as dayKey } from "../data/dates.js";
 
 const DAYS = 7;
 const LATEST = 3;
 
 // A day as the school sees it, "YYYY-MM-DD" (not UTC: just after midnight here
 // it's still yesterday there).
-const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const sum = (rows) => rows.reduce((t, r) => t + Number(r.amount), 0);
 const payments = (n) => `${n.toLocaleString("en-IN")} payment${n === 1 ? "" : "s"}`;
 

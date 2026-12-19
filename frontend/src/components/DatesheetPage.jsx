@@ -2,16 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { addDatesheetEntry, deleteDatesheetEntry, listDatesheet } from "../data/api.js";
 import { peek, remember, swr } from "../data/cache.js";
 import { gradeRank } from "./GradeFilter.jsx";
-import { gradeLabel } from "./PersonCard.jsx";
+import { classText, gradeLabel } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 import ClassSwitcher from "./ClassSwitcher.jsx";
 import { haptic } from "../pwa/haptics.js";
+import { localDay as iso } from "../data/dates.js";
 
 const SUBJECTS = ["English", "Hindi", "Maths", "EVS", "Science", "Social Studies", "Punjabi", "Sanskrit", "Computer", "GK", "Drawing"];
 const EXAMS = ["Unit Test 1", "Unit Test 2", "Periodic Test 1", "Periodic Test 2", "Half Yearly", "Term 1", "Term 2", "Final Exam"];
-const classText = (c, s) => `${gradeLabel(c)}${s ? ` · ${s}` : ""}`;
 const dayText = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-const iso = (d) => d.toISOString().slice(0, 10);
 
 // The exam schedule for a class (or a section of it), set the same way as
 // homework — teachers set it, parents see their child's. createAt: when set

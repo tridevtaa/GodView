@@ -2,6 +2,7 @@ import { useState } from "react";
 import { addBus, deleteBus, updateBus, updateRoute } from "../data/api.js";
 import { StepBar } from "./Steps.jsx";
 import Icon from "./Icon.jsx";
+import { today as todayIso } from "../data/dates.js";
 
 // The school's buses: number, seats, driver and conductor, and the dates
 // its papers run out. A paper that has run out shows red; one running
@@ -25,10 +26,6 @@ const SAFETY = [
 export const STATUS = { active: "On the road", repair: "In repair", retired: "Retired" };
 const SOON = 30; // days
 
-const todayIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 const daysTo = (date) => Math.round((new Date(`${date}T12:00:00`) - new Date(`${todayIso()}T12:00:00`)) / 864e5);
 const shortDate = (date) => new Date(`${date}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 

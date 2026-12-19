@@ -81,11 +81,6 @@ export function swr(key, fetcher, set, { persist = false, maxAge = 0 } = {}) {
   });
 }
 
-// Same, as a promise of the remembered value (or the fresh one if none).
-export function cachedOr(key, fetcher) {
-  return mem.has(key) ? Promise.resolve(mem.get(key)) : fetcher().then((v) => (mem.set(key, v), v));
-}
-
 export function forget(prefix = "") {
   for (const k of [...mem.keys()]) if (k.startsWith(prefix)) (mem.delete(k), fetchedAt.delete(k));
 }

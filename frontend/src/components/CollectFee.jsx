@@ -7,8 +7,8 @@ import { Photo, gradeLabel } from "./PersonCard.jsx";
 import Receipt from "./Receipt.jsx";
 import Icon from "./Icon.jsx";
 import { haptic } from "../pwa/haptics.js";
+import { today as todayStr } from "../data/dates.js";
 
-const todayStr = () => new Date().toISOString().slice(0, 10);
 
 // Collect a fee without leaving the page: pick the student (skipped when
 // one is given), take the payment, then the receipt. Owners and admins.

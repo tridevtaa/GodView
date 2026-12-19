@@ -68,11 +68,3 @@ export default function TransportPicker({ routes, value, onChange, onManage }) {
   );
 }
 
-// "Route 3 · Hema Majra chowk" for a stop id.
-export function stopLabel(routes, stopId) {
-  for (const r of routes) {
-    const s = r.stops.find((x) => x.id === stopId);
-    if (s) return `${r.name} · ${s.name}`;
-  }
-  return "";
-}

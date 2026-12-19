@@ -3,11 +3,12 @@ import { createPortal } from "react-dom";
 import { attendanceOverview, leaveOn, listAssignments, loadAttendance, saveAttendance } from "../data/api.js";
 import { peek, swr } from "../data/cache.js";
 import { gradeRank } from "./GradeFilter.jsx";
-import { Photo, gradeLabel } from "./PersonCard.jsx";
+import { Photo, classText } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 import StatCards from "./StatCards.jsx";
 import ClassSwitcher from "./ClassSwitcher.jsx";
 import { haptic } from "../pwa/haptics.js";
+import { localDay as iso, today as todayIso } from "../data/dates.js";
 
 // Present, Absent or on Leave. (Days already saved as late still count
 // as present in the totals.)
@@ -16,15 +17,9 @@ export const MARKS = [
   ["absent", "A", "Absent"],
   ["leave", "L", "Leave"],
 ];
-const iso = (d) => {
-  const x = new Date(d);
-  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-};
-const todayIso = () => iso(new Date());
 const shift = (day, n) => iso(new Date(new Date(`${day}T12:00:00`).getTime() + n * 864e5));
 const dayText = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" });
 const timeText = (t) => new Date(t).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
-const classText = (c, s) => `${gradeLabel(c)}${s ? ` · ${s}` : ""}`;
 
 // The morning register. Teachers open their class, everyone starts Present
 // (or Leave, if a leave request was approved), they tap the exceptions and

@@ -2,20 +2,19 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { addHomework, addSyllabusEntry, deleteHomework, deleteSyllabusEntry, listHomework, listSyllabus } from "../data/api.js";
 import { peek, remember, swr } from "../data/cache.js";
 import { gradeRank } from "./GradeFilter.jsx";
-import { Photo, gradeLabel } from "./PersonCard.jsx";
+import { Photo, classText, gradeLabel } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 import StatCards from "./StatCards.jsx";
 import { AiCard, InsightsButton, useInsights } from "./AiInsights.jsx";
 import ClassSwitcher from "./ClassSwitcher.jsx";
 import { haptic } from "../pwa/haptics.js";
+import { localDay as iso } from "../data/dates.js";
 
 const AttendancePage = lazy(() => import("./AttendancePage.jsx"));
 
 const SUBJECTS = ["English", "Hindi", "Maths", "EVS", "Science", "Social Studies", "Punjabi", "Sanskrit", "Computer", "GK", "Drawing"];
-const iso = (d) => d.toISOString().slice(0, 10);
 const tomorrow = () => iso(new Date(Date.now() + 864e5));
 const dayText = (d) => new Date(d).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
-const classText = (c, s) => `${gradeLabel(c)}${s ? ` · ${s}` : ""}`;
 
 // One screen, two tabs: homework, and the syllabus (topics covered) per
 // subject. Teachers set homework for a class (or only some students in it);

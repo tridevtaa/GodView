@@ -6,6 +6,7 @@ import { gradeLabel } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 import { StepBar } from "./Steps.jsx";
 import { CERT_KINDS } from "../data/certKinds.js";
+import { localDay as dayKey } from "../data/dates.js";
 
 // A student's certificates: issue one, and see or reprint what was issued. Each
 // is previewed first, gets its serial number when issued, and keeps what it said
@@ -25,7 +26,6 @@ const CONDUCT = ["Good", "Very good", "Excellent", "Satisfactory"];
 const REASONS = ["Parent’s request", "Moving to another city", "Completed the highest class", "Joining another school", "Other"];
 const PROMOTION = ["Yes", "No", "As per result", "Not applicable"];
 
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shortDate = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "");
 
 const ORDINAL = ["", "First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth", "Eleventh", "Twelfth", "Thirteenth", "Fourteenth", "Fifteenth", "Sixteenth", "Seventeenth", "Eighteenth", "Nineteenth", "Twentieth", "Twenty First", "Twenty Second", "Twenty Third", "Twenty Fourth", "Twenty Fifth", "Twenty Sixth", "Twenty Seventh", "Twenty Eighth", "Twenty Ninth", "Thirtieth", "Thirty First"];

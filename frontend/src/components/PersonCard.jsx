@@ -55,25 +55,15 @@ export function gradeLabel(klass = "") {
   return GRADE_LABELS.get(klass) ?? (/^\d+$/.test(klass) ? `Grade ${klass}` : klass);
 }
 
+// "Grade 5 · A", or just the grade when there's no section.
+export const classText = (klass, section) => `${gradeLabel(klass)}${section ? ` · ${section}` : ""}`;
+
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 export const formatINR = (n) => inr.format(n);
 
 export function feeTitle(person) {
   const fee = person.fee_status || "unknown";
   return person.fee_due ? `${FEE_LABEL[fee]}: ${formatINR(person.fee_due)}` : FEE_LABEL[fee];
-}
-
-// Pill for the fee status in the profile; nothing when it isn't recorded.
-export function FeeBadge({ person }) {
-  const fee = person.fee_status;
-  if (!fee || fee === "unknown") return null;
-  const tone = { paid: "success", due: "warning", overdue: "danger" }[fee];
-  const label = { paid: "Paid", due: "Due", overdue: "Overdue" }[fee];
-  return (
-    <span className={`badge badge-${tone}`} title={feeTitle(person)}>
-      {label}
-    </span>
-  );
 }
 
 export function relation(gender) {

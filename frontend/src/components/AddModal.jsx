@@ -6,6 +6,7 @@ import { gradeRank } from "./GradeFilter.jsx";
 import Icon from "./Icon.jsx";
 import { StepBar } from "./Steps.jsx";
 import { uploadStudentDocument } from "../data/api.js";
+import { today } from "../data/dates.js";
 
 // Document kind (matches storage.uploadStudentDocument) -> the person field
 // its saved path goes into (students.aadhaar_doc_path etc.).
@@ -22,7 +23,6 @@ const EMPLOYEE_FIELDS = [
 
 const STEPS = ["Student", "Class", "Family", "Home & bus"];
 const EMPLOYEE_STEPS = ["Role", "Contact"];
-const today = () => new Date().toISOString().slice(0, 10);
 // A starting point for Date of birth, not today: most new admissions are
 // nursery-age (about 3½), so this saves scrolling years back in the date
 // picker. Easy to change for an older grade; just a default, not a guess

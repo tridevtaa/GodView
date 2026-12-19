@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { checkinRegister, checkinSettings, setCheckinSettings, setSchoolLocation } from "../data/api.js";
 import { hoursText, isLate, timeText } from "./CheckIn.jsx";
 import Icon from "./Icon.jsx";
+import { localDay as dayKey } from "../data/dates.js";
 
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const monthKey = (d = new Date()) => dayKey(d).slice(0, 7);
 const lastDay = (month) => {
   const [y, m] = month.split("-").map(Number);

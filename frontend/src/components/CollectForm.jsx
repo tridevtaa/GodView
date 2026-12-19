@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { METHODS, rupees } from "../data/money.js";
 import { coverage, describeDues, isEarlier, n, payOrder, shortHead } from "../data/feeDues.js";
 import Icon from "./Icon.jsx";
+import { today } from "../data/dates.js";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const PAY_METHODS = ["cash", "upi", "cheque", "card", "bank_transfer"];
 const byPeriod = (a, b) => String(a.period ?? "").localeCompare(String(b.period ?? "")) || payOrder(a, b);
 

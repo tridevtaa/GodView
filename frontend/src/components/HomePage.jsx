@@ -11,10 +11,10 @@ import { NotifyPrompt } from "./Notify.jsx";
 import { useFeeTrend, useWide } from "./HomeTrend.jsx";
 import { usePerms } from "../data/permissions.js";
 import CheckInCard from "./CheckIn.jsx";
+import { localDay as iso } from "../data/dates.js";
 
 const n = (v) => Number(v || 0).toLocaleString("en-IN");
 const pl = (count, one, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`;
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayLabel = (d, todayIso) => (d <= todayIso ? "Today" : new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }));
 
 // Home, kept calm: what needs doing at the very top as red cards (tap one

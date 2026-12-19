@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { gradeLabel } from "./PersonCard.jsx";
 import { gradeOptions } from "./GradeFilter.jsx";
 import Icon from "./Icon.jsx";
+import { localDay } from "../data/dates.js";
 
 // Fees overview: one Filter button for the lists on both tabs (Monthly fee
 // and Transport). Grades, sections, active or inactive and how old the dues
@@ -26,7 +27,6 @@ export function feeFilterOn(f) {
   return (f.grades.length ? 1 : 0) + (f.sections.length ? 1 : 0) + (f.dues !== "all" ? 1 : 0) + (f.status !== "all" ? 1 : 0);
 }
 
-const localDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // "YYYY-MM-DD" n months before today (same day of month, clamped to the
 // month's last day).
