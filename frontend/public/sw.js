@@ -96,11 +96,18 @@ self.addEventListener("fetch", (event) => {
 async function photo(event, req, key) {
   const cache = await caches.open(PHOTOS);
   const hit = await cache.match(key);
+  // The photo goes to the screen as it arrives; the copy is saved alongside
+  // (not first), so a new photo isn't held back by the save.
   const refresh = async () => {
     const res = await fetch(req);
     if (res.ok) {
-      const body = await res.clone().blob();
-      await cache.put(key, new Response(body, { headers: { "content-type": res.headers.get("content-type") || "image/jpeg", "x-saved-at": String(Date.now()) } }));
+      const copy = res.clone();
+      event.waitUntil(
+        copy
+          .blob()
+          .then((body) => cache.put(key, new Response(body, { headers: { "content-type": copy.headers.get("content-type") || "image/jpeg", "x-saved-at": String(Date.now()) } })))
+          .catch(() => {})
+      );
     }
     return res;
   };

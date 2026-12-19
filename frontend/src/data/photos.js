@@ -37,7 +37,11 @@ export async function savePhoto(schoolId, kind, person, file) {
 // keeps it as the person's photo. Full-size camera photos (often 1 to 10 MB)
 // are too heavy for phones; the copy is at most SIZE px on its longest side.
 export async function copyHostedPhoto(schoolId, kind, person) {
-  const res = await fetch(person.photo_url, { mode: "cors", cache: "no-store" });
+  // force-cache: the screen has usually just downloaded this photo to show
+  // it, so the copy re-uses that instead of fetching megabytes again. If the
+  // kept copy can't be read (saved without CORS), it's fetched fresh.
+  const get = (cache) => fetch(person.photo_url, { mode: "cors", cache });
+  const res = await get("force-cache").catch(() => get("no-store"));
   if (!res.ok) throw new Error(`photo-${res.status}`);
   const blob = await res.blob();
   if (!blob.type.startsWith("image/")) throw new Error("not-an-image");
