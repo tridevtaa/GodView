@@ -7,6 +7,9 @@ import 'data/api.dart';
 import 'data/app_state.dart';
 import 'data/models.dart';
 import 'env.dart';
+import 'parent/parent_app.dart';
+import 'parent/parent_state.dart';
+import 'push.dart' as push;
 import 'screens/shell.dart';
 import 'theme.dart';
 
@@ -24,6 +27,7 @@ enum _Status { loading, signedOut, checking, member, denied, parent, stuck }
 class _AuthGateState extends State<AuthGate> {
   _Status status = _Status.loading;
   AppState? app;
+  ParentState? parent;
   String? current; // the user id already resolved (token refreshes re-fire)
   String error = '';
   late final StreamSubscription<AuthState> sub;
@@ -46,12 +50,18 @@ class _AuthGateState extends State<AuthGate> {
     if (u == null) {
       current = null;
       app = null;
+      parent = null;
       return setState(() => status = _Status.signedOut);
     }
     if (current == u.id) return;
     current = u.id;
     // Parents sign in with a phone number and no email.
-    if ((u.email ?? '').isEmpty) return setState(() => status = _Status.parent);
+    if ((u.email ?? '').isEmpty) {
+      return setState(() {
+        parent = ParentState(phone: u.phone ?? '');
+        status = _Status.parent;
+      });
+    }
     setState(() => status = _Status.checking);
     try {
       // One quiet retry before asking the person to try again.
@@ -86,7 +96,7 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
-  Future<void> signOut() => db.auth.signOut();
+  Future<void> signOut() => push.signOut();
 
   @override
   Widget build(BuildContext context) {
@@ -105,11 +115,7 @@ class _AuthGateState extends State<AuthGate> {
           action: OutlinedButton(onPressed: signOut, child: const Text('Use another account')),
         );
       case _Status.parent:
-        return _Message(
-          title: 'Parents',
-          text: 'The parent app is coming to this app soon. For now, open godview.in/parent.',
-          action: OutlinedButton(onPressed: signOut, child: const Text('Sign out')),
-        );
+        return ParentScope(state: parent!, child: const ParentShell());
       case _Status.stuck:
         return _Message(
           title: 'Couldn’t reach Godview',
@@ -148,7 +154,12 @@ class _Welcome extends StatelessWidget {
               const SizedBox(height: 8),
               const Text('Your school, in one place.', style: TextStyle(fontSize: 16, color: C.text3)),
               const Spacer(flex: 2),
-              FilledButton(onPressed: onSignIn, child: const Text('Continue with Google')),
+              FilledButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentSignIn())),
+                child: const Text('I’m a parent'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(onPressed: onSignIn, child: const Text('School staff: continue with Google')),
               if (error.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(error, textAlign: TextAlign.center, style: const TextStyle(color: C.danger)),

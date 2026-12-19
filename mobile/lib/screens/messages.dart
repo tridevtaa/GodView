@@ -204,30 +204,97 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
 // ---------------------------------------------------------- conversation ---
 
-class ChatScreen extends StatefulWidget {
+// Staff: one child's conversation, from the inbox or the student's profile.
+class ChatScreen extends StatelessWidget {
   const ChatScreen({super.key, required this.app, required this.studentId});
   final AppState app;
   final String studentId;
 
   @override
-  State<ChatScreen> createState() => _ChatScreenState();
+  Widget build(BuildContext context) {
+    final s = app.students?.where((s) => s.id == studentId).firstOrNull;
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: InkWell(
+          onTap: s == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentProfile(student: s, app: app))),
+          child: Row(children: [
+            if (s != null) Photo(student: s, size: 38),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s?.name ?? 'Student', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17)),
+                if (s != null)
+                  Text([app.classText(s.klass, s.section), if (s.fatherName != null) s.fatherName!].join(' · '),
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: C.text3, fontWeight: FontWeight.w400)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+      body: ChatThread(
+        studentId: studentId,
+        me: app.email,
+        canSend: app.writesMessages,
+        canAnswer: app.writesMessages,
+        emptyText: 'No messages yet. Write to the parents below.',
+        onRead: () => markThreadRead(studentId).then((_) => app.refreshInbox(), onError: (_) {}),
+      ),
+    );
+  }
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+// The conversation itself, for staff and parents: messages by day, request
+// cards, and the box to write in. me: the staff email or the parent's phone
+// (+91…), to tell one's own messages. tools: the parent's Leave and
+// Certificate buttons, above the box. Bump refresh to load again.
+class ChatThread extends StatefulWidget {
+  const ChatThread({
+    super.key,
+    required this.studentId,
+    required this.me,
+    this.parent = false,
+    this.canSend = true,
+    this.canAnswer = false,
+    this.emptyText = 'No messages yet.',
+    this.onRead,
+    this.tools,
+    this.refresh = 0,
+  });
+  final String studentId;
+  final String me;
+  final bool parent;
+  final bool canSend;
+  final bool canAnswer;
+  final String emptyText;
+  final VoidCallback? onRead;
+  final Widget? tools;
+  final int refresh;
+
+  @override
+  State<ChatThread> createState() => _ChatThreadState();
+}
+
+class _ChatThreadState extends State<ChatThread> {
   List<DbRow>? items;
   String? error;
   final box = TextEditingController();
   Timer? timer;
 
-  AppState get app => widget.app;
-  Student? get student => app.students?.where((s) => s.id == widget.studentId).firstOrNull;
-
   @override
   void initState() {
     super.initState();
     _load();
-    // Every 15 seconds while open.
-    timer = Timer.periodic(const Duration(seconds: 15), (_) => _load());
+    // Every 15 seconds while on screen.
+    timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && TickerMode.valuesOf(context).enabled) _load();
+    });
+  }
+
+  @override
+  void didUpdateWidget(ChatThread old) {
+    super.didUpdateWidget(old);
+    if (old.refresh != widget.refresh || old.studentId != widget.studentId) _load();
   }
 
   @override
@@ -246,7 +313,7 @@ class _ChatScreenState extends State<ChatScreen> {
         items = [...rows, ...?items?.where((m) => m['pending'] == true)];
         error = null;
       });
-      markThreadRead(widget.studentId).then((_) => app.refreshInbox(), onError: (_) {});
+      widget.onRead?.call();
     } catch (_) {
       if (mounted) setState(() => error = 'Couldn’t load the conversation. Check your internet.');
     }
@@ -261,8 +328,8 @@ class _ChatScreenState extends State<ChatScreen> {
       'type': 'message',
       'pending': true,
       'body': body,
-      'author': app.email,
-      'from_parent': false,
+      'author': widget.me,
+      'from_parent': widget.parent,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     };
     setState(() {
@@ -290,14 +357,25 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _answer(DbRow r, String status) async {
     try {
-      await answerRequest('${r['id']}', status, app.email);
-      await _load();
+      await answerRequest('${r['id']}', status, widget.me);
     } catch (_) {
       if (mounted) setState(() => error = 'Couldn’t update the request. Try again.');
     }
+    await _load();
   }
 
-  bool _mine(DbRow m) => m['from_parent'] != true && '${m['author']}'.toLowerCase() == app.email;
+  Future<void> _withdraw(DbRow r) async {
+    try {
+      await cancelRequest('${r['id']}');
+    } catch (_) {
+      // Already answered; the reload shows it.
+    }
+    await _load();
+  }
+
+  bool _mine(DbRow m) => widget.parent
+      ? m['from_parent'] == true && '${m['author']}' == widget.me
+      : m['from_parent'] != true && '${m['author']}'.toLowerCase() == widget.me;
 
   String _dayLabel(String iso) {
     final d = DateTime.tryParse(iso)?.toLocal();
@@ -311,7 +389,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final s = student;
     final list = items ?? const <DbRow>[];
     // Built oldest first (for day labels and grouping), shown from the bottom.
     final rows = <Widget>[];
@@ -328,69 +405,55 @@ class _ChatScreenState extends State<ChatScreen> {
         ));
       }
       rows.add(m['type'] == 'request'
-          ? _RequestCard(r: m, canAnswer: app.writesMessages, onAnswer: (st) => _answer(m, st))
+          ? _RequestCard(
+              r: m,
+              canAnswer: widget.canAnswer,
+              onAnswer: (st) => _answer(m, st),
+              onWithdraw: widget.parent && m['from_parent'] != false ? () => _withdraw(m) : null,
+            )
           : _Bubble(m: m, mine: _mine(m), showWho: !same));
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: InkWell(
-          onTap: s == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentProfile(student: s, app: app))),
-          child: Row(children: [
-            if (s != null) Photo(student: s, size: 38),
-            const SizedBox(width: 10),
+    return Column(children: [
+      Expanded(
+        child: items == null && error == null
+            ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+            : list.isEmpty
+                ? EmptyNote(widget.emptyText)
+                : ListView(
+                    reverse: true,
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    children: rows.reversed.toList(),
+                  ),
+      ),
+      if (error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text(error!, style: const TextStyle(color: C.danger))),
+      if (widget.tools != null) Padding(padding: const EdgeInsets.fromLTRB(12, 2, 12, 0), child: Align(alignment: Alignment.centerLeft, child: widget.tools)),
+      if (widget.canSend)
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s?.name ?? 'Student', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17)),
-                if (s != null)
-                  Text([app.classText(s.klass, s.section), if (s.fatherName != null) s.fatherName!].join(' · '),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: C.text3, fontWeight: FontWeight.w400)),
-              ]),
+              child: TextField(
+                controller: box,
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 2000,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(hintText: 'Message', counterText: ''),
+                onChanged: (_) => setState(() {}),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Send',
+              onPressed: box.text.trim().isEmpty ? null : _send,
+              style: IconButton.styleFrom(backgroundColor: C.brand, fixedSize: const Size(50, 50)),
+              icon: const Icon(Icons.send_rounded, size: 20),
             ),
           ]),
         ),
-      ),
-      body: Column(children: [
-        Expanded(
-          child: items == null && error == null
-              ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
-              : list.isEmpty
-                  ? const EmptyNote('No messages yet. Write to the parents below.')
-                  : ListView(
-                      reverse: true,
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                      children: rows.reversed.toList(),
-                    ),
-        ),
-        if (error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text(error!, style: const TextStyle(color: C.danger))),
-        if (app.writesMessages)
-          SafeArea(
-            top: false,
-            minimum: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(
-                child: TextField(
-                  controller: box,
-                  minLines: 1,
-                  maxLines: 5,
-                  maxLength: 2000,
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(hintText: 'Message', counterText: ''),
-                  onChanged: (_) => setState(() {}),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: 'Send',
-                onPressed: box.text.trim().isEmpty ? null : _send,
-                style: IconButton.styleFrom(backgroundColor: C.brand, fixedSize: const Size(50, 50)),
-                icon: const Icon(Icons.send_rounded, size: 20),
-              ),
-            ]),
-          ),
-      ]),
-    );
+    ]);
   }
 }
 
@@ -454,10 +517,11 @@ class _Bubble extends StatelessWidget {
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.r, required this.canAnswer, required this.onAnswer});
+  const _RequestCard({required this.r, required this.canAnswer, required this.onAnswer, this.onWithdraw});
   final DbRow r;
   final bool canAnswer;
   final ValueChanged<String> onAnswer;
+  final VoidCallback? onWithdraw; // the parent who asked, while it's open
 
   static const _status = {
     'open': ('Waiting', C.warning, C.warningSoft),
@@ -496,6 +560,18 @@ class _RequestCard extends StatelessWidget {
             Padding(padding: const EdgeInsets.only(top: 6), child: Text(subject, style: const TextStyle(fontWeight: FontWeight.w500))),
           if ((r['body'] as String?)?.trim().isNotEmpty ?? false) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${r['body']}', style: const TextStyle(height: 1.4))),
           if (r['response'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('School: ${r['response']}', style: const TextStyle(color: C.text3))),
+          if (onWithdraw != null && r['status'] == 'open')
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: TextButton(
+                  onPressed: onWithdraw,
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 30), tapTargetSize: MaterialTapTargetSize.shrinkWrap, foregroundColor: C.text3),
+                  child: const Text('Withdraw'),
+                ),
+              ),
+            ),
           if (canAnswer && r['status'] == 'open') ...[
             const SizedBox(height: 12),
             Row(children: [

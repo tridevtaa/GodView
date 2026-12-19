@@ -176,7 +176,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
                           onRemove: manage ? () => _remove(n) : null,
                           onLetter: () => Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => LetterScreen(app: app, notice: n),
+                              builder: (_) => LetterScreen(school: app.school.raw, notice: n),
                             ),
                           ),
                         );
@@ -435,8 +435,8 @@ class _Picture extends StatelessWidget {
 // The notice as the school's letter: logo and name, title, date, greeting,
 // the text and the sign-off. preview: while posting, with a Post button.
 class LetterScreen extends StatefulWidget {
-  const LetterScreen({super.key, required this.app, required this.notice, this.onPost});
-  final AppState app;
+  const LetterScreen({super.key, required this.school, required this.notice, this.onPost});
+  final DbRow school; // the schools row: name, address, logo
   final Notice notice;
   final Future<void> Function()? onPost;
 
@@ -469,7 +469,7 @@ class _LetterScreenState extends State<LetterScreen> {
   @override
   Widget build(BuildContext context) {
     final n = widget.notice;
-    final school = widget.app.school.raw;
+    final school = widget.school;
     final address = [school['address'], school['city'], school['state'], school['pincode']].where((x) => x != null && '$x'.trim().isNotEmpty).join(', ');
     final logo = logoUrl(school['logo_path'] as String?);
     final date = DateTime.tryParse(n.createdAt)?.toLocal() ?? DateTime.now();
@@ -491,7 +491,7 @@ class _LetterScreenState extends State<LetterScreen> {
                 if (logo != null) Center(child: Image.network(logo, height: 56, errorBuilder: (_, _, _) => const SizedBox())),
                 const SizedBox(height: 8),
                 Text(
-                  widget.app.school.name,
+                  '${school['name'] ?? ''}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
                 ),
@@ -665,7 +665,7 @@ class _ComposeNoticeState extends State<ComposeNotice> {
       Notice? saved;
       final ok = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
-          builder: (_) => LetterScreen(app: widget.app, notice: _draft(), onPost: () async => saved = await _send()),
+          builder: (_) => LetterScreen(school: widget.app.school.raw, notice: _draft(), onPost: () async => saved = await _send()),
         ),
       );
       if (ok == true && mounted) Navigator.of(context).pop(saved);

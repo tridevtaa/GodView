@@ -230,7 +230,7 @@ Future<Map<String, String>> feeHeadNames(String schoolId) async {
 Future<(List<Due>, List<Payment>)> _studentLedger(String schoolId, String studentId) async {
   final results = await Future.wait([
     _all(() => db.from('fee_invoice_balances').select('*').eq('student_id', studentId).order('due_date')),
-    _all(() => db.from('fee_payments').select('*').eq('student_id', studentId).order('paid_on', ascending: false)),
+    _all(() => db.from('fee_payments').select('*, allocations:fee_allocations(amount, invoice_id)').eq('student_id', studentId).order('paid_on', ascending: false)),
     feeHeadNames(schoolId),
   ]);
   final heads = results[2] as Map<String, String>;
@@ -478,6 +478,9 @@ Future<void> answerRequest(String id, String status, String me) async => await d
     .from('parent_requests')
     .update({'status': status, 'response': null, 'handled_by': me, 'handled_at': DateTime.now().toUtc().toIso8601String()})
     .eq('id', id);
+
+// A parent takes back a request still waiting for an answer.
+Future<void> cancelRequest(String id) async => await db.rpc('cancel_request', params: {'request': id});
 
 // Owners and admins: one message into many children's conversations; the
 // server tells the parents once.

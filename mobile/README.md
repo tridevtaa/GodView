@@ -36,3 +36,27 @@ flutter test --update-goldens --dart-define=PREVIEW=true test/preview_test.dart
 ```
 
 Writes `test/goldens/*.png` from sample students.
+
+## Parents
+
+Parents log in with the mobile number the school has and a password (to
+start with, the child's first name and birth year; they set their own on
+the first login), as on godview.in/parent. `lib/parent/`: Home (the child,
+today's attendance, fees, attendance this month, homework, the next exam,
+what's coming up, notices), Fees (with receipts to share), Results,
+Homework (with the syllabus) and Messages (the child's conversation, with
+Leave and Certificate requests). From Home: the datesheet and timetable,
+and the school calendar. The account menu has My profile (photo, details,
+children, delete account). A parent with more than one child switches on
+Home. Red counts come from `parent_unread`; opening a section marks it seen.
+
+## Notifications
+
+Android only for now. The app uses the Play app's Firebase project
+(godview-25fed): `android/app/google-services.json` holds both
+`in.godview.app` and the debug `in.godview.app.dev`. After sign-in it asks
+for permission and saves the phone's token with `save_native_push_token`,
+the same as the Play app, so `push-message` needs no change. Taps open the
+conversation, the noticeboard or the section the link names. Signing out
+drops the token. The iPhone needs the Apple push key and an iOS app in the
+same Firebase project first.

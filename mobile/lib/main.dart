@@ -4,12 +4,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_gate.dart';
 import 'env.dart';
+import 'push.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('en_IN');
   await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+  await Push.init();
   runApp(const GodviewApp());
 }
 

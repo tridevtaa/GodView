@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:godview/data/api.dart' as api;
 import 'package:godview/data/app_state.dart';
 import 'package:godview/data/models.dart';
+import 'package:godview/parent/parent_api.dart' as papi;
+import 'package:godview/parent/parent_app.dart';
+import 'package:godview/parent/parent_state.dart';
 import 'package:godview/screens/messages.dart';
 import 'package:godview/screens/notices.dart';
 import 'package:godview/screens/results.dart';
@@ -92,7 +95,7 @@ void main() {
           }, 'Monthly fee'),
       ];
       final payments = [
-        Payment({'id': 'p1', 'amount': 8400, 'method': 'upi', 'paid_on': '2026-10-04', 'receipt_no': 'R-000320', 'status': 'success', 'collected_by': 'Ramesh'}),
+        Payment({'id': 'p1', 'amount': 8400, 'method': 'upi', 'paid_on': '2026-10-04', 'receipt_no': 'R-000320', 'status': 'success', 'collected_by': 'Ramesh', 'allocations': [{'invoice_id': 'd4', 'amount': 2400}, {'invoice_id': 'd5', 'amount': 2400}, {'invoice_id': 'd6', 'amount': 1200}, {'invoice_id': 'o1', 'amount': 1500}]}),
         Payment({'id': 'p2', 'amount': 7200, 'method': 'cash', 'paid_on': '2026-06-12', 'receipt_no': 'R-000188', 'status': 'success', 'collected_by': 'Sunita'}),
       ];
       return (dues, payments);
@@ -112,7 +115,7 @@ void main() {
         ];
     api.studentResults = (_, _) async => [
           for (final (s, m) in [('English', 19), ('Maths', null), ('Hindi', 17)]) {'id': 'u$s', 'exam': 'Unit Test 1', 'subject': s, 'marks': m, 'max_marks': 20},
-          for (final (s, m) in [('Science', 88), ('Maths', 74), ('English', 91)]) {'id': 'h$s', 'exam': 'Half Yearly', 'subject': s, 'marks': m, 'max_marks': 100},
+          for (final (s, m) in [('Science', 88), ('Maths', 74), ('English', 91)]) {'id': 'h$s', 'exam': 'Half Yearly', 'subject': s, 'marks': m, 'max_marks': 100, 'grade': m > 85 ? 'A1' : 'B1', 'remarks': s == 'Maths' ? 'Practise fractions' : null, 'updated_at': '2026-12-12T10:00:00Z'},
         ];
     final now = DateTime.now();
     String ago(int d) => now.subtract(Duration(days: d)).toIso8601String();
@@ -140,6 +143,54 @@ void main() {
           {'type': 'message', 'id': 'm2', 'body': 'She is doing well. She needs a little more practice with fractions.', 'from_parent': false, 'author': 'priya@example.com', 'author_name': 'Priya Sharma', 'author_role': 'teacher', 'created_at': at(1, 19)},
           {'type': 'message', 'id': 'm3', 'body': 'Isha has a fever today, she will not come to school.', 'from_parent': true, 'author': '+919876543213', 'author_name': 'Rakesh Rani', 'author_role': 'father', 'created_at': at(0, 8)},
           {'type': 'request', 'id': 'r1', 'kind': 'leave', 'status': 'open', 'leave_from': localDayPlus(0), 'leave_to': localDayPlus(1), 'subject': 'Leave for Isha', 'body': 'Fever since last night.', 'created_at': at(0, 9)},
+        ];
+    final school = {'id': 's1', 'name': 'Demo Public School', 'short_name': 'Demo Public School', 'phone': '0171 2345678'};
+    papi.parentFamily = () async => [
+          papi.Child(student: Student({'id': 'st3', 'name': 'Isha Rani', 'admission_no': 'A/1203', 'school_id': 's1'}, {'class': '4', 'section': 'A'}, null), school: school, sessionId: 'x', sessionName: '2026-27'),
+          papi.Child(student: Student({'id': 'st9', 'name': 'Kabir Rani', 'admission_no': 'A/1290', 'school_id': 's1'}, {'class': 'KG 2'}, null), school: school, sessionId: 'x', sessionName: '2026-27'),
+        ];
+    papi.parentUnread = () async => [
+          {'student_id': 'st3', 'section': 'homework', 'unread': 2, 'seen_at': at(1)},
+          {'student_id': 'st3', 'section': 'inbox', 'unread': 1, 'seen_at': at(1)},
+          {'student_id': 'st3', 'section': 'notices', 'unread': 1, 'seen_at': at(2)},
+          {'student_id': 'st9', 'section': 'fees', 'unread': 1, 'seen_at': at(3)},
+        ];
+    papi.childHomework = (_) async => [
+          {'id': 'h1', 'subject': 'Maths', 'body': 'Page 24, questions 1 to 10. Show your working.', 'due_date': localDayPlus(0), 'author_name': 'Priya Sharma', 'created_at': at(0), 'just_some': false},
+          {'id': 'h2', 'subject': 'English', 'body': 'Learn the spellings from lesson 6.', 'due_date': localDayPlus(1), 'author_name': 'Priya Sharma', 'created_at': at(0, 9), 'just_some': true},
+          {'id': 'h3', 'subject': 'EVS', 'body': 'Bring three kinds of leaves for the project.', 'due_date': localDayPlus(4), 'author_name': 'Rohit Kumar', 'created_at': at(2), 'just_some': false},
+          {'id': 'h4', 'subject': 'Hindi', 'body': 'Write ten sentences about your family.', 'due_date': localDayPlus(-2), 'author_name': 'Rohit Kumar', 'created_at': at(4), 'just_some': false},
+        ];
+    papi.childDatesheet = (_) async => [
+          {'id': 'e1', 'subject': 'Maths', 'exam_name': 'Half Yearly', 'exam_date': localDayPlus(2), 'start_time': '9:00 am', 'created_at': at(0)},
+          {'id': 'e2', 'subject': 'English', 'exam_name': 'Half Yearly', 'exam_date': localDayPlus(4), 'start_time': '9:00 am', 'created_at': at(3)},
+          {'id': 'e3', 'subject': 'Science', 'exam_name': 'Half Yearly', 'exam_date': localDayPlus(6), 'start_time': '9:00 am', 'notes': 'Bring a geometry box', 'created_at': at(3)},
+          {'id': 'e0', 'subject': 'Hindi', 'exam_name': 'Unit Test 2', 'exam_date': localDayPlus(-20), 'created_at': at(30)},
+        ];
+    papi.childTimetable = (_) async => [
+          for (final (d, subs) in [(1, ['Maths', 'English', 'EVS', 'Hindi']), (2, ['English', 'Maths', 'Art', 'Games'])])
+            for (final (i, sub) in subs.indexed) {'day_of_week': d, 'period_no': i + 1, 'subject': sub, 'teacher_name': i.isEven ? 'Priya Sharma' : 'Rohit Kumar'},
+        ];
+    papi.childSyllabus = (_) async => [
+          {'subject': 'Maths', 'unit': 'Unit 1', 'chapter': 'Fractions', 'body': 'Like fractions, Unlike fractions, Adding fractions', 'author_name': 'Priya Sharma', 'created_at': at(10)},
+          {'subject': 'Maths', 'unit': 'Unit 2', 'chapter': 'Decimals', 'body': 'Tenths, Hundredths, Money', 'author_name': 'Priya Sharma', 'created_at': at(9)},
+          {'subject': 'English', 'unit': null, 'chapter': null, 'body': 'Lessons 1 to 6 from the reader, and the grammar workbook up to page 40.', 'author_name': 'Rohit Kumar', 'created_at': at(8)},
+        ];
+    papi.schoolCalendar = (_) async => [
+          {'title': 'Winter break', 'kind': 'holiday', 'starts_on': localDayPlus(5), 'ends_on': localDayPlus(15), 'note': 'School reopens on 2 January.'},
+          {'title': 'Parent-teacher meeting', 'kind': 'meeting', 'starts_on': localDayPlus(1), 'note': ''},
+          {'title': 'Half Yearly exams', 'kind': 'exam', 'starts_on': localDayPlus(2), 'ends_on': localDayPlus(6), 'note': ''},
+          {'title': 'Diwali holidays', 'kind': 'holiday', 'starts_on': localDayPlus(-50), 'ends_on': localDayPlus(-46), 'note': ''},
+        ];
+    papi.myGuardian = () async => {
+          'id': 'g1', 'school_id': 's1', 'ref_no': 'P-0412', 'name': 'Rakesh Rani', 'phone': '+919876543213', 'email': null, 'id_type': 'aadhaar', 'id_last4': '4821', 'address': 'House 13, Model Town, Ambala',
+          'children': [
+            {'id': 'st3', 'name': 'Isha Rani', 'relation': 'father', 'admission_no': 'A/1203'},
+            {'id': 'st9', 'name': 'Kabir Rani', 'relation': 'father', 'admission_no': 'A/1290'},
+          ],
+        };
+    papi.attendanceMonth = (_, _) async => [
+          for (var d = 1; d <= 14; d++) {'day': localDayPlus(d - 14), 'status': d == 5 ? 'absent' : (d == 9 ? 'late' : 'present')},
         ];
   });
 
@@ -245,7 +296,7 @@ void main() {
   testWidgets('letter', skip: !preview, (t) async {
     final app = sample('owner');
     final n = (await api.listNotices('s1'))[1];
-    await shot(t, LetterScreen(app: app, notice: n), 'letter');
+    await shot(t, LetterScreen(school: app.school.raw, notice: n), 'letter');
   });
 
   testWidgets('homework (teacher) and giving it', skip: !preview, (t) async {
@@ -281,5 +332,76 @@ void main() {
   testWidgets('message parents (owner)', skip: !preview, (t) async {
     final app = sample('owner');
     await shot(t, BulkMessage(app: app), 'bulk');
+  });
+
+  ParentScope parentApp() => ParentScope(state: ParentState(phone: '+919876543213'), child: const ParentShell());
+
+  testWidgets('parent: sign in', skip: !preview, (t) async {
+    await shot(t, const ParentSignIn(), 'parent-signin');
+  });
+
+  testWidgets('parent: home, fees, homework, messages', skip: !preview, (t) async {
+    await shot(t, parentApp(), 'parent-home');
+    await t.tap(find.byIcon(Icons.currency_rupee_rounded));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-fees.png'));
+    await t.tap(find.byIcon(Icons.menu_book_outlined));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-homework.png'));
+    await t.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-chat.png'));
+    await t.tap(find.widgetWithText(ActionChip, 'Leave'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-leave.png'));
+    await t.pumpWidget(const SizedBox()); // stops the refresh timers
+  });
+
+  testWidgets('parent: set password', skip: !preview, (t) async {
+    await shot(t, SetPassword(required: true, onDone: () {}), 'parent-password');
+  });
+
+  testWidgets('parent: results, syllabus, datesheet, calendar, receipt, profile', skip: !preview, (t) async {
+    await shot(t, parentApp(), 'parent-home2');
+    await t.tap(find.byIcon(Icons.assessment_outlined));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-results.png'));
+    await t.tap(find.byIcon(Icons.menu_book_outlined));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Syllabus'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-syllabus.png'));
+    await t.tap(find.byIcon(Icons.currency_rupee_rounded));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.textContaining('R-000320'), 300, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -600));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Receipt').first);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-receipt.png'));
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.home_outlined));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Next exam'), 300, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text('Next exam'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-datesheet.png'));
+    await t.tap(find.text('Timetable'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-timetable.png'));
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Coming up'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-calendar.png'));
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Account'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('My profile'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-profile.png'));
+    await t.pumpWidget(const SizedBox());
   });
 }

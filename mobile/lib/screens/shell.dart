@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_state.dart';
-import '../theme.dart';
 import 'academics.dart';
 import 'fees.dart';
 import 'home.dart';
+import '../push.dart';
+import '../widgets/tab_bar.dart';
 import 'messages.dart';
+import 'notices.dart';
 import 'students.dart';
 
 // The signed-in app: one screen per tab, and the floating tab bar the web
@@ -27,6 +29,53 @@ class _ShellState extends State<Shell> {
         key = k;
         _built.add(k);
       });
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => Push.start(onOpen: _open, onShown: _shown));
+  }
+
+  @override
+  void dispose() {
+    Push.stopListening();
+    super.dispose();
+  }
+
+  // Where a tapped notification leads: a conversation, the noticeboard, or
+  // a section (the everyday reminders).
+  void _open(PushTarget to) {
+    if (!mounted) return;
+    final app = AppScope.of(context);
+    final nav = Navigator.of(context);
+    if (to.thread != null) {
+      nav.push(MaterialPageRoute(builder: (_) => ChatScreen(app: app, studentId: to.thread!)));
+    } else if (to.notice != null) {
+      nav.push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
+    } else {
+      nav.popUntil((r) => r.isFirst);
+      go(switch (to.go) {
+        'attendance' || 'homework' => 'academics',
+        'fees' || 'payment-log' => app.seesFees ? 'fees' : 'home',
+        'requests' => app.classroom ? 'messages' : 'home',
+        _ => 'home',
+      });
+    }
+  }
+
+  // One that came while the app was open: a note at the bottom, to open it.
+  void _shown(String title, String body, PushTarget? to) {
+    if (!mounted) return;
+    final app = AppScope.of(context);
+    if (to?.thread != null) app.refreshInbox();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text([title, body].where((x) => x.isNotEmpty).join(': '), maxLines: 2, overflow: TextOverflow.ellipsis),
+        action: to == null ? null : SnackBarAction(label: 'Open', onPressed: () => _open(to)),
+        duration: const Duration(seconds: 5),
+      ));
+  }
 
   static const _all = [
     ('home', Icons.home_outlined, Icons.home_rounded, 'Home'),
@@ -55,52 +104,10 @@ class _ShellState extends State<Shell> {
       child: Scaffold(
         extendBody: true,
         body: IndexedStack(index: tab, children: [for (final t in tabs) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()]),
-        bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: Container(
-            height: 62,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            decoration: BoxDecoration(
-              color: C.surface,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: C.border),
-              boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 20, offset: Offset(0, 6))],
-            ),
-            child: Row(
-              children: [
-                for (var i = 0; i < tabs.length; i++)
-                  Expanded(
-                    child: Semantics(
-                      selected: tab == i,
-                      button: true,
-                      label: tabs[i].$1 == 'messages' && app.inboxCount > 0 ? '${tabs[i].$4}, ${app.inboxCount} unread' : tabs[i].$4,
-                      child: InkResponse(
-                        onTap: () => go(tabs[i].$1),
-                        radius: 32,
-                        child: Center(
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 180),
-                            width: 52,
-                            height: 46,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: tab == i ? C.brandSoft : Colors.transparent,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Badge(
-                              isLabelVisible: tabs[i].$1 == 'messages' && app.inboxCount > 0,
-                              label: Text('${app.inboxCount}'),
-                              backgroundColor: C.danger,
-                              child: Icon(tab == i ? tabs[i].$3 : tabs[i].$2, color: tab == i ? C.brand : C.text2, size: 25),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        bottomNavigationBar: PillTabBar(
+          index: tab,
+          onTap: (i) => go(tabs[i].$1),
+          items: [for (final t in tabs) TabItem(t.$2, t.$3, t.$4, badge: t.$1 == 'messages' ? app.inboxCount : 0)],
         ),
       ),
     );

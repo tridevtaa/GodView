@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/collect_sheet.dart';
 import '../widgets/common.dart';
+import '../widgets/receipt.dart';
 
 // One student's fees: what's due, what's coming, earlier years, and the
 // payments made. Collect from here.
@@ -113,7 +114,19 @@ class _StudentFeesState extends State<StudentFees> {
                         child: Column(children: [
                           for (var i = 0; i < payments.length; i++) ...[
                             if (i > 0) const Divider(),
-                            _PaymentRow(p: payments[i]),
+                            _PaymentRow(
+                              p: payments[i],
+                              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => ReceiptScreen(
+                                  school: app.school.raw,
+                                  studentName: s.name,
+                                  admissionNo: s.admissionNo,
+                                  classText: app.classText(s.klass, s.section),
+                                  payment: payments[i],
+                                  dues: dues ?? const [],
+                                ),
+                              )),
+                            ),
                           ],
                         ]),
                       ),
@@ -182,14 +195,17 @@ class _DueList extends StatelessWidget {
 }
 
 class _PaymentRow extends StatelessWidget {
-  const _PaymentRow({required this.p});
+  const _PaymentRow({required this.p, this.onTap});
   final Payment p;
+  final VoidCallback? onTap; // opens the receipt
 
   @override
   Widget build(BuildContext context) {
     final cancelled = p.status == 'cancelled';
     final sub = [longDate(p.paidOn), methodLabel[p.method] ?? p.method, if (p.collectedBy != null) p.collectedBy!].join(' · ');
-    return Padding(
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(children: [
         Expanded(
@@ -204,7 +220,9 @@ class _PaymentRow extends StatelessWidget {
           rupees(p.amount),
           style: TextStyle(fontWeight: FontWeight.w700, color: cancelled ? C.text3 : C.text, decoration: cancelled ? TextDecoration.lineThrough : null),
         ),
+        const Icon(Icons.chevron_right_rounded, color: C.text3, size: 20),
       ]),
+      ),
     );
   }
 }
