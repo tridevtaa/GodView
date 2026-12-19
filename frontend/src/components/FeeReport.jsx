@@ -8,11 +8,11 @@ import FeeDuesReport from "./FeeDuesReport.jsx";
 import StatCards from "./StatCards.jsx";
 import { classOf } from "./StudentPicker.jsx";
 import Icon from "./Icon.jsx";
+import { localDay as iso } from "../data/dates.js";
 
 // Fees' two reports: Collection, money received in a period by payment mode
 // (cancelled payments don't count), or Class-wise (FeeClassReport.jsx).
 // header(buttons): the page's name with its buttons, under the total.
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const dayMonth = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 // "Tue, 3 Nov", with the year when it isn't this one
 const dayName = (d) => {

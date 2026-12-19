@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { listMembers, sessionResultsAll } from "../data/api.js";
 import { gradeRank } from "./GradeFilter.jsx";
-import { gradeLabel } from "./PersonCard.jsx";
+import { classText } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 
 // Results, read-only, for the people who check them (an academic head, the
@@ -9,7 +9,6 @@ import Icon from "./Icon.jsx";
 // class and subject with how many have marks, the class average and who
 // entered them. Tap a row for its marks.
 
-const classText = (c, s) => `${gradeLabel(c)}${s ? ` · ${s}` : ""}`;
 const pct = (m, max) => (max ? Math.round((m / max) * 100) : null);
 const day = (iso) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const tone = (p) => (p === null ? "" : p >= 75 ? "is-good" : p >= 50 ? "is-mid" : "is-low");

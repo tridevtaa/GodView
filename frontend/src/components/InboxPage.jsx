@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { staffInbox } from "../data/api.js";
-import { peek, remember, swr } from "../data/cache.js";
+import { peek, swr } from "../data/cache.js";
 import Chat, { useBackToClose } from "./Chat.jsx";
 import { Photo, gradeLabel } from "./PersonCard.jsx";
 import BulkMessage from "./BulkMessage.jsx";
@@ -41,8 +41,6 @@ export default function InboxPage({ filter, onFilter, school, students, me, read
   }, [openThread]);
   const [picking, setPicking] = useState(false);
   const [query, setQuery] = useState("");
-  // Search the conversations by student, parent or the last message.
-  const [find, setFind] = useState("");
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
 
   const load = useCallback(
@@ -67,13 +65,7 @@ export default function InboxPage({ filter, onFilter, school, students, me, read
     };
   }, [load]);
 
-  const q = find.trim().toLowerCase();
-  const shown = (threads ?? []).filter((t) => {
-    if (filter === "unread" ? !(Number(t.unread) > 0) : filter === "requests" ? !(Number(t.open_requests) > 0) : false) return false;
-    if (!q) return true;
-    const s = byId.get(t.student_id);
-    return `${s?.name ?? ""} ${s?.parent_name ?? ""} ${s?.mother_name ?? ""} ${t.last_body ?? ""}`.toLowerCase().includes(q);
-  });
+  const shown = (threads ?? []).filter((t) => (filter === "unread" ? Number(t.unread) > 0 : filter === "requests" ? Number(t.open_requests) > 0 : true));
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
@@ -130,12 +122,11 @@ export default function InboxPage({ filter, onFilter, school, students, me, read
           </div>
         )}
 
-
         {error && <p className="notice notice-error">{error}</p>}
         {threads === null && !error && <div className="card card-skeleton inbox-skeleton" />}
         {threads && shown.length === 0 && (
           <p className="row-sub inbox-empty">
-            {q ? `Nothing matches “${find}”.` : filter === "all" ? "No conversations yet. Parents and staff write to each other here." : "Nothing here."}
+            {filter === "all" ? "No conversations yet. Parents and staff write to each other here." : "Nothing here."}
           </p>
         )}
         <ul className="inbox-threads">

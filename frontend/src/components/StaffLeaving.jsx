@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { offboardPreview, offboardStaff, saveExitChecklist, undoLeaving } from "../data/api.js";
 import { Photo } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
+import { today as todayIso } from "../data/dates.js";
 
 // Staff leaving the school (migration 20261214000000): the last working
 // day and why, then a handover checklist on their profile. After the last
@@ -21,7 +22,6 @@ const CHECKLIST = [
   ["salary", "Final salary settled"],
   ["letter", "Relieving letter given"],
 ];
-const todayIso = () => new Date().toLocaleDateString("en-CA");
 const longDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const reasonText = (r) => REASONS.find(([v]) => v === r)?.[1];
 

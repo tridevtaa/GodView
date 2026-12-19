@@ -2,13 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { saveClassResults, sessionTests, testResults } from "../data/api.js";
 import { parseMarksSheet } from "../data/marksImport.js";
 import { gradeRank } from "./GradeFilter.jsx";
-import { Photo, gradeLabel } from "./PersonCard.jsx";
+import { Photo, classText } from "./PersonCard.jsx";
 import { StepBar } from "./Steps.jsx";
 import ClassSwitcher from "./ClassSwitcher.jsx";
 import Icon from "./Icon.jsx";
 import { haptic } from "../pwa/haptics.js";
 
-const classText = (c, s) => `${gradeLabel(c)}${s ? ` · ${s}` : ""}`;
 
 // Class-wise marks, in two steps: the test (class, exam, subject, out of),
 // then every student in the class with a marks box. Marks already entered

@@ -700,10 +700,6 @@ export async function regenerateJoinCode(schoolId) {
   return must(await supabase.rpc("regenerate_join_code", { school: schoolId }));
 }
 
-export async function updateMemberDetails(schoolId, email, details) {
-  must(await supabase.from("school_members").update(details).eq("school_id", schoolId).eq("email", email));
-}
-
 // ------------------------------------------------------ export requests ---
 
 export async function listExportRequests(schoolId) {
@@ -848,35 +844,8 @@ export async function ensureFeeHead(schoolId, name, heads) {
   return found ?? (await addFeeHead(schoolId, name));
 }
 
-export async function deleteFeeHead(id) {
-  must(await supabase.from("fee_heads").delete().eq("id", id));
-}
-
 export async function listSchedule(sessionId) {
   return must(await supabase.from("fee_schedule").select("*").eq("session_id", sessionId).order("created_at"));
-}
-
-export async function addScheduleLine(schoolId, sessionId, line) {
-  return must(
-    await supabase
-      .from("fee_schedule")
-      .insert({
-        school_id: schoolId,
-        session_id: sessionId,
-        class: line.class || null,
-        head_id: line.head_id,
-        amount: Number(line.amount),
-        frequency: line.frequency,
-        start_month: Number(line.start_month) || 4,
-        due_day: Number(line.due_day) || 10,
-      })
-      .select()
-      .single()
-  );
-}
-
-export async function deleteScheduleLine(id) {
-  must(await supabase.from("fee_schedule").delete().eq("id", id));
 }
 
 export async function generateInvoices(sessionId) {
@@ -1327,10 +1296,6 @@ export async function addPlan(schoolId, { name, months, due_day }) {
   );
 }
 
-export async function deletePlan(id) {
-  must(await supabase.from("fee_plans").delete().eq("id", id));
-}
-
 // A student's own payment plan for a session (null: as the fee structure).
 export async function studentFeePlan(studentId, sessionId) {
   const rows = must(await supabase.from("student_enrolments").select("fee_plan_id").eq("student_id", studentId).eq("session_id", sessionId).limit(1));
@@ -1531,18 +1496,6 @@ export async function setSchoolLocation(schoolId, lat, lng) {
 // their own children (and only notes the school chose to share).
 
 const toIndian = (ten) => `+91${String(ten).replace(/\D/g, "").slice(-10)}`;
-
-// Sends a sign-in code. Delivery is WhatsApp, through the Supabase Auth
-// "Send SMS" hook; only numbers linked to a student get a message.
-export async function sendParentCode(ten) {
-  const { error } = await supabase.auth.signInWithOtp({ phone: toIndian(ten), options: { shouldCreateUser: true } });
-  if (error) throw error;
-}
-
-export async function verifyParentCode(ten, token) {
-  const { error } = await supabase.auth.verifyOtp({ phone: toIndian(ten), token: token.trim(), type: "sms" });
-  if (error) throw error;
-}
 
 // The signed-in parent's children with their school, latest class and photo.
 export async function parentFamily() {

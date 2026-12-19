@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { checkHeaders, planImport, studentId } from "../data/studentImport.js";
 import { applyImport } from "../data/api.js";
 import Icon from "./Icon.jsx";
+import { today } from "../data/dates.js";
 
 // Academic sessions start in April: Oct 2026 -> "2026-27", Feb 2027 -> "2026-27".
 function currentSession(date = new Date()) {
@@ -9,7 +10,6 @@ function currentSession(date = new Date()) {
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 async function readRows(file) {
   const XLSX = await import("xlsx"); // loaded only when importing

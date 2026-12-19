@@ -21,8 +21,6 @@ const Landing = lazy(() => import("./Landing.jsx"));
 // destructure property 'school' of useAuth()").
 const AuthContext = import.meta.hot ? (globalThis.__godviewAuthContext ??= createContext(null)) : createContext(null);
 export const useAuth = () => useContext(AuthContext);
-export const useUser = () => useContext(AuthContext)?.user;
-
 // The Firebase version of the app cached student records in IndexedDB
 // ("firestore/…" databases) and kept sync markers ("godview.sync.…",
 // "firebase:…"). Remove those on every start so no copy lingers on shared
@@ -90,7 +88,6 @@ const toUser = (u) => ({
   displayName: u.user_metadata?.full_name || u.user_metadata?.name || "",
   photoURL: u.user_metadata?.avatar_url || u.user_metadata?.picture || "",
 });
-
 
 const ADDRESS_PROOF_TYPES = [
   ["aadhaar", "Aadhaar card"],

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { addMiscCharge, applyFeeCredit, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, makeStudentDues, setTransportConcession, studentLedger, transportConcession } from "../data/api.js";
 import { METHODS, rupees } from "../data/money.js";
 import PaymentHistory from "./PaymentHistory.jsx";
@@ -7,8 +7,8 @@ import Icon from "./Icon.jsx";
 import { haptic } from "../pwa/haptics.js";
 import { describeDues, isEarlier, isMisc, isMonth, isTransport, n, payOrder, shortHead } from "../data/feeDues.js";
 import CollectForm from "./CollectForm.jsx";
+import { today } from "../data/dates.js";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const shortDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 const dayMonth = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

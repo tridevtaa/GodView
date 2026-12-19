@@ -22,6 +22,7 @@ import { gradeLabel } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 import Receipt from "./Receipt.jsx";
 import { StepBar } from "./Steps.jsx";
+import { localDay as dayKey } from "../data/dates.js";
 
 // Admissions: a child goes from Enquiry to Registered to Admitted here, and
 // only becomes a student at the end (the same id, so documents stay in place).
@@ -44,7 +45,6 @@ const DOC_FIELD = { aadhaar: "aadhaar_doc_path", birth_certificate: "birth_cert_
 const DOC_NAME = { aadhaar: "Aadhaar card", birth_certificate: "Birth certificate", transfer_certificate: "Transfer certificate" };
 
 // A day as the school sees it, "YYYY-MM-DD"
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const shortDate = (d) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 const tenDigits = (v) => !String(v ?? "").trim() || String(v).replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").length === 10;
 const blank = (fields) => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === "string" && !v.trim() ? null : v]));

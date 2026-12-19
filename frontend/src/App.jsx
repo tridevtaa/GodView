@@ -496,15 +496,6 @@ export default function App() {
   }
 
   const isStudents = mode === "students";
-  // Teachers only ever load their own classes; say so, so the number isn't
-  // mistaken for the whole school.
-  const countLabel = (() => {
-    const inactive = isStudents ? current.filter((p) => p.status === "inactive").length : 0;
-    const n = `${(current.length - inactive).toLocaleString("en-IN")} ${isStudents ? (current.length - inactive === 1 ? "student" : "students") : "staff"}${inactive ? ` · ${inactive.toLocaleString("en-IN")} inactive` : ""}`;
-    if (!isStudents || leads) return n;
-    const classes = new Set(current.map((p) => `${p.class}|${p.section ?? ""}`)).size;
-    return classes ? `${n} in your ${classes} class${classes === 1 ? "" : "es"}` : n;
-  })();
   const title = isStudents ? "Students" : "Staff";
 
   // Today's attendance for the overview cards: the whole school for leads

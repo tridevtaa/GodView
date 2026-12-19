@@ -5,6 +5,7 @@ import { DateLeaf, useNotices } from "./NoticeBoard.jsx";
 import Icon from "./Icon.jsx";
 import { gradeLabel } from "./PersonCard.jsx";
 import { haptic } from "../pwa/haptics.js";
+import { localDay as iso, today as todayIso } from "../data/dates.js";
 
 const DatesheetPage = lazy(() => import("./DatesheetPage.jsx"));
 const TimetablePage = lazy(() => import("./TimetablePage.jsx"));
@@ -20,8 +21,6 @@ export const KINDS = [
 const KIND_LABEL = Object.fromEntries([...KINDS, ["notice", "Notice"]]);
 const KIND_ICON = { holiday: "holiday", exam: "exam", event: "event", meeting: "meeting", other: "flag", notice: "notice" };
 
-const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-const todayIso = () => iso(new Date());
 const parse = (s) => new Date(`${s}T00:00:00`);
 const short = (s) => parse(s).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const range = (it) => (it.end && it.end !== it.start ? `${short(it.start)} to ${short(it.end)}` : parse(it.start).toLocaleDateString("en-IN", { weekday: "long" }));

@@ -3,8 +3,8 @@ import { transportBalances } from "../data/api.js";
 import { peek, swr } from "../data/cache.js";
 import { rupees, rupeesShort } from "../data/money.js";
 import { gradeLabel } from "./PersonCard.jsx";
+import { localDay } from "../data/dates.js";
 
-const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // Open transport dues for the session, per student: due now (and late),
 // later, and in all. refreshAt: reload after a payment.

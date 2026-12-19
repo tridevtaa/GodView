@@ -43,6 +43,7 @@ import { useSchoolBranding } from "../pwa/branding.js";
 import UpdatePrompt from "./UpdatePrompt.jsx";
 import { useSwipeTabs } from "../pwa/swipeTabs.js";
 import ParentProfile from "./ParentProfile.jsx";
+import { today } from "../data/dates.js";
 
 const TABS = [
   ["home", "Home", "home"],
@@ -53,10 +54,6 @@ const TABS = [
   ["inbox", "Messages", "plane"],
 ];
 // Local date (India), not UTC: before 5:30 am UTC is still yesterday.
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 const dateText = (d, opts = { day: "numeric", month: "short", year: "numeric" }) =>
   d ? new Date(d).toLocaleDateString("en-IN", opts) : "";
 const showPhone = (p = "") => p.replace(/^\+?91(\d{5})(\d{5})$/, "+91 $1 $2");

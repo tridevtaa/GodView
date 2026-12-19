@@ -305,7 +305,6 @@ const loadVoiceList = () =>
     .then((r) => (r.ok ? r.json() : {}))
     .catch(() => ({})));
 
-const STATUS = { think: "Thinking…", talk: "Speaking…" };
 // How long she thinks before answering, so the question lands first.
 const THINK_MS = 700;
 
