@@ -24893,3 +24893,108 @@ button.hc-card:hover .hc-value {
 .ig-tabs button.is-on .ig-tab-pic {
   filter: none;
 }
+
+/* Results review (academic head, principal): every class's marks, read-only */
+.rr-exam {
+  width: auto;
+  margin-bottom: 14px;
+}
+.rr-exam-panel .panel-title {
+  margin: 0;
+}
+.rr-row {
+  width: 100%;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rr-test + .rr-test {
+  border-top: 1px solid var(--border);
+}
+.rr-row:hover {
+  background: var(--bg);
+}
+.rr-row .row-sub {
+  display: block;
+}
+.rr-chev {
+  flex: none;
+  color: var(--text-3);
+  transition: transform 0.2s;
+}
+.rr-test.is-open .rr-chev {
+  transform: rotate(180deg);
+}
+.rr-avg,
+.rr-mark {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rr-avg {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.rr-avg.is-good,
+.rr-mark.is-good {
+  color: var(--success);
+}
+.rr-avg.is-mid,
+.rr-mark.is-mid {
+  color: var(--warning);
+}
+.rr-avg.is-low,
+.rr-mark.is-low {
+  color: var(--danger);
+}
+.rr-marks {
+  margin: 0;
+  padding: 0 22px 12px;
+  list-style: none;
+}
+.rr-marks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px dashed var(--border);
+}
+.rr-name {
+  display: inline-flex;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+  text-align: left;
+}
+.rr-roll {
+  min-width: 22px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.rr-mark {
+  font-size: 14px;
+}
+.rr-mark.is-absent {
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+/* App access: the role switch, a dropdown on phones */
+.perm-role-pick {
+  display: none;
+}
+@media (max-width: 560px) {
+  .perm-panel .perm-role-tabs {
+    display: none;
+  }
+  .perm-panel .perm-role-pick {
+    display: block;
+    width: 100%;
+  }
+}

@@ -2,11 +2,11 @@ import { useState } from "react";
 
 // Designation, picked from a short list (signup and My profile). Other
 // lets them type theirs; left empty, it's saved as "Other".
-export const DESIGNATIONS = ["Admin", "Principal", "Accountant", "Teacher", "Other"];
+export const DESIGNATIONS = ["Admin", "Principal", "Academic head", "Accountant", "Teacher", "Other"];
 
 // The role the owner most likely wants for a designation (approval).
 export const roleFor = (designation = "") =>
-  /admin/i.test(designation) ? "admin" : /principal/i.test(designation) ? "principal" : /account|cashier|fee/i.test(designation) ? "accountant" : "teacher";
+  /admin/i.test(designation) ? "admin" : /principal/i.test(designation) ? "principal" : /academic|coordinator/i.test(designation) ? "academic_head" : /account|cashier|fee/i.test(designation) ? "accountant" : "teacher";
 
 export default function DesignationField({ value, onChange, autoFocus = false }) {
   const listed = DESIGNATIONS.slice(0, -1).includes(value);

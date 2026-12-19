@@ -724,9 +724,10 @@ function GenderMark({ gender }) {
 // canWrite: photos, notes and results (anyone who can see the student, current session)
 // A student's or employee's profile. Students open as a full page (asPage),
 // with a back bar and previous/next; employees as a pop-up.
+// noChats: no parent chats (accountants, academic heads).
 // accountant: the office view for fees, without parent chats, results or
 // the parents panel (those stay with the office and teachers).
-export default function ProfileModal({ person, mode, initialTab = "details", school, schoolId, sessionId, me, isAdmin, accountant = false, isOwner = false, canEdit, canWrite, onUpdate, onDeleted, onFeesChanged, onClose, routes = [], asPage = false, students = [], onOpenStudent }) {
+export default function ProfileModal({ person, mode, initialTab = "details", school, schoolId, sessionId, me, isAdmin, accountant = false, noChats = accountant, isOwner = false, canEdit, canWrite, onUpdate, onDeleted, onFeesChanged, onClose, routes = [], asPage = false, students = [], onOpenStudent }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState(initialTab);
@@ -779,7 +780,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
     ["details", "Details"],
     ...(isAdmin && (perms.fees >= 1 || perms.transport >= 1) ? [["fees", "Fees"]] : []),
     // On the full page, Messages is a button beside Call instead
-    ...(asPage || accountant ? [] : [["messages", "Messages"]]),
+    ...(asPage || noChats ? [] : [["messages", "Messages"]]),
     ...(accountant ? [] : [["results", "Results"]]),
     ...(isAdmin && isStudent && perms.certificates >= 1 ? [["certificates", "Certificates"]] : []),
   ];
@@ -800,7 +801,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
             sessionId={sessionId}
             routes={routes}
             isAdmin={isAdmin}
-            chats={!accountant}
+            chats={!noChats}
             canEdit={canEdit}
             canWrite={canWrite}
             editing={editing}

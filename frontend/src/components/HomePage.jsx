@@ -25,7 +25,9 @@ const dayLabel = (d, todayIso) => (d <= todayIso ? "Today" : new Date(`${d}T12:0
 export default function HomePage({ school, role, students, loading, session, today, pendingCount, actions = [], onAction, onGo, onNeed }) {
   const isAdmin = role === "owner" || role === "admin";
   const isAccountant = role === "accountant";
-  const leads = isAdmin || role === "principal" || isAccountant;
+  // Academic head: checks results; no parent chats or classroom screens
+  const isAcademicHead = role === "academic_head";
+  const leads = isAdmin || role === "principal" || isAccountant || isAcademicHead;
   const isOwner = role === "owner";
   const perms = usePerms();
   const seesFees = (isAdmin || isAccountant) && perms.fees >= 1;
@@ -122,6 +124,18 @@ export default function HomePage({ school, role, students, loading, session, tod
     action: "Enter marks",
     onClick: go("marks"),
   };
+  // Academic heads: the tests entered so far this session (a class's
+  // subject in one exam), to check
+  const testsSeg = {
+    key: "tests",
+    label: "Tests entered",
+    value: exams === null ? undefined : (() => {
+      const byId = new Map(active.map((p) => [p.id, p]));
+      return n(new Set(exams.keys.map((k) => byId.get(k.student_id) && `${k.exam}|${k.subject}|${byId.get(k.student_id).class}|${byId.get(k.student_id).section ?? ""}`).filter(Boolean)).size);
+    })(),
+    action: "Check results",
+    onClick: go("marks"),
+  };
   const docsSeg = {
     key: "docs",
     label: "Pending documents",
@@ -141,6 +155,8 @@ export default function HomePage({ school, role, students, loading, session, tod
   const overdueSeg = { key: "overdue", label: "Overdue", value: loading ? undefined : pl(overdue, "student"), action: "See who owes", onClick: go("fees") };
   const focus = isAccountant
     ? seesFees ? [feesSeg, overdueSeg] : []
+    : isAcademicHead
+    ? [perms.results >= 1 && testsSeg, seesAtt && attSeg].filter(Boolean)
     : seesFees
       ? [feesSeg, docsSeg, resultsSeg]
       : leads
@@ -273,7 +289,7 @@ export default function HomePage({ school, role, students, loading, session, tod
       {wide && <QuickActions actions={actions} onAction={onAction} />}
 
       {role !== "owner" && <CheckInCard schoolId={school.id} />}
-      {!isAccountant && <NotifyPrompt text="Get notified when parents write." />}
+      {!isAccountant && !isAcademicHead && <NotifyPrompt text="Get notified when parents write." />}
 
       <div className={`hc-bento ${seesFees ? "is-office" : "is-staff"}${latest.length ? " has-notices" : ""}${focus.length < 3 ? " has-two" : ""}`}>
         {focus.map((f, i) => (
@@ -326,7 +342,7 @@ export default function HomePage({ school, role, students, loading, session, tod
             <strong className="hc-value hc-glow">{todayIn === undefined ? "…" : rupeesShort(todayIn)}</strong>
             <span className="hc-sub">{dayOff ? "School's closed" : "so far today"}</span>
           </button>
-        ) : (
+        ) : isAcademicHead ? null : (
           <button type="button" className="hc-card hc-today is-center" onClick={go("requests")}>
             <span className="hc-label">Unread messages</span>
             <Pic name="speech-balloon" big />

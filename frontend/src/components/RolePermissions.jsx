@@ -9,6 +9,7 @@ const ROLES = [
   ["admin", "Admin"],
   ["principal", "Principal"],
   ["accountant", "Accountant"],
+  ["academic_head", "Academic head"],
   ["teacher", "Teacher"],
 ];
 const LEVELS = [
@@ -54,13 +55,21 @@ export default function RolePermissions({ school, settings, onChange }) {
     <section className="panel perm-panel">
       <div className="members-head">
         <h2 className="panel-title">What each role can do</h2>
-        <nav className="segmented members-tabs" aria-label="Role">
+        <nav className="segmented members-tabs perm-role-tabs" aria-label="Role">
           {ROLES.map(([r, name]) => (
             <button key={r} className={role === r ? "active" : ""} onClick={() => setRole(r)}>
               {name}
             </button>
           ))}
         </nav>
+        {/* Phones: five roles don't fit in one row */}
+        <select className="select perm-role-pick" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">
+          {ROLES.map(([r, name]) => (
+            <option key={r} value={r}>
+              {name}
+            </option>
+          ))}
+        </select>
       </div>
       <p className="row-sub members-hint">
         {role === "teacher" ? "Teachers only ever see their own classes." : "Owners always have everything."} Tap a person’s key below for an exception.
