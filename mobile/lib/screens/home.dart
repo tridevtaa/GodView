@@ -1,8 +1,10 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:video_player/video_player.dart';
 
@@ -15,6 +17,7 @@ import '../data/api.dart';
 import '../data/models.dart';
 import 'account.dart';
 import 'checkin.dart';
+import 'home_cards.dart';
 import 'notices.dart';
 import 'planner.dart';
 import 'shell.dart';
@@ -50,10 +53,56 @@ class _HomeScreenState extends State<HomeScreen> {
     var n = 0;
     Widget rise(Widget child) => Rise(delay: Duration(milliseconds: 200 + 70 * n++), child: child);
 
+    // The film stays put for the first [slide] of a scroll while the cards
+    // slide up over it; after that it scrolls away with the page.
+    const slide = 110.0;
+    double lift() => scroll.hasClients ? -(scroll.offset - slide).clamp(0.0, double.infinity) : 0.0;
+    Widget follow({required double top, double? height, required Widget child}) => ListenableBuilder(
+      listenable: scroll,
+      builder: (context, child) => Positioned(top: top + lift(), left: 0, right: 0, height: height, child: child!),
+      child: child,
+    );
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
         body: Stack(children: [
+          follow(
+            top: 0,
+            height: heroHeight,
+            child: Stack(children: [
+              Positioned(top: 0, left: 0, right: 0, height: videoTop + 2, child: _EdgeFill(poster: heroUrl(app.school.raw['hero_poster_path'] as String?))),
+              Positioned(top: videoTop, left: 0, right: 0, height: videoHeight, child: RepaintBoundary(child: _HeroVideo(key: ValueKey(app.school.raw['hero_video_path']), video: heroUrl(app.school.raw['hero_video_path'] as String?), poster: heroUrl(app.school.raw['hero_poster_path'] as String?)))),
+              // Soft white at the top so the name reads over the film.
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: top + 90,
+                child: const IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xCCFAF9F6), Color(0x00FAF9F6)]),
+                    ),
+                  ),
+                ),
+              ),
+              // And into the page at the bottom.
+              Positioned(
+                top: heroHeight - 80,
+                left: 0,
+                right: 0,
+                height: 81,
+                child: const IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00FAF9F6), C.appBg]),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
+          ),
           RefreshIndicator(
             onRefresh: app.load,
             edgeOffset: top,
@@ -61,69 +110,36 @@ class _HomeScreenState extends State<HomeScreen> {
               controller: scroll,
               padding: const EdgeInsets.only(bottom: 110),
               children: [
-                Stack(clipBehavior: Clip.none, children: [
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: videoTop + 2,
-                    child: const DecoratedBox(
-                      decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFCBCFD2), Color(0xFFD4D8DB), Color(0xFFE5E6E5), Color(0xFFEAEFF1)], stops: [0, 0.25, 0.75, 1])),
-                    ),
-                  ),
-                  Positioned(top: videoTop, left: 0, right: 0, height: videoHeight, child: const _HeroVideo()),
-                  // Soft white at the top so the name reads over the film.
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: top + 90,
-                    child: const IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xCCFAF9F6), Color(0x00FAF9F6)]),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // And into the page at the bottom.
-                  Positioned(
-                    top: heroHeight - 80,
-                    left: 0,
-                    right: 0,
-                    height: 81,
-                    child: const IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00FAF9F6), C.appBg]),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Padding(padding: EdgeInsets.fromLTRB(20, top + 8, 16, 0), child: _TopRow(app: app)),
-                    SizedBox(height: heroHeight - top - 8 - 40 - 40),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _TodayCard(key: ValueKey('today-${app.school.id}'), app: app),
-                    ),
-                  ]),
-                ]),
+                SizedBox(height: heroHeight - 40),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _TodayCard(key: ValueKey('today-${app.school.id}'), app: app),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     if (app.error != null) ...[ErrorNote(app.error!, onRetry: app.load), const SizedBox(height: 12)],
                     if (app.role != 'owner') rise(CheckInCard(key: ValueKey('checkin-${app.school.id}'), schoolId: app.school.id)),
                     rise(PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app)),
+                    if (app.seesAttendance) rise(AttendanceTodayTile(key: ValueKey('att-${app.school.id}-${app.session?.id}'), app: app)),
                     if (app.level('staff') >= 1) rise(StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app)),
+                    if (app.classroom) UnreadTile(app: app),
+                    BirthdaysTile(app: app),
                     if (app.seesNotices) rise(Padding(padding: const EdgeInsets.only(top: 12), child: _LatestNotices(key: ValueKey(app.school.id), app: app))),
                   ]),
                 ),
               ],
             ),
           ),
+          // The school's name and the account button ride with the film,
+          // above the list so they stay tappable.
+          ListenableBuilder(
+            listenable: scroll,
+            builder: (context, child) => Positioned(top: top + 8 + lift(), left: 20, right: 16, child: child!),
+            child: _TopRow(app: app),
+          ),
           // Behind the status bar: clear over the film, the page colour once
-          // the page scrolls under it.
+          // the cards reach it.
           Positioned(
             top: 0,
             left: 0,
@@ -133,7 +149,8 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListenableBuilder(
                 listenable: scroll,
                 builder: (context, _) {
-                  final o = scroll.hasClients ? (scroll.offset / (heroHeight * 0.5)).clamp(0.0, 1.0) : 0.0;
+                  final reach = heroHeight - 40 - top; // scroll at which the card meets the status bar
+                  final o = scroll.hasClients ? ((scroll.offset - (reach - 60)) / 60).clamp(0.0, 1.0) : 0.0;
                   return ColoredBox(color: C.appBg.withValues(alpha: o));
                 },
               ),
@@ -146,31 +163,44 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 // The school's film, looping without sound. It plays only while Home is
-// the screen in view; the first frame shows until it's ready.
+// the screen in view; a still shows until it's ready. A school's own film
+// (video, poster: set from Godview admin) is kept on the phone after the
+// first download; without one, the built-in film plays.
 class _HeroVideo extends StatefulWidget {
-  const _HeroVideo();
+  const _HeroVideo({super.key, this.video, this.poster});
+  final String? video, poster;
 
   @override
   State<_HeroVideo> createState() => _HeroVideoState();
 }
 
 class _HeroVideoState extends State<_HeroVideo> {
-  final video = VideoPlayerController.asset('assets/hero.mp4', videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+  VideoPlayerController? video;
   bool ready = false;
   bool shown = true;
 
   @override
   void initState() {
     super.initState();
-    video.initialize().then((_) async {
-      await video.setLooping(true);
-      await video.setVolume(0);
+    _start();
+  }
+
+  Future<void> _start() async {
+    final options = VideoPlayerOptions(mixWithOthers: true);
+    try {
+      final url = widget.video;
+      final v = url == null ? VideoPlayerController.asset('assets/hero.mp4', videoPlayerOptions: options) : VideoPlayerController.file(await DefaultCacheManager().getSingleFile(url), videoPlayerOptions: options);
+      if (!mounted) return await v.dispose();
+      video = v;
+      await v.initialize();
+      await v.setLooping(true);
+      await v.setVolume(0);
       if (!mounted) return;
       setState(() => ready = true);
       _sync();
-    }).catchError((_) {
-      // No player (a test, an old phone): the still frame stays.
-    });
+    } catch (_) {
+      // No player (a test, an old phone) or no internet yet: the still stays.
+    }
   }
 
   @override
@@ -182,20 +212,24 @@ class _HeroVideoState extends State<_HeroVideo> {
   }
 
   void _sync() {
-    if (!ready) return;
-    if (shown && !video.value.isPlaying) video.play();
-    if (!shown && video.value.isPlaying) video.pause();
+    final v = video;
+    if (!ready || v == null) return;
+    if (shown && !v.value.isPlaying) v.play();
+    if (!shown && v.value.isPlaying) v.pause();
   }
 
   @override
   void dispose() {
-    video.dispose();
+    video?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Stack(fit: StackFit.expand, children: [
-    Image.asset('assets/hero_poster.jpg', fit: BoxFit.cover),
+    if (widget.poster == null)
+      Image.asset('assets/hero_poster.jpg', fit: BoxFit.cover)
+    else
+      CachedNetworkImage(imageUrl: widget.poster!, fit: BoxFit.cover, fadeInDuration: Duration.zero, errorWidget: (_, _, _) => const ColoredBox(color: C.surface2)),
     AnimatedOpacity(
       opacity: ready ? 1 : 0,
       duration: const Duration(milliseconds: 400),
@@ -203,11 +237,76 @@ class _HeroVideoState extends State<_HeroVideo> {
           ? FittedBox(
               fit: BoxFit.cover,
               clipBehavior: Clip.hardEdge,
-              child: SizedBox(width: video.value.size.width, height: video.value.size.height, child: VideoPlayer(video)),
+              child: SizedBox(width: video!.value.size.width, height: video!.value.size.height, child: VideoPlayer(video!)),
             )
           : const SizedBox(),
     ),
   ]);
+}
+
+// Above the film, the colour of the film's own top edge (read from its
+// still), so the two meet without a seam whatever film the school has.
+class _EdgeFill extends StatefulWidget {
+  const _EdgeFill({this.poster});
+  final String? poster;
+
+  @override
+  State<_EdgeFill> createState() => _EdgeFillState();
+}
+
+final _edges = <String, Color>{}; // per still, read once
+
+class _EdgeFillState extends State<_EdgeFill> {
+  String get _key => widget.poster ?? 'built-in';
+  Color? color;
+
+  @override
+  void initState() {
+    super.initState();
+    color = _edges[_key];
+    if (color == null) _read();
+  }
+
+  @override
+  void didUpdateWidget(_EdgeFill old) {
+    super.didUpdateWidget(old);
+    if (old.poster != widget.poster) {
+      color = _edges[_key];
+      if (color == null) _read();
+    }
+  }
+
+  Future<void> _read() async {
+    final key = _key;
+    final ImageProvider image = widget.poster == null ? const AssetImage('assets/hero_poster.jpg') : CachedNetworkImageProvider(widget.poster!);
+    final stream = image.resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener((info, _) async {
+      stream.removeListener(listener);
+      final img = info.image;
+      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (data == null) return;
+      // The average of the top few rows.
+      final rows = math.min(4, img.height);
+      var r = 0, g = 0, b = 0;
+      for (var y = 0; y < rows; y++) {
+        for (var x = 0; x < img.width; x++) {
+          final i = (y * img.width + x) * 4;
+          r += data.getUint8(i);
+          g += data.getUint8(i + 1);
+          b += data.getUint8(i + 2);
+        }
+      }
+      final n = rows * img.width;
+      final c = Color.fromARGB(255, r ~/ n, g ~/ n, b ~/ n);
+      _edges[key] = c;
+      if (mounted && key == _key) setState(() => color = c);
+    }, onError: (_, _) => stream.removeListener(listener));
+    stream.addListener(listener);
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(duration: const Duration(milliseconds: 250), color: color ?? C.appBg);
 }
 
 class _TopRow extends StatelessWidget {
@@ -249,17 +348,13 @@ class _AccountButton extends StatelessWidget {
     child: InkResponse(
       radius: 26,
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const AccountScreen()))),
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.7), border: Border.all(color: Colors.white)),
-            child: Text(initials(app.displayName), style: const TextStyle(color: C.brand, fontWeight: FontWeight.w700, fontSize: 13)),
-          ),
-        ),
+      // Solid, not blurred: a blur over the film would be redrawn every frame.
+      child: Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.85), border: Border.all(color: Colors.white)),
+        child: Text(initials(app.displayName), style: const TextStyle(color: C.brand, fontWeight: FontWeight.w700, fontSize: 13)),
       ),
     ),
   );
@@ -502,7 +597,7 @@ class _LatestNoticesState extends State<_LatestNotices> {
       },
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const IconChip(Icons.campaign_outlined),
+          const Pic('loudspeaker', size: 38),
           const SizedBox(width: 12),
           const Expanded(child: Text('Notices', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
           Text(app.postsNotices ? 'See all or post' : 'See all', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),

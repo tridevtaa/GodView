@@ -1052,7 +1052,7 @@ class _PlannerTilesState extends State<PlannerTiles> {
       return n <= 0 ? 'Today' : (n == 1 ? 'Tomorrow' : DateFormat('EEE, d MMM', 'en_IN').format(DateTime.parse(iso)));
     }
 
-    Widget tile(IconChip chip, String label, String? value, String sub, String view) => Expanded(
+    Widget tile(Widget chip, String label, String? value, String sub, String view) => Expanded(
       child: Tile(
         onTap: () => openPlanner(context, widget.app, view),
         child: Column(
@@ -1089,10 +1089,10 @@ class _PlannerTilesState extends State<PlannerTiles> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            tile(const IconChip(Icons.event_rounded), 'Coming up', items == null ? null : (event?.title ?? 'Nothing yet'), event == null ? 'School calendar' : when(event.start), 'calendar'),
+            tile(const Pic('calendar'), 'Coming up', items == null ? null : (event?.title ?? 'Nothing yet'), event == null ? 'School calendar' : when(event.start), 'calendar'),
             const SizedBox(width: 12),
             tile(
-              const IconChip(Icons.edit_note_rounded, color: C.warning, soft: C.warningSoft),
+              const Pic('datesheet'),
               next == null ? 'Datesheet' : 'Next exam',
               exams == null ? null : (next == null ? 'No exams yet' : '${next['subject']}'),
               next == null ? 'And the timetable' : when('${next['exam_date']}'),

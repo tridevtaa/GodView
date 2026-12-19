@@ -133,7 +133,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
     final gives = app.givesHomework && classes.isNotEmpty && app.session != null;
     final posts = app.writesPlanner && classes.isNotEmpty && app.session != null;
     Widget fab(String label, VoidCallback onTap) => Padding(
-          padding: const EdgeInsets.only(bottom: 78),
+          padding: const EdgeInsets.only(bottom: 8),
           child: FloatingActionButton.extended(
             onPressed: onTap,
             backgroundColor: C.brand,

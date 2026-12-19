@@ -9,10 +9,11 @@ import '../theme.dart';
 
 // One tab in the bar: its icons (off and on), name, and a red count.
 class TabItem {
-  const TabItem(this.icon, this.iconOn, this.label, {this.badge = 0});
-  final IconData icon, iconOn;
+  const TabItem(this.icon, this.iconOn, this.label, {this.badge = 0, this.action = false});
+  final IconData icon, iconOn; // outline at rest, filled when chosen
   final String label;
   final int badge;
+  final bool action; // opens something (Search) rather than being a tab
 }
 
 // The floating glass bar at the bottom, staff and parents alike. Whatever
@@ -136,7 +137,7 @@ class _PillTabBarState extends State<PillTabBar> with SingleTickerProviderStateM
     final item = widget.items[i];
     final on = widget.index == i;
     final near = (1 - away).clamp(0.0, 1.0); // 1 under the bubble
-    final color = Color.lerp(C.text2, C.brand, near)!;
+    final color = Color.lerp(const Color(0xFF5F6375), C.brand, near)!;
     return Semantics(
       selected: on,
       button: true,
@@ -158,7 +159,15 @@ class _PillTabBarState extends State<PillTabBar> with SingleTickerProviderStateM
                 isLabelVisible: item.badge > 0,
                 label: Text(item.badge > 99 ? '99+' : '${item.badge}'),
                 backgroundColor: C.danger,
-                child: Icon(on ? item.iconOn : item.icon, color: color, size: 24),
+                // The outline gives way to the filled icon as the bubble arrives.
+                child: SizedBox(
+                  width: 26,
+                  height: 26,
+                  child: Stack(alignment: Alignment.center, children: [
+                    if (near < 1) Opacity(opacity: 1 - near, child: Icon(item.icon, color: color, size: 25)),
+                    if (near > 0) Opacity(opacity: near, child: Icon(item.iconOn, color: color, size: 25)),
+                  ]),
+                ),
               ),
             ),
           ),

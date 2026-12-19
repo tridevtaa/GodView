@@ -79,6 +79,16 @@ class Tile extends StatelessWidget {
   }
 }
 
+// One of Godview's own 3D icons (the web app's set, in assets/icons).
+class Pic extends StatelessWidget {
+  const Pic(this.name, {super.key, this.size = 42});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset('assets/icons/$name.webp', width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium);
+}
+
 // A small rounded square with an icon on a soft tint, leading a card.
 class IconChip extends StatelessWidget {
   const IconChip(this.icon, {super.key, this.color = C.brand, this.soft = C.brandSoft, this.size = 38});

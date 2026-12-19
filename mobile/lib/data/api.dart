@@ -505,6 +505,9 @@ Future<Map<String, String>> _noticeImageUrls(List<String> paths) async {
 
 String? logoUrl(String? path) => path == null || path.isEmpty ? null : db.storage.from('school-logos').getPublicUrl(path);
 
+// The school's own Home film and its still (set by Godview admins).
+String? heroUrl(String? path) => path == null || path.isEmpty ? null : db.storage.from('school-videos').getPublicUrl(path);
+
 // ------------------------------------------------------------- homework ---
 
 // Homework the signed-in staff member can see this session (their classes;

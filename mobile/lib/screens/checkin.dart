@@ -287,7 +287,7 @@ class _StaffTodayTileState extends State<StaffTodayTile> {
         },
         child: Row(
           children: [
-            const IconChip(Icons.badge_outlined, color: C.success, soft: C.successSoft),
+            const Pic('staff-checkin'),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
