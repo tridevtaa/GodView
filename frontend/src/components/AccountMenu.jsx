@@ -5,7 +5,7 @@ import Icon from "./Icon.jsx";
 import { HapticsMenuItem, NotifyMenuItem } from "./Notify.jsx";
 
 export default function AccountMenu({ onSettings, onProfile }) {
-  const { user, school, role, schools = [] } = useAuth();
+  const { user, school, role, schools = [], godviewAdmin } = useAuth();
   const ROLE = { owner: "Owner", admin: "Admin", principal: "Principal", accountant: "Accountant", academic_head: "Academic head", teacher: "Teacher" };
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, useCallback(() => setOpen(false), []));
@@ -62,6 +62,12 @@ export default function AccountMenu({ onSettings, onProfile }) {
             >
               <Icon name="settings" />
               School settings
+            </button>
+          )}
+          {godviewAdmin && (
+            <button role="menuitem" className="menu-item" onClick={() => window.location.assign("/admin")}>
+              <Icon name="lock" />
+              Godview admin
             </button>
           )}
           <NotifyMenuItem />

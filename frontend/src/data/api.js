@@ -38,7 +38,8 @@ export async function listMemberships(email) {
   );
   // Oldest school first: someone in two schools opens their original one
   // until they switch (Mav before Berries Kids, split out of it).
-  return rows.filter((r) => r.school).sort((a, b) => String(a.school.created_at).localeCompare(String(b.school.created_at)));
+  // Archived schools (by a Godview admin) drop off their staff's list.
+  return rows.filter((r) => r.school && !r.school.archived_at).sort((a, b) => String(a.school.created_at).localeCompare(String(b.school.created_at)));
 }
 
 // Newest first.
@@ -756,6 +757,50 @@ export async function countPendingRequests(schoolId) {
 const LOGOS = "school-logos";
 
 export const logoUrl = (path) => (path ? supabase.storage.from(LOGOS).getPublicUrl(path).data.publicUrl : "");
+
+// ------------------------------------------------------- Godview admins ---
+// People who run Godview itself (godview_admins): every school, at /admin.
+
+export async function isGodviewAdmin() {
+  const { data, error } = await supabase.rpc("is_godview_admin");
+  return !error && data === true;
+}
+
+export const adminSchools = async () => must(await supabase.rpc("admin_schools"));
+
+export async function adminCreateSchool({ name, short_name, slug, owner, session, starts_on, ends_on, plan }) {
+  return must(
+    await supabase.rpc("admin_create_school", {
+      p_name: name,
+      p_short_name: short_name,
+      p_slug: slug,
+      p_owner_email: owner,
+      p_session: session,
+      p_starts_on: starts_on,
+      p_ends_on: ends_on,
+      p_plan: plan,
+    })
+  );
+}
+
+export async function adminUpdateSchool(id, { name, short_name, slug, plan }) {
+  must(await supabase.rpc("admin_update_school", { p_school: id, p_name: name, p_short_name: short_name, p_slug: slug, p_plan: plan }));
+}
+
+export async function adminUploadLogo(school, file) {
+  if (!file.type.startsWith("image/")) throw new Error("not-an-image");
+  const path = `${school.id}/logo-${Date.now()}.png`;
+  const { error } = await supabase.storage.from(LOGOS).upload(path, await toLogoPng(file), { contentType: "image/png" });
+  if (error) throw error;
+  must(await supabase.rpc("admin_set_logo", { p_school: school.id, p_logo_path: path }));
+  if (school.logo_path) await supabase.storage.from(LOGOS).remove([school.logo_path]); // best effort
+  return path;
+}
+
+export const adminAddOwner = async (id, email) => must(await supabase.rpc("admin_add_owner", { p_school: id, p_email: email }));
+export const adminRemoveOwner = async (id, email) => must(await supabase.rpc("admin_remove_owner", { p_school: id, p_email: email }));
+export const adminArchiveSchool = async (id, archived) => must(await supabase.rpc("admin_archive_school", { p_school: id, p_archived: archived }));
+export const adminDeleteSchool = async (id, slug) => must(await supabase.rpc("admin_delete_school", { p_school: id, p_confirm_slug: slug }));
 
 // The owner's school profile; contact details are saved by updateSchoolContact.
 export const SCHOOL_FIELDS = ["name", "short_name", "board", "affiliation_no", "udise_code", "principal_name", "staff_policy"];

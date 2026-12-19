@@ -1,6 +1,6 @@
 import { Suspense, createContext, lazy, useContext, useEffect, useState } from "react";
 import { supabase } from "../supabase.js";
-import { listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, uploadStaffDocument } from "../data/api.js";
+import { isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, uploadStaffDocument } from "../data/api.js";
 import { saveJoinPhoto } from "../data/photos.js";
 import { gradeLabel } from "./PersonCard.jsx";
 import { LogoMark } from "./Logo.jsx";
@@ -14,6 +14,7 @@ import DesignationField from "./Designation.jsx";
 const ParentApp = lazy(() => import("./ParentApp.jsx"));
 // The landing page only loads for visitors who aren't signed in.
 const Landing = lazy(() => import("./Landing.jsx"));
+const AdminSchools = lazy(() => import("./AdminSchools.jsx"));
 
 // { user: { email, displayName, photoURL }, school, role, setSchool }
 // One context for the life of the page: a hot reload in development would
@@ -482,14 +483,19 @@ export default function AuthGate({ children }) {
       try {
         // One quiet retry before asking the person to try again
         const load = () => withTimeout(listMemberships(u.email), 10000);
-        const memberships = await load().catch(load);
+        const [memberships, admin] = await Promise.all([load().catch(load), isGodviewAdmin().catch(() => false)]);
+        // Godview admins: /admin, or straight there if they're in no school.
+        if (admin && (window.location.pathname.startsWith("/admin") || !memberships.length)) {
+          return setState({ status: "admin", user: toUser(u), schools: memberships });
+        }
+        if (window.location.pathname.startsWith("/admin")) window.history.replaceState(null, "", "/");
         if (!memberships.length) {
           const requests = await myAccessRequests().catch(() => []);
           return setState({ status: "denied", user: toUser(u), requests });
         }
         // Someone in more than one school opens the one they last chose.
         const { school, role } = memberships.find((m) => m.school.id === chosenSchool()) ?? memberships[0];
-        setState({ status: "member", user: toUser(u), school, role, schools: memberships });
+        setState({ status: "member", user: toUser(u), school, role, schools: memberships, admin });
       } catch {
         current = null;
         setState({ status: "stuck" });
@@ -516,9 +522,17 @@ export default function AuthGate({ children }) {
   if (state.status === "member") {
     const setSchool = (school) => setState((s) => ({ ...s, school }));
     return (
-      <AuthContext.Provider value={{ user: state.user, school: state.school, role: state.role, schools: state.schools, setSchool }}>
+      <AuthContext.Provider value={{ user: state.user, school: state.school, role: state.role, schools: state.schools, godviewAdmin: state.admin, setSchool }}>
         {children}
       </AuthContext.Provider>
+    );
+  }
+
+  if (state.status === "admin") {
+    return (
+      <Suspense fallback={<main className="auth-screen" aria-busy="true" />}>
+        <AdminSchools user={state.user} inSchool={state.schools.length > 0} />
+      </Suspense>
     );
   }
 
