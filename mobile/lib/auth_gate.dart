@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -12,6 +14,7 @@ import 'parent/parent_state.dart';
 import 'push.dart' as push;
 import 'screens/shell.dart';
 import 'theme.dart';
+import 'widgets/logo_splash.dart';
 
 // Signed out: the welcome screen. Signed in: find the person's school
 // (school_members), then open the app, or say they don't have access yet.
@@ -31,10 +34,15 @@ class _AuthGateState extends State<AuthGate> {
   String? current; // the user id already resolved (token refreshes re-fire)
   String error = '';
   late final StreamSubscription<AuthState> sub;
+  // The logo plays to the end once, however quickly access is known.
+  bool introDone = false;
 
   @override
   void initState() {
     super.initState();
+    Future.delayed(introLength + const Duration(milliseconds: 150), () => mounted ? setState(() => introDone = true) : null);
+    // Home's film opens on this frame; have it ready before the splash ends.
+    WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? precacheImage(const AssetImage('assets/hero_poster.jpg'), context) : null);
     sub = db.auth.onAuthStateChange.listen((s) => resolve(s.session), onError: (_) => setState(() => status = _Status.signedOut));
     resolve(db.auth.currentSession);
   }
@@ -100,14 +108,28 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
+    final splash = status == _Status.loading || status == _Status.checking || (!introDone && status != _Status.stuck && status != _Status.denied);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 450),
+      switchInCurve: Curves.easeOut,
+      switchOutCurve: Curves.easeIn,
+      child: KeyedSubtree(
+        // The welcome screen carries on from the splash's last frame, so no fade.
+        key: ValueKey(splash || status == _Status.signedOut ? 'splash' : status),
+        child: splash ? LogoSplash(text: status == _Status.checking ? 'Checking access…' : null) : _screen(),
+      ),
+    );
+  }
+
+  Widget _screen() {
     switch (status) {
       case _Status.member:
         return AppScope(state: app!, child: const Shell());
       case _Status.signedOut:
-        return _Welcome(onSignIn: signIn, error: error);
+        return Welcome(onSignIn: signIn, error: error);
       case _Status.loading:
       case _Status.checking:
-        return const _Message(busy: true, text: 'Checking access…');
+        return const LogoSplash(intro: false, text: 'Checking access…');
       case _Status.denied:
         return _Message(
           title: 'No access yet',
@@ -130,54 +152,142 @@ class _AuthGateState extends State<AuthGate> {
   }
 }
 
-class _Welcome extends StatelessWidget {
-  const _Welcome({required this.onSignIn, required this.error});
+class Welcome extends StatelessWidget {
+  const Welcome({super.key, required this.onSignIn, required this.error});
   final VoidCallback onSignIn;
   final String error;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 24, 28, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Spacer(),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset('assets/logo.png', width: 64, height: 64, fit: BoxFit.cover)),
-              ),
-              const SizedBox(height: 20),
-              const Text('Godview', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-              const SizedBox(height: 8),
-              const Text('Your school, in one place.', style: TextStyle(fontSize: 16, color: C.text3)),
-              const Spacer(flex: 2),
-              FilledButton(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentSignIn())),
-                child: const Text('I’m a parent'),
-              ),
+    return LogoStage(
+      intro: false,
+      content: (context, shown, logoBottom) {
+        // Each part rises into place a moment after the one above it.
+        Widget rise(double from, Widget child) {
+          final p = shown(from, from + 0.45);
+          return Opacity(opacity: p, child: Transform.translate(offset: Offset(0, 18 * (1 - p)), child: child));
+        }
+
+        final bottom = MediaQuery.of(context).padding.bottom;
+        return Stack(children: [
+          Positioned(
+            left: 28,
+            right: 28,
+            top: logoBottom + 22,
+            child: Column(children: [
+              rise(0.3, const Text('Godview', style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w700, letterSpacing: -1.2, height: 1.1))),
               const SizedBox(height: 10),
-              OutlinedButton(onPressed: onSignIn, child: const Text('School staff: continue with Google')),
-              if (error.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(error, textAlign: TextAlign.center, style: const TextStyle(color: C.danger)),
-              ],
-            ],
+              rise(0.38, const Text('Your school, in one place.', style: TextStyle(color: Color(0xA6FFFFFF), fontSize: 16, letterSpacing: 0.1))),
+            ]),
           ),
-        ),
-      ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: bottom + 24,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              rise(
+                0.48,
+                SizedBox(
+                  height: 56,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: splashIndigo,
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: 0.1),
+                    ),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ParentSignIn())),
+                    child: const Text('I’m a parent'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              rise(0.55, _GlassButton(onTap: onSignIn)),
+              if (error.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(error, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFB4AB), fontWeight: FontWeight.w500)),
+              ],
+            ]),
+          ),
+        ]);
+      },
     );
   }
 }
 
+// Frosted glass over the indigo: staff sign in with Google.
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(999),
+    child: BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.08),
+        shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.22))),
+        child: InkWell(
+          onTap: onTap,
+          splashColor: Colors.white.withValues(alpha: 0.08),
+          child: const SizedBox(
+            height: 56,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              _GoogleG(size: 20),
+              SizedBox(width: 12),
+              Text('Staff sign in with Google', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+// Google's "G", drawn: on a small white disc so it reads on the dark glass.
+class _GoogleG extends StatelessWidget {
+  const _GoogleG({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size + 10,
+    height: size + 10,
+    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+    alignment: Alignment.center,
+    child: CustomPaint(size: Size.square(size * 0.78), painter: _GPainter()),
+  );
+}
+
+class _GPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width * 0.22;
+    final r = (size.width - w) / 2;
+    final c = size.center(Offset.zero);
+    final rect = Rect.fromCircle(center: c, radius: r);
+    Paint p(int color) => Paint()
+      ..color = Color(color)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w;
+    double deg(double d) => d * math.pi / 180;
+    canvas.drawArc(rect, deg(-40), deg(-100), false, p(0xFFEA4335)); // red, top
+    canvas.drawArc(rect, deg(-140), deg(-90), false, p(0xFFFBBC05)); // yellow, left
+    canvas.drawArc(rect, deg(130), deg(-85), false, p(0xFF34A853)); // green, bottom
+    canvas.drawArc(rect, deg(45), deg(-45), false, p(0xFF4285F4)); // blue, right
+    canvas.drawRect(Rect.fromLTRB(c.dx, c.dy - w / 2, c.dx + r + w / 2, c.dy + w / 2), Paint()..color = const Color(0xFF4285F4));
+  }
+
+  @override
+  bool shouldRepaint(_GPainter o) => false;
+}
+
 class _Message extends StatelessWidget {
-  const _Message({this.title, required this.text, this.action, this.busy = false});
+  const _Message({this.title, required this.text, this.action});
   final String? title;
   final String text;
   final Widget? action;
-  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -187,7 +297,6 @@ class _Message extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(28),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (busy) const Padding(padding: EdgeInsets.only(bottom: 16), child: CircularProgressIndicator(strokeWidth: 2.5)),
               if (title != null) Text(title!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
               if (title != null) const SizedBox(height: 8),
               Text(text, textAlign: TextAlign.center, style: const TextStyle(color: C.text3, height: 1.4)),

@@ -31,10 +31,11 @@ class AcademicSession {
 }
 
 class Grade {
-  Grade(this.code, this.label, this.sort);
+  Grade(this.code, this.label, this.sort, [this.sections = const []]);
   final String code;
   final String label;
   final num sort;
+  final List<String> sections; // the school's own sections for the grade
 }
 
 // Fee status from a fee_student_totals row, the same rule as the web app's
@@ -66,8 +67,24 @@ class Student {
         klass = _s(enrolment['class']) ?? '',
         section = _s(enrolment['section']),
         rollNo = _s(enrolment['roll_no']),
+        stream = _s(enrolment['stream']),
         enrolStatus = _s(enrolment['status']) ?? 'active',
         fees = dues == null ? null : Fees(dues);
+
+  Student._(this.raw, this.klass, this.section, this.rollNo, this.stream, this.enrolStatus, this.fees, this.photoSrc);
+
+  // This student after an edit: [fields] are saved columns (students and
+  // student_private), [enrolment] this session's class columns.
+  Student edited(DbRow fields, DbRow enrolment) => Student._(
+    {...raw, ...fields},
+    enrolment.containsKey('class') ? _s(enrolment['class']) ?? '' : klass,
+    enrolment.containsKey('section') ? _s(enrolment['section']) : section,
+    enrolment.containsKey('roll_no') ? _s(enrolment['roll_no']) : rollNo,
+    enrolment.containsKey('stream') ? _s(enrolment['stream']) : stream,
+    enrolment.containsKey('status') ? _s(enrolment['status']) ?? 'active' : enrolStatus,
+    fees,
+    photoSrc,
+  );
 
   // student_private comes embedded as an object or a one-item list.
   static DbRow? _private(DbRow s) {
@@ -81,6 +98,7 @@ class Student {
   final String klass;
   final String? section;
   final String? rollNo;
+  final String? stream;
   final String enrolStatus;
   final Fees? fees;
   String? photoSrc; // signed link to the uploaded photo
@@ -100,6 +118,17 @@ class Student {
   String? get parentPhone => _s(raw['parent_phone']) ?? fatherPhone ?? motherPhone;
   String? get address => [_s(raw['address']), _s(raw['city'])].whereType<String>().join(', ').let((v) => v.isEmpty ? null : v);
   String? get pickupPoint => _s(raw['pickup_point']);
+  String? get busStopId => _s(raw['bus_stop_id']);
+  bool get usesBus => raw['uses_bus'] == true;
+  // Any column as text, for the edit form.
+  String text(String column) => _s(raw[column]) ?? '';
+  // F and M as the web saves them; older imports spell it out.
+  String? get genderText => switch (gender?.toLowerCase()) {
+    null => null,
+    'f' || 'female' || 'girl' => 'Girl',
+    'm' || 'male' || 'boy' => 'Boy',
+    final g => g[0].toUpperCase() + g.substring(1),
+  };
   // The session's status wins, as on the web (active, inactive or left).
   String get status => enrolStatus;
   bool get active => status == 'active';

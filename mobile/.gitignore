@@ -52,3 +52,4 @@ env.json
 
 # Screen previews (test/preview_test.dart)
 test/goldens/
+test/failures/

@@ -13,12 +13,18 @@ class Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No photo: initials on a soft tint picked by the name, so a list of
+    // students isn't a column of identical circles.
+    final tint = _tints[student.name.codeUnits.fold<int>(0, (h, c) => (h * 31 + c) & 0xFFFFFF) % _tints.length];
     final fallback = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(color: C.brandSoft, shape: BoxShape.circle),
-      child: Text(initials(student.name), style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: size * 0.36)),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tint.$1, tint.$2]),
+      ),
+      child: Text(initials(student.name), style: TextStyle(color: tint.$3, fontWeight: FontWeight.w700, fontSize: size * 0.34)),
     );
     final src = student.photo;
     if (src == null) return fallback;
@@ -37,6 +43,17 @@ class Photo extends StatelessWidget {
   }
 }
 
+// Light top, a touch deeper bottom, and the ink for the initials.
+const _tints = [
+  (Color(0xFFEEF0FC), Color(0xFFDDE1F8), Color(0xFF4A57B5)), // indigo
+  (Color(0xFFE8F6F3), Color(0xFFD3EDE7), Color(0xFF1F7A68)), // teal
+  (Color(0xFFFDF3E3), Color(0xFFF8E5C4), Color(0xFF9A5F0B)), // amber
+  (Color(0xFFFCEDEF), Color(0xFFF7D9DE), Color(0xFFB03A52)), // rose
+  (Color(0xFFF3EDFB), Color(0xFFE5DAF6), Color(0xFF6D45B0)), // violet
+  (Color(0xFFE8F3FC), Color(0xFFD3E7F8), Color(0xFF22679E)), // sky
+  (Color(0xFFEFF6E4), Color(0xFFDEEDC9), Color(0xFF4E7215)), // green
+];
+
 // The white rounded card the web app calls a tile.
 class Tile extends StatelessWidget {
   const Tile({super.key, required this.child, this.onTap, this.padding = const EdgeInsets.all(18)});
@@ -46,13 +63,69 @@ class Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: C.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusTile), side: const BorderSide(color: C.border)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+    // Lifted a little off the page by a soft, wide shadow.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radiusTile),
+        boxShadow: const [BoxShadow(color: Color(0x0F1D2366), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -8)],
+      ),
+      child: Material(
+        color: C.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusTile), side: const BorderSide(color: Color(0xFFECECF1))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      ),
     );
   }
+}
+
+// A small rounded square with an icon on a soft tint, leading a card.
+class IconChip extends StatelessWidget {
+  const IconChip(this.icon, {super.key, this.color = C.brand, this.soft = C.brandSoft, this.size = 38});
+  final IconData icon;
+  final Color color, soft;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(size * 0.34)),
+    child: Icon(icon, color: color, size: size * 0.55),
+  );
+}
+
+// Fades and slides up into place once, [delay] after it first shows.
+class Rise extends StatefulWidget {
+  const Rise({super.key, required this.child, this.delay = Duration.zero});
+  final Widget child;
+  final Duration delay;
+
+  @override
+  State<Rise> createState() => _RiseState();
+}
+
+class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
+  late final c = AnimationController(vsync: this, duration: const Duration(milliseconds: 560));
+  late final a = CurvedAnimation(parent: c, curve: Curves.easeOutCubic);
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(widget.delay, () => mounted ? c.forward() : null);
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: a,
+    child: SlideTransition(position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a), child: widget.child),
+  );
 }
 
 class SectionLabel extends StatelessWidget {

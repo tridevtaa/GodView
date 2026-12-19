@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../push.dart' as push;
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/logo_splash.dart';
 import '../widgets/tab_bar.dart';
 import 'parent_api.dart';
 import 'parent_home.dart';
@@ -144,6 +145,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _enter() : null);
     }
     final child = st.child;
+    if (child == null && st.error == null && st.children == null) return const LogoSplash(intro: false);
     if (child == null) {
       return Scaffold(
         body: SafeArea(

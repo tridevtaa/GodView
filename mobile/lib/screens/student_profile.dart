@@ -9,6 +9,7 @@ import '../widgets/common.dart';
 import 'messages.dart';
 import 'results.dart';
 import 'student_fees.dart';
+import 'student_form.dart';
 
 // One student: photo, class, a call or WhatsApp to the parent, details and
 // (for the office) fees.
@@ -24,13 +25,16 @@ class StudentProfile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final s = student;
+  Widget build(BuildContext context) => ListenableBuilder(listenable: app, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
+    // The latest copy, so an edit shows straight away.
+    final s = app.students?.where((x) => x.id == student.id).firstOrNull ?? student;
     final phone = _tenDigits(s.parentPhone);
     final facts = <(String, String?)>[
       ('Admission no.', s.admissionNo),
       ('Date of birth', longDate(s.dob)),
-      ('Gender', s.gender == null ? null : '${s.gender![0].toUpperCase()}${s.gender!.substring(1)}'),
+      ('Gender', s.genderText),
       ('Father', s.fatherName),
       ('Mother', s.motherName),
       ('Father’s phone', s.fatherPhone),
@@ -42,7 +46,12 @@ class StudentProfile extends StatelessWidget {
     final fees = s.fees;
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        actions: [
+          if (app.editsStudents) IconButton(tooltip: 'Edit details', onPressed: () => openStudentForm(context, app, s), icon: const Icon(Icons.edit_outlined)),
+          const SizedBox(width: 4),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:intl/intl.dart';
 
 import '../data/api.dart';
 import '../data/format.dart';
@@ -9,6 +8,7 @@ import '../push.dart' as push;
 import '../screens/notices.dart';
 import '../screens/results.dart';
 import '../theme.dart';
+import '../widgets/calendar.dart';
 import '../widgets/common.dart';
 import 'parent_api.dart';
 import 'parent_home.dart';
@@ -359,30 +359,9 @@ class _DatesheetScreenState extends State<DatesheetScreen> {
 
 // -------------------------------------------------------------- calendar ---
 
-// One entry on the calendar: a school event, or a notice with a date.
-class CalItem {
-  CalItem(this.title, this.kind, this.start, this.end, this.note);
-  final String title, kind, start;
-  final String? end, note;
-  String get last => end ?? start;
-}
-
-const calKinds = {
-  'holiday': ('Holiday', C.success, C.successSoft),
-  'exam': ('Exam', C.danger, C.dangerSoft),
-  'event': ('Event', C.brand, C.brandSoft),
-  'meeting': ('Meeting', C.warning, C.warningSoft),
-  'other': ('Other', C.text2, C.surface2),
-  'notice': ('Notice', C.text2, C.surface2),
-};
-
 Future<List<CalItem>> loadCalendar(String schoolId) async {
   final got = await Future.wait([schoolCalendar(schoolId), listNotices(schoolId).catchError((_) => <Notice>[])]);
-  return [
-    for (final e in got[0] as List<DbRow>) CalItem('${e['title']}', '${e['kind'] ?? 'event'}', '${e['starts_on']}', e['ends_on'] as String?, e['note'] as String?),
-    for (final n in got[1] as List<Notice>)
-      if (n.eventOn != null && n.forParents) CalItem(n.title, 'notice', n.eventOn!, null, null),
-  ]..sort((a, b) => a.start.compareTo(b.start));
+  return calendarItems(got[0] as List<DbRow>, got[1] as List<Notice>, parents: true);
 }
 
 void openCalendar(BuildContext context, ParentState st) => Navigator.of(context).push(
@@ -400,87 +379,15 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  bool earlier = false;
-
   @override
   Widget build(BuildContext context) {
-    final st = ParentScope.of(context);
-    final child = st.child!;
-    final today = localDay();
+    final child = ParentScope.of(context).child!;
     return Scaffold(
       appBar: AppBar(title: const Text('Calendar')),
       body: _Load<CalItem>(
         key: ValueKey(child.schoolId),
         load: () => loadCalendar(child.schoolId),
-        empty: 'Nothing on the calendar yet. Holidays, exams and events show up here.',
-        builder: (items, _) {
-          final past = items.where((it) => it.last.compareTo(today) < 0).toList();
-          final shown = earlier ? items : items.where((it) => it.last.compareTo(today) >= 0).toList();
-          final months = <String, List<CalItem>>{};
-          for (final it in shown) {
-            months.putIfAbsent(it.start.substring(0, 7), () => []).add(it);
-          }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-            children: [
-              if (past.isNotEmpty)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(onPressed: () => setState(() => earlier = !earlier), child: Text(earlier ? 'Hide earlier' : 'Show earlier (${past.length})')),
-                ),
-              if (shown.isEmpty) const EmptyNote('Nothing coming up.'),
-              for (final m in months.entries) ...[
-                SectionLabel(DateFormat('MMMM yyyy', 'en_IN').format(DateTime.parse('${m.key}-01'))),
-                Tile(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  child: Column(
-                    children: [
-                      for (final (i, it) in m.value.indexed) ...[
-                        if (i > 0) const Divider(),
-                        Opacity(
-                          opacity: it.last.compareTo(today) < 0 ? 0.5 : 1,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                DateLeaf(it.start),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(it.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
-                                      const SizedBox(height: 4),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 4,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        children: [
-                                          Pill(calKinds[it.kind]?.$1 ?? it.kind, color: calKinds[it.kind]?.$2 ?? C.text2, soft: calKinds[it.kind]?.$3 ?? C.surface2),
-                                          if (it.end != null && it.end != it.start) Text('${shortDay(it.start)} to ${shortDay(it.end)}', style: const TextStyle(color: C.text3, fontSize: 13)),
-                                        ],
-                                      ),
-                                      if ((it.note ?? '').trim().isNotEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.only(top: 4),
-                                          child: Text(it.note!, style: const TextStyle(color: C.text2, height: 1.35)),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          );
-        },
+        builder: (items, _) => CalendarAgenda(items: items),
       ),
     );
   }
