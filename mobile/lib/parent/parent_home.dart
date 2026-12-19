@@ -9,13 +9,15 @@ import '../screens/notices.dart';
 import '../theme.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_home.dart';
 import 'parent_api.dart';
 import 'parent_app.dart';
 import 'parent_more.dart';
 import 'parent_state.dart';
 
-// Home for a parent, kept calm: the child, then fees, attendance, homework
-// and the school's notices. Each card opens its part.
+// Home for a parent, as for staff: the school's film, the child's card on
+// it (today's mark, fees, attendance, homework, messages), then smaller
+// cards: exams, the calendar, notices and the school's phone.
 
 const markText = {'present': 'Present', 'absent': 'Absent', 'late': 'Late', 'leave': 'On leave'};
 
@@ -41,88 +43,9 @@ class ParentHome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final st = ParentScope.of(context);
-    final child = st.child!;
-    final kids = st.children ?? const <Child>[];
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(child.schoolName),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton(
-              tooltip: 'Account',
-              onPressed: () => showParentAccount(context, st),
-              icon: const CircleAvatar(
-                radius: 17,
-                backgroundColor: C.brandSoft,
-                child: Icon(Icons.person_outline_rounded, color: C.brand, size: 20),
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (kids.length > 1)
-            Container(
-              color: C.surface,
-              height: 58,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                children: [
-                  for (final k in kids)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: _KidChip(kid: k, on: k.id == child.id, badge: k.id == child.id ? 0 : st.total(k.id), onTap: () => st.pick(k.id)),
-                    ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: _HomeBody(key: ValueKey(child.id), child: child),
-          ),
-        ],
-      ),
-    );
+    final child = ParentScope.of(context).child!;
+    return _HomeBody(key: ValueKey(child.id), child: child);
   }
-}
-
-class _KidChip extends StatelessWidget {
-  const _KidChip({required this.kid, required this.on, required this.badge, required this.onTap});
-  final Child kid;
-  final bool on;
-  final int badge;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-    color: on ? C.brandSoft : C.surface,
-    shape: StadiumBorder(side: BorderSide(color: on ? C.brand : C.border)),
-    child: InkWell(
-      customBorder: const StadiumBorder(),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(4, 4, 14, 4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Photo(student: kid.student, size: 30),
-            const SizedBox(width: 8),
-            Text(kid.first, style: TextStyle(fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? C.brand : C.text2)),
-            if (badge > 0)
-              Container(
-                margin: const EdgeInsets.only(left: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: C.danger, borderRadius: BorderRadius.circular(999)),
-                child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _HomeBody extends StatefulWidget {
@@ -165,220 +88,213 @@ class _HomeBodyState extends State<_HomeBody> {
     if (mounted) setState(f);
   }
 
+  String _inDays(String iso, String today) {
+    final n = DateTime.parse(iso).difference(DateTime.parse(today)).inDays;
+    return n <= 0 ? 'Today' : (n == 1 ? 'Tomorrow' : 'In $n days');
+  }
+
   @override
   Widget build(BuildContext context) {
     final st = ParentScope.of(context);
     final today = localDay();
-    final tomorrow = localDay(DateTime.now().add(const Duration(days: 1)));
-    final fees = dues == null ? null : FeeView(dues!, today);
-    final marked = days ?? const <DbRow>[];
-    final present = marked.where((d) => d['status'] == 'present' || d['status'] == 'late').length;
-    final todayMark = marked.where((d) => d['day'] == today).firstOrNull?['status'] as String?;
-    final hw = homework ?? const <DbRow>[];
-    final toDo = hw.where((h) => h['due_date'] != null && '${h['due_date']}'.compareTo(today) >= 0).toList();
-    final dueToday = toDo.where((h) => h['due_date'] == today).length;
-    final dueTomorrow = toDo.where((h) => h['due_date'] == tomorrow).length;
+    final next = ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}'))).firstOrNull;
+    final soon = next != null && DateTime.parse('${next['exam_date']}').difference(DateTime.parse(today)).inDays <= 2;
+    final event = (calendar ?? const <CalItem>[]).where((it) => it.last.compareTo(today) >= 0).firstOrNull;
+    final phone = child.schoolPhone;
 
-    return RefreshIndicator(
+    return HeroHome(
+      school: child.school,
       onRefresh: () async {
         await Future.wait([_load(), st.loadUnread()]);
       },
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
-        children: [
-          _ChildCard(child: child, classText: st.classText(child), today: days == null ? null : (todayMark ?? '')),
-          const SizedBox(height: 12),
-          if (!feesFailed) _FeesCard(fees: fees, onTap: () => ParentShell.goTo(context, 'fees')),
-          if (!feesFailed) const SizedBox(height: 12),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+      account: AccountBubble(onTap: () => showParentAccount(context, st)),
+      card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, homework: homework, days: days),
+      children: [
+        TilePair(
+          SmallTile(
+            pic: 'datesheet',
+            label: next == null ? 'Datesheet' : 'Next exam',
+            value: exams == null ? null : (next == null ? 'No exams yet' : '${next['subject']}'),
+            sub: next == null ? 'And the timetable' : '${_inDays('${next['exam_date']}', today)} · ${shortDay('${next['exam_date']}')}',
+            subColor: soon ? C.danger : null,
+            badge: st.count('datesheet'),
+            onTap: () => openDatesheet(context, st),
+          ),
+          SmallTile(
+            pic: 'calendar',
+            label: 'Coming up',
+            value: calendar == null ? null : (event?.title ?? 'Nothing yet'),
+            sub: event == null ? 'School calendar' : (event.start.compareTo(today) <= 0 ? 'Today' : shortDay(event.start, 'EEE, d MMM')),
+            onTap: () => openCalendar(context, st),
+          ),
+        ),
+        Padding(padding: const EdgeInsets.only(top: 12), child: _NoticesCard(notices: notices, badge: st.count('notices'), onTap: () => openNotices(context, st))),
+        if (phone != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Tile(
+              onTap: () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}')),
+              child: Row(children: [
+                const Pic('telephone'),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: _Stat(
-                    label: 'Attendance',
-                    value: days == null ? null : (marked.isEmpty ? '–' : '${(present * 100 / marked.length).round()}%'),
-                    sub: marked.isEmpty ? 'This month' : 'Present $present of ${plural(marked.length, 'day')}',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => ChildAttendance(child: child, days: days),
-                      ),
-                    ),
-                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Call school', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.text2)),
+                    const SizedBox(height: 4),
+                    Text(phone, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                  ]),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Stat(
-                    label: 'Homework',
-                    value: homework == null ? null : '${toDo.length}',
-                    badge: st.count('homework'),
-                    sub: dueToday > 0
-                        ? '$dueToday due today'
-                        : dueTomorrow > 0
-                        ? '$dueTomorrow due tomorrow'
-                        : 'To hand in',
-                    subColor: dueToday > 0 ? C.danger : (dueTomorrow > 0 ? C.warning : null),
-                    onTap: () => ParentShell.goTo(context, 'homework'),
-                  ),
-                ),
-              ],
+                const Icon(Icons.chevron_right_rounded, color: C.text3),
+              ]),
             ),
           ),
-          const SizedBox(height: 12),
-          _Ahead(exams: exams, calendar: calendar, examBadge: st.count('datesheet'), today: today, onExams: () => openDatesheet(context, st), onCalendar: () => openCalendar(context, st)),
-          const SizedBox(height: 12),
-          _NoticesCard(notices: notices, badge: st.count('notices'), onTap: () => openNotices(context, st)),
-        ],
-      ),
+      ],
     );
   }
 }
 
+// The main card: the child (or a switch between children), today's mark,
+// fees due now, then this month's attendance, homework and messages.
 class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.child, required this.classText, required this.today});
+  const _ChildCard({required this.child, required this.st, required this.dues, required this.feesFailed, required this.homework, required this.days});
   final Child child;
-  final String classText;
-  final String? today; // '' when not marked yet; null while loading
+  final ParentState st;
+  final List<Due>? dues;
+  final bool feesFailed;
+  final List<DbRow>? homework, days;
 
   @override
   Widget build(BuildContext context) {
-    final (label, fg, bg) = switch (today) {
-      'present' => ('Present today', C.success, C.successSoft),
-      'late' => ('Late today', C.warning, C.warningSoft),
-      'absent' => ('Absent today', C.danger, C.dangerSoft),
-      'leave' => ('On leave today', C.text2, C.surface2),
-      _ => ('Not marked yet today', C.text3, C.surface2),
+    final today = localDay();
+    final tomorrow = localDay(DateTime.now().add(const Duration(days: 1)));
+    final kids = st.children ?? const <Child>[];
+    final fees = dues == null ? null : FeeView(dues!, today);
+    final marked = days ?? const <DbRow>[];
+    final present = marked.where((d) => d['status'] == 'present' || d['status'] == 'late').length;
+    final mark = days == null ? null : (marked.where((d) => d['day'] == today).firstOrNull?['status'] as String? ?? '');
+    final toDo = (homework ?? const <DbRow>[]).where((h) => h['due_date'] != null && '${h['due_date']}'.compareTo(today) >= 0).toList();
+    final dueSoon = toDo.where((h) => h['due_date'] == today || h['due_date'] == tomorrow).length;
+    final due = fees != null && fees.dueTotal > 0;
+    final next = fees?.next;
+    final day = DateFormat('EEE, d MMM', 'en_IN').format(DateTime.now());
+    final (markText, markDot) = switch (mark) {
+      'present' => ('Present today', const Color(0xFFB5E26B)),
+      'late' => ('Late today', const Color(0xFFFFC857)),
+      'absent' => ('Absent today', const Color(0xFFFF8A7A)),
+      'leave' => ('On leave today', const Color(0xFFC9CCE8)),
+      _ => ('Not marked yet', const Color(0x80FFFFFF)),
     };
-    final phone = child.schoolPhone;
-    return Tile(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Photo(student: child.student, size: 62),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(child.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-                    const SizedBox(height: 2),
-                    Text(
-                      [classText, if (child.student.admissionNo != null) '#${child.student.admissionNo}'].where((x) => x.isNotEmpty).join('  ·  '),
-                      style: const TextStyle(color: C.text3, fontSize: 13.5),
-                    ),
-                    if (today != null) ...[const SizedBox(height: 8), Pill(label, color: fg, soft: bg)],
-                  ],
-                ),
-              ),
-            ],
+
+    return IndigoCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (kids.length > 1)
+          SizedBox(
+            height: 34,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final k in kids) _KidChip(kid: k, on: k.id == child.id, badge: k.id == child.id ? 0 : st.total(k.id), onTap: () => st.pick(k.id)),
+            ]),
+          )
+        else
+          Row(children: [
+            Expanded(child: Text(greeting(), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
+            Text(day, style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
+          ]),
+        const SizedBox(height: 16),
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5)),
+            child: Photo(student: child.student, size: 52),
           ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(onPressed: () => ParentShell.goTo(context, 'messages'), icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18), label: const Text('Message')),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(child.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+              const SizedBox(height: 2),
+              Text(
+                [st.classText(child), if (child.student.admissionNo != null) '#${child.student.admissionNo}'].where((x) => x.isNotEmpty).join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 13),
               ),
-              if (phone != null) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}')),
-                    icon: const Icon(Icons.call_outlined, size: 18),
-                    label: const Text('Call school'),
-                  ),
-                ),
+              if (mark != null) ...[
+                const SizedBox(height: 6),
+                Row(children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: markDot, shape: BoxShape.circle)),
+                  const SizedBox(width: 6),
+                  Text(markText, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                ]),
               ],
-            ],
+            ]),
+          ),
+        ]),
+        if (!feesFailed) ...[
+          const SizedBox(height: 18),
+          BigStat(
+            label: fees == null ? 'Fees' : (due ? (fees.overdue ? 'Fees overdue' : 'Fees due now') : 'Fees due now'),
+            value: fees?.dueTotal,
+            format: rupees,
+            sub: fees == null ? '' : (next != null ? 'Next ${rupees(next.balance)} on ${shortDay(next.dueDate)}' : (due ? '' : 'All paid')),
+            onTap: () => ParentShell.goTo(context, 'fees'),
           ),
         ],
-      ),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(
+            child: MiniStat(
+              label: 'Attendance',
+              value: days == null ? null : (marked.isEmpty ? 0 : (present * 100 / marked.length).round()),
+              format: (v) => marked.isEmpty ? '–' : '$v%',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days))),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: MiniStat(label: 'Homework', value: homework == null ? null : toDo.length, format: count, alert: dueSoon > 0 || st.count('homework') > 0, onTap: () => ParentShell.goTo(context, 'homework')),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: MiniStat(label: 'Messages', value: st.count('inbox'), format: (v) => v == 0 ? 'None new' : '$v new', alert: st.count('inbox') > 0, onTap: () => ParentShell.goTo(context, 'messages')),
+          ),
+        ]),
+      ]),
     );
   }
 }
 
-class _FeesCard extends StatelessWidget {
-  const _FeesCard({required this.fees, required this.onTap});
-  final FeeView? fees;
+// One child in the switch at the top of the card (more than one child).
+class _KidChip extends StatelessWidget {
+  const _KidChip({required this.kid, required this.on, required this.badge, required this.onTap});
+  final Child kid;
+  final bool on;
+  final int badge;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final f = fees;
-    final due = f != null && f.dueTotal > 0;
-    final next = f?.next;
-    final color = f == null ? C.text : (due ? (f.overdue ? C.danger : C.warning) : C.success);
-    return Tile(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  f == null ? 'Fees' : (due ? (f.overdue ? 'Fees overdue' : 'Fees due now') : 'Fees'),
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: due ? color : C.text2),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  f == null ? '…' : (due ? rupees(f.dueTotal) : 'Nothing due now'),
-                  style: TextStyle(fontSize: due ? 26 : 20, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: due ? C.text : C.success),
-                ),
-                if (next != null) ...[const SizedBox(height: 4), Text('Next: ${rupees(next.balance)} on ${shortDay(next.dueDate)}', style: const TextStyle(color: C.text3, fontSize: 13))],
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: C.text3),
-        ],
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value, required this.sub, this.subColor, this.badge = 0, this.small = false, this.onTap});
-  final bool small; // a word, not a number: smaller and up to two lines
-  final String label;
-  final String? value;
-  final String sub;
-  final Color? subColor;
-  final int badge;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Tile(
-    onTap: onTap,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.text2),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: Material(
+      color: on ? Colors.white : Colors.white.withValues(alpha: 0.1),
+      shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: on ? 1 : 0.18))),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(3, 3, 12, 3),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Photo(student: kid.student, size: 26),
+            const SizedBox(width: 7),
+            Text(kid.first, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? C.brand : Colors.white)),
+            if (badge > 0)
+              Container(
+                margin: const EdgeInsets.only(left: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: C.danger, borderRadius: BorderRadius.circular(999)),
+                child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
               ),
-            ),
-            if (badge > 0) Pill('$badge new', color: C.danger, soft: C.dangerSoft),
-          ],
+          ]),
         ),
-        const SizedBox(height: 10),
-        Text(
-          value ?? '…',
-          maxLines: small ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: small ? 18 : 26, fontWeight: FontWeight.w700, letterSpacing: small ? -0.2 : -0.5, height: small ? 1.2 : null),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          sub,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 13, color: subColor ?? C.text3, fontWeight: subColor == null ? null : FontWeight.w600),
-        ),
-      ],
+      ),
     ),
   );
 }
@@ -450,54 +366,6 @@ class _NoticesCard extends StatelessWidget {
 }
 
 // The next exam, and the next thing on the school calendar, side by side.
-class _Ahead extends StatelessWidget {
-  const _Ahead({required this.exams, required this.calendar, required this.examBadge, required this.today, required this.onExams, required this.onCalendar});
-  final List<DbRow>? exams;
-  final List<CalItem>? calendar;
-  final int examBadge;
-  final String today;
-  final VoidCallback onExams, onCalendar;
-
-  String _inDays(String iso) {
-    final n = DateTime.parse(iso).difference(DateTime.parse(today)).inDays;
-    return n <= 0 ? 'Today' : (n == 1 ? 'Tomorrow' : 'In $n days');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final next = ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()
-          ..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}')))
-        .firstOrNull;
-    final event = (calendar ?? const <CalItem>[]).where((it) => it.last.compareTo(today) >= 0).firstOrNull;
-    final soon = next != null && DateTime.parse('${next['exam_date']}').difference(DateTime.parse(today)).inDays <= 2;
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: _Stat(
-            label: next == null ? 'Datesheet' : 'Next exam',
-            value: exams == null ? null : (next == null ? '–' : '${next['subject']}'),
-            badge: examBadge,
-            sub: next == null ? 'Timetable too' : '${_inDays('${next['exam_date']}')} · ${shortDay('${next['exam_date']}')}',
-            subColor: soon ? C.danger : null,
-            small: true,
-            onTap: onExams,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: _Stat(
-            label: 'Coming up',
-            value: calendar == null ? null : (event == null ? '–' : event.title),
-            sub: event == null ? 'School calendar' : (event.start.compareTo(today) <= 0 ? 'Today' : shortDay(event.start, 'EEE, d MMM')),
-            small: true,
-            onTap: onCalendar,
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
 // ------------------------------------------------------------ attendance ---
 
 // This month: a dot for each marked day, and the totals.

@@ -506,6 +506,8 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-calendar.png'));
     t.state<NavigatorState>(find.byType(Navigator).first).pop();
     await t.pumpAndSettle();
+    await t.drag(find.byType(RefreshIndicator).first, const Offset(0, 300));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Account'));
     await t.pumpAndSettle();
     await t.tap(find.text('My profile'));
