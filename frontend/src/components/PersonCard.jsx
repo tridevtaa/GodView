@@ -22,13 +22,37 @@ export function tintFor(person) {
 // Students without a photo have photo_url = null (not undefined), so guard.
 export const isImageUrl = (url) => typeof url === "string" && /\.(jpe?g|png|webp|gif|heic)$/i.test(url.split("?")[0]);
 
-export function Photo({ person, className = "card-photo" }) {
+// Old-ERP photos (full size) that have finished showing on this device.
+// PhotoUpgrade copies these into small photos on phones: the phone already
+// has them, so it costs no extra data.
+export const shownOriginals = new Set();
+const noteShown = (url) => {
+  if (shownOriginals.has(url)) return;
+  shownOriginals.add(url);
+  window.dispatchEvent(new Event("godview:photo-shown"));
+};
+
+// eager: the page's main photo (a student's page), fetched first rather
+// than when the browser gets round to it.
+export function Photo({ person, className = "card-photo", eager = false }) {
   // Uploaded photos come as short-lived signed URLs; ERP photos as plain links.
   const src = person.photo_src || (isImageUrl(person.photo_url) ? person.photo_url : "");
   const [failed, setFailed] = useState(null); // the src that didn't load
   if (src && failed !== src) {
     // crossOrigin lets the app keep a copy of the photo on the device.
-    return <img className={className} src={src} alt={person.name} loading="lazy" decoding="async" crossOrigin="anonymous" onError={() => setFailed(src)} />;
+    return (
+      <img
+        className={className}
+        src={src}
+        alt={person.name}
+        loading={eager ? "eager" : "lazy"}
+        fetchpriority={eager ? "high" : undefined}
+        decoding="async"
+        crossOrigin="anonymous"
+        onLoad={src === person.photo_url ? () => noteShown(src) : undefined}
+        onError={() => setFailed(src)}
+      />
+    );
   }
   return (
     <div className={`${className} placeholder`} style={{ background: tintFor(person) }}>

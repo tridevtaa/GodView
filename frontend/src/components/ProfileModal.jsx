@@ -645,7 +645,7 @@ function EditablePhoto({ person, kind, schoolId, canWrite, onSaved }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [viewing, busy, closeView]);
 
-  const img = <Photo person={person} className="ig-photo-img" />;
+  const img = <Photo person={person} className="ig-photo-img" eager />;
   if (!canWrite && !hasPhoto) return <div className="ig-photo">{img}</div>;
 
   async function onFile(e) {
