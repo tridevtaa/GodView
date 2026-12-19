@@ -797,6 +797,60 @@ export async function adminUploadLogo(school, file) {
   return path;
 }
 
+// The school's film at the top of Home in the phone app, with a still from
+// it that shows while it loads. MP4 only (both phones play it).
+const VIDEOS = "school-videos";
+export const heroUrl = (path) => (path ? supabase.storage.from(VIDEOS).getPublicUrl(path).data.publicUrl : "");
+const said = (message) => Object.assign(new Error(message), { code: "22023" });
+
+// A frame a second in (or halfway, if shorter), as a JPEG at most 1280 wide.
+function stillOf(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    const done = (fn) => (x) => (URL.revokeObjectURL(url), fn(x));
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = "auto";
+    v.onerror = done(() => reject(said("That video can’t be played. Use an MP4 (H.264).")));
+    v.onloadedmetadata = () => (v.currentTime = Math.min(1, (v.duration || 0) / 2));
+    v.onseeked = () => {
+      const scale = Math.min(1, 1280 / v.videoWidth);
+      const c = document.createElement("canvas");
+      c.width = Math.round(v.videoWidth * scale);
+      c.height = Math.round(v.videoHeight * scale);
+      c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob(done((b) => (b ? resolve(b) : reject(said("Couldn’t read that video.")))), "image/jpeg", 0.82);
+    };
+    v.src = url;
+  });
+}
+
+export async function adminUploadHero(school, file) {
+  if (file.type !== "video/mp4" && !/\.mp4$/i.test(file.name)) throw said("Use an MP4 video.");
+  if (file.size > 20 * 1024 * 1024) throw said("That video is over 20 MB. Shorten or compress it.");
+  const still = await stillOf(file);
+  const base = `${school.id}/hero-${Date.now()}`;
+  const store = supabase.storage.from(VIDEOS);
+  const up = await store.upload(`${base}.mp4`, file, { contentType: "video/mp4" });
+  if (up.error) throw up.error;
+  const pic = await store.upload(`${base}.jpg`, still, { contentType: "image/jpeg" });
+  if (pic.error) {
+    await store.remove([`${base}.mp4`]);
+    throw pic.error;
+  }
+  must(await supabase.rpc("admin_set_hero", { p_school: school.id, p_video_path: `${base}.mp4`, p_poster_path: `${base}.jpg` }));
+  const old = [school.hero_video_path, school.hero_poster_path].filter(Boolean);
+  if (old.length) await store.remove(old); // best effort
+}
+
+// Back to the app's built-in film.
+export async function adminClearHero(school) {
+  must(await supabase.rpc("admin_set_hero", { p_school: school.id, p_video_path: null, p_poster_path: null }));
+  const old = [school.hero_video_path, school.hero_poster_path].filter(Boolean);
+  if (old.length) await supabase.storage.from(VIDEOS).remove(old); // best effort
+}
+
 export const adminAddOwner = async (id, email) => must(await supabase.rpc("admin_add_owner", { p_school: id, p_email: email }));
 export const adminRemoveOwner = async (id, email) => must(await supabase.rpc("admin_remove_owner", { p_school: id, p_email: email }));
 export const adminArchiveSchool = async (id, archived) => must(await supabase.rpc("admin_archive_school", { p_school: id, p_archived: archived }));

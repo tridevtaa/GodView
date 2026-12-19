@@ -8,6 +8,9 @@ import {
   adminSchools,
   adminUpdateSchool,
   adminUploadLogo,
+  adminUploadHero,
+  adminClearHero,
+  heroUrl,
   logoUrl,
 } from "../data/api.js";
 import { logOut } from "./AuthGate.jsx";
@@ -286,6 +289,7 @@ function EditSchool({ school, onClose, onChanged, onDeleted }) {
   const [owner, setOwner] = useState("");
   const [confirm, setConfirm] = useState("");
   const file = useRef(null);
+  const film = useRef(null);
   useEscape(onClose, !!busy);
 
   const dirty = Object.keys(initial).some((k) => form[k] !== initial[k]);
@@ -384,6 +388,38 @@ function EditSchool({ school, onClose, onChanged, onDeleted }) {
                 <Icon name="upload" />
                 {busy === "logo" ? "Uploading…" : school.logo_path ? "Replace" : "Upload logo"}
               </button>
+            </div>
+          </div>
+
+          <h3>Home film</h3>
+          <div className="gva-hero">
+            {school.hero_video_path ? (
+              <video key={school.hero_video_path} src={heroUrl(school.hero_video_path)} poster={heroUrl(school.hero_poster_path)} muted loop autoPlay playsInline />
+            ) : (
+              <span className="gva-hero-empty row-sub">Godview’s built-in film</span>
+            )}
+            <input
+              ref={film}
+              type="file"
+              accept="video/mp4"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) run("film", () => adminUploadHero(school, f), "Film updated. Phones show it the next time Home opens.");
+              }}
+            />
+            <div className="logo-actions">
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => film.current.click()} disabled={!!busy}>
+                <Icon name="upload" />
+                {busy === "film" ? "Uploading…" : school.hero_video_path ? "Replace" : "Upload video"}
+              </button>
+              {school.hero_video_path && (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => run("film-off", () => adminClearHero(school), "Back to the built-in film")} disabled={!!busy}>
+                  {busy === "film-off" ? "Removing…" : "Use built-in"}
+                </button>
+              )}
+              <span className="row-sub">MP4, up to 20 MB. Plays on Home in the phone app.</span>
             </div>
           </div>
 
