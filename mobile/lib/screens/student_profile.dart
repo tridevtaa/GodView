@@ -6,6 +6,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'results.dart';
 import 'student_fees.dart';
 
 // One student: photo, class, a call or WhatsApp to the parent, details and
@@ -89,6 +90,16 @@ class StudentProfile extends StatelessWidget {
                   Text(app.collectsFees ? 'Dues, payments and collect' : 'Dues and payments', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600)),
                   const Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
                 ]),
+              ]),
+            ),
+          ],
+          if (app.role != 'accountant' && app.session != null) ...[
+            const SectionLabel('Results'),
+            Tile(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentResults(app: app, student: s))),
+              child: const Row(children: [
+                Expanded(child: Text('Marks for each exam this session', style: TextStyle(fontWeight: FontWeight.w500))),
+                Icon(Icons.chevron_right_rounded, color: C.text3),
               ]),
             ),
           ],

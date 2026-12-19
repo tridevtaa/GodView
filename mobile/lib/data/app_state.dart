@@ -32,6 +32,15 @@ class AppState extends ChangeNotifier {
   // Teachers mark only the classes they're class teacher of; leads see all.
   bool get seesAttendance => (leads || classTeacherOf.isNotEmpty) && level('attendance') >= 1;
   bool get marksAttendance => level('attendance') >= 2;
+  bool get isAdmin => role == 'owner' || role == 'admin';
+  String get email => (user.email ?? '').toLowerCase();
+  // Entering marks: teachers for their classes, the office for any class.
+  bool get writesResults => level('results') >= 2;
+  // The principal and academic head: every class's results, read only.
+  bool get reviewsResults => !writesResults && leads && level('results') >= 1;
+  bool get seesResults => writesResults || reviewsResults;
+  bool get seesNotices => level('notices') >= 1;
+  bool get postsNotices => level('notices') >= 2;
   String get displayName =>
       membership.fullName ?? (user.userMetadata?['full_name'] as String?) ?? (user.userMetadata?['name'] as String?) ?? user.email ?? '';
 

@@ -156,3 +156,30 @@ class Payment {
 
 const payMethods = {'cash': 'Cash', 'upi': 'UPI', 'cheque': 'Cheque', 'card': 'Card', 'bank_transfer': 'Bank transfer'};
 const methodLabel = {...payMethods, 'netbanking': 'Net banking', 'online': 'Online'};
+
+class Notice {
+  Notice(this.raw);
+  final DbRow raw;
+  String get id => raw['id'] as String;
+  String get title => '${raw['title'] ?? ''}';
+  String get body => '${raw['body'] ?? ''}';
+  bool get forParents => raw['for_parents'] != false;
+  bool get pinned => raw['pinned'] == true;
+  String get createdBy => '${raw['created_by'] ?? ''}';
+  String? get authorName => _s(raw['author_name']);
+  String get createdAt => '${raw['created_at'] ?? ''}';
+  String? get eventOn => _s(raw['event_on']);
+  String? get imagePath => _s(raw['image_path']);
+  String? get category => _s(raw['category']);
+  bool get letterhead => raw['letterhead'] == true;
+  String? get signedBy => _s(raw['signed_by']);
+
+  // A picture shows for 30 days after posting, then goes.
+  bool get showsImage {
+    final at = DateTime.tryParse(createdAt);
+    return imagePath != null && at != null && DateTime.now().difference(at).inDays < 30;
+  }
+}
+
+// A notice can be tagged as a win, for the homepage (as on the web).
+const noticeCategories = {'sports': 'Sports', 'academic': 'Academic', 'cultural': 'Cultural', 'environment': 'Environment', 'other': 'Other'};

@@ -37,7 +37,8 @@ class _Group {
 }
 
 class AttendanceScreen extends StatefulWidget {
-  const AttendanceScreen({super.key});
+  const AttendanceScreen({super.key, this.title});
+  final Widget? title;
 
   @override
   State<AttendanceScreen> createState() => _AttendanceScreenState();
@@ -100,7 +101,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Attendance'),
+        title: widget.title ?? const Text('Attendance'),
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(groups.length > 1 || app.leads ? 100 : 52),
           child: Column(children: [
@@ -111,8 +112,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   children: [
-                    if (app.leads) _Chip(label: 'All classes', on: group == null, onTap: () => setState(() => open = null)),
-                    for (final g in groups) _Chip(label: app.classText(g.klass, g.section), on: group?.key == g.key, onTap: () => setState(() => open = g.key)),
+                    if (app.leads) PickChip(label: 'All classes', on: group == null, onTap: () => setState(() => open = null)),
+                    for (final g in groups) PickChip(label: app.classText(g.klass, g.section), on: group?.key == g.key, onTap: () => setState(() => open = g.key)),
                   ],
                 ),
               ),
@@ -154,27 +155,6 @@ class _Note extends StatelessWidget {
       Padding(padding: const EdgeInsets.all(24), child: Text(text, style: const TextStyle(color: C.text3, height: 1.4)));
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.on, required this.onTap});
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: on,
-          onSelected: (_) => onTap(),
-          showCheckmark: false,
-          selectedColor: C.brandSoft,
-          labelStyle: TextStyle(fontFamily: 'Montserrat', fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? C.brand : C.text2, fontSize: 13),
-          side: BorderSide(color: on ? C.brand : C.border),
-          visualDensity: VisualDensity.compact,
-        ),
-      );
-}
 
 // ------------------------------------------------------------- register ---
 

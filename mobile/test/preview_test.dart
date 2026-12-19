@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:godview/data/api.dart' as api;
 import 'package:godview/data/app_state.dart';
 import 'package:godview/data/models.dart';
+import 'package:godview/screens/notices.dart';
+import 'package:godview/screens/results.dart';
 import 'package:godview/screens/shell.dart';
 import 'package:godview/screens/student_fees.dart';
 import 'package:godview/screens/student_profile.dart';
@@ -93,6 +95,32 @@ void main() {
       ];
       return (dues, payments);
     };
+    DbRow mark(String id, String exam, String subject, num? marks, num max, String by, String at) =>
+        {'id': '$id$exam$subject', 'student_id': id, 'exam': exam, 'subject': subject, 'marks': marks, 'max_marks': max, 'entered_by': by, 'updated_at': at};
+    api.sessionResults = (_) async => [
+          for (final (i, m) in [(0, 18), (1, 15), (2, 9), (3, null)]) mark('st$i', 'Unit Test 1', 'Maths', m, 20, 'priya@example.com', '2026-11-20T10:00:00Z'),
+          for (final (i, m) in [(0, 16), (1, 17), (2, 14), (3, 19)]) mark('st$i', 'Unit Test 1', 'English', m, 20, 'priya@example.com', '2026-11-21T10:00:00Z'),
+          for (final (i, m) in [(4, 11), (5, 7)]) mark('st$i', 'Unit Test 1', 'Maths', m, 20, 'rohit@example.com', '2026-11-22T10:00:00Z'),
+          for (final (i, m) in [(0, 72), (1, 64), (3, 88)]) mark('st$i', 'Half Yearly', 'Science', m, 100, 'priya@example.com', '2026-12-12T10:00:00Z'),
+        ];
+    api.staffNames = (_) async => {'priya@example.com': 'Priya Sharma', 'rohit@example.com': 'Rohit Kumar'};
+    api.testResults = (_, _, _) async => [
+          {'student_id': 'st0', 'marks': 18, 'max_marks': 20},
+          {'student_id': 'st1', 'marks': 15.5, 'max_marks': 20},
+        ];
+    api.studentResults = (_, _) async => [
+          for (final (s, m) in [('English', 19), ('Maths', null), ('Hindi', 17)]) {'id': 'u$s', 'exam': 'Unit Test 1', 'subject': s, 'marks': m, 'max_marks': 20},
+          for (final (s, m) in [('Science', 88), ('Maths', 74), ('English', 91)]) {'id': 'h$s', 'exam': 'Half Yearly', 'subject': s, 'marks': m, 'max_marks': 100},
+        ];
+    final now = DateTime.now();
+    String ago(int d) => now.subtract(Duration(days: d)).toIso8601String();
+    api.listNotices = (_) async => [
+          Notice({'id': 'n1', 'title': 'Staff meeting after school on Monday', 'body': 'Please bring your class registers and the term plans.', 'for_parents': false, 'pinned': true, 'created_by': 'priya@example.com', 'author_name': 'Priya Sharma', 'created_at': ago(1), 'event_on': '2026-12-21'}),
+          Notice({'id': 'n2', 'title': 'Winter break', 'body': 'Dear parents, the school will stay closed for winter break.\n\nPlease note:\n- Classes resume on 2 January\n- Homework is on the app', 'for_parents': true, 'pinned': false, 'created_by': 'owner@example.com', 'author_name': 'Principal', 'created_at': ago(0), 'letterhead': true, 'signed_by': 'Principal'}),
+          Notice({'id': 'n3', 'title': 'Isha wins gold at the district chess meet', 'body': 'Isha Rani of Grade 4 won gold at the district chess championship in Ambala. Well done, Isha!', 'for_parents': true, 'pinned': false, 'created_by': 'owner@example.com', 'author_name': 'Rohit Kumar', 'created_at': ago(3), 'category': 'sports', 'image_path': 's1/a.jpg'}),
+          Notice({'id': 'n4', 'title': 'Annual sports day', 'body': 'Our annual sports day is on Friday. Students should come in their house T-shirts and white shoes. Parents are welcome from 9 am; races start at 9:30 and prizes are given at noon. Water and snacks will be at the stalls near the main gate. Please send a cap and a water bottle with your child.', 'for_parents': true, 'pinned': false, 'created_by': 'priya@example.com', 'author_name': 'Priya Sharma', 'created_at': ago(5), 'event_on': '2026-12-26'}),
+        ];
+    api.noticeImageUrls = (_) async => {};
   });
 
   testWidgets('home (owner)', skip: !preview, (t) async {
@@ -116,7 +144,7 @@ void main() {
   testWidgets('account', skip: !preview, (t) async {
     final app = sample('teacher');
     await shot(t, AppScope(state: app, child: const Shell()), 'account-pre');
-    await t.tap(find.bySemanticsLabel('Account'));
+    await t.tap(find.byTooltip('Account'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account.png'));
   });
@@ -124,7 +152,7 @@ void main() {
   testWidgets('attendance register (class teacher)', skip: !preview, (t) async {
     final app = sample('teacher')..classTeacherOf = [{'class': '4', 'section': 'A'}];
     await shot(t, AppScope(state: app, child: const Shell()), 'attendance-pre');
-    await t.tap(find.bySemanticsLabel('Attendance'));
+    await t.tap(find.bySemanticsLabel('Academics'));
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(RegExp('Kabir Singh: Absent')));
     await t.pumpAndSettle();
@@ -134,7 +162,7 @@ void main() {
   testWidgets('attendance overview (owner)', skip: !preview, (t) async {
     final app = sample('owner');
     await shot(t, AppScope(state: app, child: const Shell()), 'overview-pre');
-    await t.tap(find.bySemanticsLabel('Attendance'));
+    await t.tap(find.bySemanticsLabel('Academics'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/attendance-overview.png'));
   });
@@ -153,5 +181,50 @@ void main() {
     await t.tap(find.text('Collect fee'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/collect.png'));
+  });
+
+  testWidgets('results: entering marks (teacher)', skip: !preview, (t) async {
+    final app = sample('teacher')..classTeacherOf = [{'class': '4', 'section': 'A'}];
+    await shot(t, AppScope(state: app, child: const Shell()), 'results-pre');
+    await t.tap(find.bySemanticsLabel('Academics'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Results'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/results-entry.png'));
+    await t.tap(find.text('Unit Test 1 · Maths').last);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/marks.png'));
+  });
+
+  testWidgets('results review (academic head)', skip: !preview, (t) async {
+    final app = sample('academic_head');
+    await shot(t, AppScope(state: app, child: const Shell()), 'review-pre');
+    await t.tap(find.bySemanticsLabel('Academics'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Grade 4 · A · Maths'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/results-review.png'));
+  });
+
+  testWidgets('a student\'s results', skip: !preview, (t) async {
+    final app = sample('owner');
+    await shot(t, StudentResults(app: app, student: app.students![3]), 'student-results');
+  });
+
+  testWidgets('notices (owner) and posting', skip: !preview, (t) async {
+    final app = sample('owner');
+    await shot(t, AppScope(state: app, child: const Shell()), 'notices-pre');
+    await t.tap(find.bySemanticsLabel('Notices'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/notices.png'));
+    await t.tap(find.text('Post'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/compose.png'));
+  });
+
+  testWidgets('letter', skip: !preview, (t) async {
+    final app = sample('owner');
+    final n = (await api.listNotices('s1'))[1];
+    await shot(t, LetterScreen(app: app, notice: n), 'letter');
   });
 }
