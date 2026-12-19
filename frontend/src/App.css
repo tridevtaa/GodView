@@ -21868,3 +21868,30 @@ button.hc-card:hover .hc-value {
     display: block;
   }
 }
+
+/* Godview admin: the school's Home film */
+.gva-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.gva-hero video,
+.gva-hero-empty {
+  display: grid;
+  place-items: center;
+  width: min(100%, 360px);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-field);
+  background: var(--surface-2, #f3f4fa);
+  object-fit: cover;
+}
+
+.gva-hero-empty {
+  border: 1px dashed var(--border-strong);
+}
+
+.gva-hero .logo-actions {
+  flex-wrap: wrap;
+}
