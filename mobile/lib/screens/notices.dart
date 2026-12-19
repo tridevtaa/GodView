@@ -22,7 +22,7 @@ const _tagColors = {
   'other': (C.warning, C.warningSoft),
 };
 
-String _when(String iso) {
+String noticeWhen(String iso) {
   final t = DateTime.tryParse(iso)?.toLocal();
   if (t == null) return '';
   final now = DateTime.now();
@@ -129,11 +129,13 @@ class _NoticesScreenState extends State<NoticesScreen> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final list = notices;
+    // Clear of the tab bar only when it's a tab (it also opens from Home).
+    final inTabs = ModalRoute.of(context)?.isFirst ?? true;
     return Scaffold(
       appBar: AppBar(title: const Text('Notices')),
       floatingActionButton: app.postsNotices
           ? Padding(
-              padding: const EdgeInsets.only(bottom: 78),
+              padding: EdgeInsets.only(bottom: inTabs ? 78 : 0),
               child: FloatingActionButton.extended(
                 onPressed: () => _compose(app),
                 backgroundColor: C.brand,
@@ -160,7 +162,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
                       ],
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 160),
+                      padding: EdgeInsets.fromLTRB(16, 12, 16, inTabs ? 160 : 90),
                       itemCount: list.length,
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (_, i) {
@@ -288,7 +290,7 @@ class NoticeCard extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text([if (n.authorName != null) n.authorName!, _when(n.createdAt)].join(' · '), style: const TextStyle(fontSize: 13, color: C.text3)),
+                    child: Text([if (n.authorName != null) n.authorName!, noticeWhen(n.createdAt)].join(' · '), style: const TextStyle(fontSize: 13, color: C.text3)),
                   ),
                   if (staffView && !n.forParents)
                     const Row(

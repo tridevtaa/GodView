@@ -7,10 +7,12 @@ So far: Google sign-in, Home, Students (search, class filter), a student's
 profile (call or WhatsApp a parent, fees, details), Fees (totals, today's
 payments, who owes, a student's dues and payments, collect a fee),
 Academics (attendance: the register for class teachers, every class's
-numbers for leads; results: entering marks, or every class's results read
-only for the principal and academic head), Notices (read, post with a date,
-picture or the letterhead, pin, remove) and Account (from Home: switch
-school, sign out). Tabs follow App access, as on the web. Goddess comes
+numbers for leads; homework: teachers give it to a class or some students,
+leads read it; results: entering marks, or every class's results read only
+for the principal and academic head), Messages (parent conversations,
+approving leave and certificate requests, owners and admins message many
+parents at once), Notices (from Home: read, post with a date, picture or the
+letterhead, pin, remove) and Account (from Home: switch school, sign out). Tabs follow App access, as on the web. Goddess comes
 later.
 
 ## Run

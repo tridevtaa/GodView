@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:godview/data/api.dart' as api;
 import 'package:godview/data/app_state.dart';
 import 'package:godview/data/models.dart';
+import 'package:godview/screens/messages.dart';
 import 'package:godview/screens/notices.dart';
 import 'package:godview/screens/results.dart';
 import 'package:godview/screens/shell.dart';
@@ -20,6 +21,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 // at without signing in. Writes test/goldens/*.png (not kept in git):
 //   flutter test --update-goldens --dart-define=PREVIEW=true test/preview_test.dart
 const preview = bool.fromEnvironment('PREVIEW');
+String localDayPlus(int d) => DateTime.now().add(Duration(days: d)).toIso8601String().substring(0, 10);
 Future<void> loadFonts() async {
   final loader = FontLoader('Montserrat');
   for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
@@ -121,6 +123,24 @@ void main() {
           Notice({'id': 'n4', 'title': 'Annual sports day', 'body': 'Our annual sports day is on Friday. Students should come in their house T-shirts and white shoes. Parents are welcome from 9 am; races start at 9:30 and prizes are given at noon. Water and snacks will be at the stalls near the main gate. Please send a cap and a water bottle with your child.', 'for_parents': true, 'pinned': false, 'created_by': 'priya@example.com', 'author_name': 'Priya Sharma', 'created_at': ago(5), 'event_on': '2026-12-26'}),
         ];
     api.noticeImageUrls = (_) async => {};
+    String at(int daysAgo, [int h = 10]) => DateTime(now.year, now.month, now.day - daysAgo, h).toUtc().toIso8601String();
+    api.listHomework = (_, _) async => [
+          {'id': 'h1', 'class': '4', 'section': 'A', 'subject': 'Maths', 'body': 'Page 24, questions 1 to 10. Show your working.', 'due_date': localDayPlus(1), 'created_by': 'priya@example.com', 'author_name': 'Priya Sharma', 'created_at': at(0), 'students': []},
+          {'id': 'h2', 'class': '4', 'section': 'A', 'subject': 'English', 'body': 'Learn the spellings from lesson 6.', 'due_date': localDayPlus(2), 'created_by': 'priya@example.com', 'author_name': 'Priya Sharma', 'created_at': at(0, 9), 'students': [{'student_id': 'st2'}, {'student_id': 'st3'}]},
+          {'id': 'h3', 'class': '4', 'section': null, 'subject': 'EVS', 'body': 'Bring three kinds of leaves for the project.', 'due_date': null, 'created_by': 'rohit@example.com', 'author_name': 'Rohit Kumar', 'created_at': at(1), 'students': []},
+        ];
+    api.staffInbox = (_) async => [
+          {'student_id': 'st3', 'last_at': at(0, 9), 'last_body': 'Isha has a fever today, she will not come to school.', 'unread': 2, 'open_requests': 1},
+          {'student_id': 'st1', 'last_at': at(0, 8), 'last_body': 'Thank you, ma’am.', 'unread': 0, 'open_requests': 0},
+          {'student_id': 'st4', 'last_at': at(2), 'last_body': 'Please share the date sheet for the half yearly exams.', 'unread': 1, 'open_requests': 0},
+          {'student_id': 'st0', 'last_at': at(6), 'last_body': 'Aarav did very well in the maths test.', 'unread': 0, 'open_requests': 0},
+        ];
+    api.loadThread = (_) async => [
+          {'type': 'message', 'id': 'm1', 'body': 'Good morning ma’am, how is Isha doing in maths?', 'from_parent': true, 'author': '+919876543213', 'author_name': 'Rakesh Rani', 'author_role': 'father', 'created_at': at(1, 18)},
+          {'type': 'message', 'id': 'm2', 'body': 'She is doing well. She needs a little more practice with fractions.', 'from_parent': false, 'author': 'priya@example.com', 'author_name': 'Priya Sharma', 'author_role': 'teacher', 'created_at': at(1, 19)},
+          {'type': 'message', 'id': 'm3', 'body': 'Isha has a fever today, she will not come to school.', 'from_parent': true, 'author': '+919876543213', 'author_name': 'Rakesh Rani', 'author_role': 'father', 'created_at': at(0, 8)},
+          {'type': 'request', 'id': 'r1', 'kind': 'leave', 'status': 'open', 'leave_from': localDayPlus(0), 'leave_to': localDayPlus(1), 'subject': 'Leave for Isha', 'body': 'Fever since last night.', 'created_at': at(0, 9)},
+        ];
   });
 
   testWidgets('home (owner)', skip: !preview, (t) async {
@@ -214,7 +234,7 @@ void main() {
   testWidgets('notices (owner) and posting', skip: !preview, (t) async {
     final app = sample('owner');
     await shot(t, AppScope(state: app, child: const Shell()), 'notices-pre');
-    await t.tap(find.bySemanticsLabel('Notices'));
+    await t.tap(find.text('Notices'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/notices.png'));
     await t.tap(find.text('Post'));
@@ -226,5 +246,40 @@ void main() {
     final app = sample('owner');
     final n = (await api.listNotices('s1'))[1];
     await shot(t, LetterScreen(app: app, notice: n), 'letter');
+  });
+
+  testWidgets('homework (teacher) and giving it', skip: !preview, (t) async {
+    final app = sample('teacher')..classTeacherOf = [{'class': '4', 'section': 'A'}];
+    await shot(t, AppScope(state: app, child: const Shell()), 'homework-pre');
+    await t.tap(find.bySemanticsLabel('Academics'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Homework'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/homework.png'));
+    await t.tap(find.text('Give homework'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Only for some students?'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Myra Bansal'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/give-homework.png'));
+  });
+
+  testWidgets('messages (owner)', skip: !preview, (t) async {
+    final app = sample('owner');
+    await shot(t, AppScope(state: app, child: const Shell()), 'messages-pre');
+    await t.pump(const Duration(milliseconds: 50));
+    await t.tap(find.bySemanticsLabel(RegExp('^Messages')));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/messages.png'));
+    await t.tap(find.text('Isha Rani'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/chat.png'));
+    await t.pumpWidget(const SizedBox()); // stops the conversation's refresh timer
+  });
+
+  testWidgets('message parents (owner)', skip: !preview, (t) async {
+    final app = sample('owner');
+    await shot(t, BulkMessage(app: app), 'bulk');
   });
 }

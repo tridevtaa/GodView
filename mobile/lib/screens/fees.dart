@@ -6,6 +6,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/student_picker.dart';
 import 'student_fees.dart';
 
 // Fees at a glance: the session's totals, what came in today, and who has
@@ -48,14 +49,7 @@ class _FeesScreenState extends State<FeesScreen> {
   }
 
   Future<void> _pickAndCollect(AppState app) async {
-    final s = await showModalBottomSheet<Student>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: C.appBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(radiusTile))),
-      builder: (_) => _StudentPicker(app: app),
-    );
+    final s = await pickStudent(context, app, showDue: true);
     if (s != null && mounted) _open(app, s, collect: true);
   }
 
@@ -237,59 +231,3 @@ class _Stat extends StatelessWidget {
 }
 
 // Pick the student who's paying.
-class _StudentPicker extends StatefulWidget {
-  const _StudentPicker({required this.app});
-  final AppState app;
-
-  @override
-  State<_StudentPicker> createState() => _StudentPickerState();
-}
-
-class _StudentPickerState extends State<_StudentPicker> {
-  String query = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final q = query.trim().toLowerCase();
-    final matches = q.isEmpty
-        ? const <Student>[]
-        : (widget.app.students ?? const <Student>[])
-            .where((s) => s.status != 'left' && '${s.name} ${s.fatherName ?? ''} ${s.admissionNo ?? ''}'.toLowerCase().contains(q))
-            .take(30)
-            .toList();
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.8,
-        child: Column(children: [
-          const SizedBox(height: 10),
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: C.border, borderRadius: BorderRadius.circular(2))),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: TextField(
-              autofocus: true,
-              onChanged: (v) => setState(() => query = v),
-              decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: C.text3), hintText: 'Which student?'),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              children: [
-                for (final s in matches)
-                  ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                    leading: Photo(student: s, size: 40),
-                    title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text([widget.app.classText(s.klass, s.section), if (s.fatherName != null) s.fatherName!].join(' · ')),
-                    trailing: (s.fees?.dueNow ?? 0) > 0 ? Text(rupees(s.fees!.dueNow), style: const TextStyle(fontWeight: FontWeight.w600)) : null,
-                    onTap: () => Navigator.of(context).pop(s),
-                  ),
-              ],
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
-}

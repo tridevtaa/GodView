@@ -6,6 +6,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'messages.dart';
 import 'results.dart';
 import 'student_fees.dart';
 
@@ -90,6 +91,16 @@ class StudentProfile extends StatelessWidget {
                   Text(app.collectsFees ? 'Dues, payments and collect' : 'Dues and payments', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600)),
                   const Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
                 ]),
+              ]),
+            ),
+          ],
+          if (app.classroom) ...[
+            const SectionLabel('Messages'),
+            Tile(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(app: app, studentId: s.id))),
+              child: Row(children: [
+                Expanded(child: Text(app.writesMessages ? 'Message the parents' : 'Conversation with the parents', style: const TextStyle(fontWeight: FontWeight.w500))),
+                const Icon(Icons.chevron_right_rounded, color: C.text3),
               ]),
             ),
           ],

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -20,6 +22,7 @@ class AppState extends ChangeNotifier {
   List<Student>? students; // null until the first load
   Map<String, int> perms = {};
   List<DbRow> classTeacherOf = []; // teachers: classes they mark attendance for
+  int inboxCount = 0; // conversations with unread messages or open requests
   String? error;
   bool loading = false;
 
@@ -39,6 +42,13 @@ class AppState extends ChangeNotifier {
   // The principal and academic head: every class's results, read only.
   bool get reviewsResults => !writesResults && leads && level('results') >= 1;
   bool get seesResults => writesResults || reviewsResults;
+  // Principal, accountant and academic head: the whole school, read only.
+  bool get readsAll => role == 'principal' || role == 'accountant' || role == 'academic_head';
+  // Homework and parent chats (not the accountant or academic head).
+  bool get classroom => role != 'accountant' && role != 'academic_head';
+  // Teachers give homework; leads read it, as on the web.
+  bool get givesHomework => role == 'teacher';
+  bool get writesMessages => classroom && !readsAll;
   bool get seesNotices => level('notices') >= 1;
   bool get postsNotices => level('notices') >= 2;
   String get displayName =>
@@ -55,6 +65,7 @@ class AppState extends ChangeNotifier {
     grades = {};
     perms = {};
     classTeacherOf = [];
+    inboxCount = 0;
     students = null;
     notifyListeners();
     (await SharedPreferences.getInstance()).setString(_chosenKey, m.school.id);
@@ -75,6 +86,7 @@ class AppState extends ChangeNotifier {
       if (!leads && session != null) {
         classTeacherOf = await myClassTeacherOf(schoolId, session!.id, user.email ?? '').catchError((_) => <DbRow>[]);
       }
+      if (classroom) unawaited(refreshInbox());
       if (session == null) {
         students = [];
       } else {
@@ -91,6 +103,19 @@ class AppState extends ChangeNotifier {
     loading = false;
     notifyListeners();
   }
+
+  Future<void> refreshInbox([List<DbRow>? rows]) async {
+    try {
+      rows ??= await staffInbox(school.id);
+      final n = rows.where((t) => _int(t['unread']) > 0 || _int(t['open_requests']) > 0).length;
+      if (n != inboxCount) {
+        inboxCount = n;
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  static int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 
   // "Grade 5" for "5", or the school's own name for the grade.
   String gradeLabel(String code) => grades[code]?.label ?? (RegExp(r'^\d+$').hasMatch(code) ? 'Grade $code' : code);
