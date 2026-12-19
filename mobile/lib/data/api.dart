@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 
@@ -280,6 +282,128 @@ Map<String, Object?> deviceInfo() {
   };
 }
 
+// -------------------------------------------------------------- results ---
+
+// Every mark this session the caller can see, with who entered it.
+Future<List<DbRow>> _sessionResults(String sessionId) =>
+    _all(() => db.from('exam_results').select('id, student_id, exam, subject, marks, max_marks, entered_by, updated_by, updated_at').eq('session_id', sessionId).order('id'));
+
+// One test's marks (exam + subject), to fill the marks sheet.
+Future<List<DbRow>> _testResults(String sessionId, String exam, String subject) async =>
+    await db.from('exam_results').select('student_id, marks, max_marks').eq('session_id', sessionId).eq('exam', exam.trim()).eq('subject', subject.trim());
+
+Future<List<DbRow>> _studentResults(String studentId, String sessionId) async =>
+    await db.from('exam_results').select('*').eq('student_id', studentId).eq('session_id', sessionId).order('exam').order('subject');
+
+// marks: student id -> marks as typed. Blank (absent, not entered) is left
+// alone, as on the web.
+Future<void> saveClassResults(String schoolId, String sessionId, String exam, String subject, num maxMarks, Map<String, String> marks) async {
+  final list = [
+    for (final e in marks.entries)
+      if (e.value.trim().isNotEmpty)
+        {'school_id': schoolId, 'session_id': sessionId, 'student_id': e.key, 'exam': exam.trim(), 'subject': subject.trim(), 'marks': num.parse(e.value), 'max_marks': maxMarks},
+  ];
+  if (list.isEmpty) return;
+  await db.from('exam_results').upsert(list, onConflict: 'student_id,session_id,exam,subject');
+}
+
+// Staff names by email, for "entered by" and the like.
+final _names = <String, Map<String, String>>{};
+Future<Map<String, String>> _staffNames(String schoolId) async {
+  if (_names[schoolId] != null) return _names[schoolId]!;
+  final rows = await db.from('school_members').select('email, full_name').eq('school_id', schoolId);
+  return _names[schoolId] = {
+    for (final r in rows)
+      if ((r['full_name'] as String?)?.trim().isNotEmpty ?? false) r['email'] as String: (r['full_name'] as String).trim(),
+  };
+}
+
+// -------------------------------------------------------------- notices ---
+
+// Pinned first, then newest. The database decides which each person sees.
+Future<List<Notice>> _listNotices(String schoolId) async {
+  final rows = await db.from('notices').select('*').eq('school_id', schoolId).order('pinned', ascending: false).order('created_at', ascending: false).limit(100);
+  return rows.map(Notice.new).toList();
+}
+
+Future<Notice> postNotice(String schoolId, DbRow fields) async {
+  final saved = Notice(await db.from('notices').insert({'school_id': schoolId, ...fields}).select().single());
+  // Tell the school (push), without waiting.
+  unawaited(db.functions.invoke('push-message', body: {'notice': saved.id}).then((_) {}, onError: (_) {}));
+  return saved;
+}
+
+Future<Notice> updateNotice(String id, DbRow changes) async => Notice(await db.from('notices').update(changes).eq('id', id).select().single());
+
+Future<void> deleteNotice(Notice n) async {
+  await db.from('notices').delete().eq('id', n.id);
+  if (n.imagePath != null) await _quiet(db.storage.from(_noticeImages).remove([n.imagePath!]));
+}
+
+const _noticeImages = 'notice-images';
+const noticeImageDays = 30; // pictures go this long after posting
+
+String _uuid() {
+  final r = Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+// The picture comes already shrunk by the picker (1600 px, JPEG). Returns
+// its path in the school's folder.
+Future<String> uploadNoticeImage(String schoolId, Uint8List bytes, String name) async {
+  final ext = name.toLowerCase().split('.').last;
+  final (type, end) = switch (ext) {
+    'png' => ('image/png', 'png'),
+    'webp' => ('image/webp', 'webp'),
+    _ => ('image/jpeg', 'jpg'),
+  };
+  final path = '$schoolId/${_uuid()}.$end';
+  await db.storage.from(_noticeImages).uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type));
+  return path;
+}
+
+Future<void> removeNoticeImage(String? path) async {
+  if (path != null) await _quiet(db.storage.from(_noticeImages).remove([path]));
+}
+
+// Once a visit: the database takes expired pictures off their notices, and
+// the files go here (as the web does).
+final _tidied = <String>{};
+Future<void> clearExpiredNoticeImages(String schoolId) async {
+  if (!_tidied.add(schoolId)) return;
+  try {
+    final data = await db.rpc('take_expired_notice_images', params: {'school': schoolId});
+    final paths = [
+      for (final r in (data as List? ?? const []))
+        if (r is String) r else if (r is Map && r['take_expired_notice_images'] != null) '${r['take_expired_notice_images']}',
+    ];
+    if (paths.isNotEmpty) await db.storage.from(_noticeImages).remove(paths);
+  } catch (_) {}
+}
+
+final _noticeLinks = <String, String>{};
+Future<Map<String, String>> _noticeImageUrls(List<String> paths) async {
+  final missing = paths.where((p) => !_noticeLinks.containsKey(p)).toSet().toList();
+  if (missing.isNotEmpty) {
+    try {
+      final signed = await db.storage.from(_noticeImages).createSignedUrlsResult(missing, 60 * 60 * 24);
+      for (final s in signed.whereType<SignedUrlSuccess>()) {
+        _noticeLinks[s.path] = s.signedUrl;
+      }
+    } catch (_) {}
+  }
+  return {
+    for (final p in paths)
+      if (_noticeLinks[p] != null) p: _noticeLinks[p]!,
+  };
+}
+
+String? logoUrl(String? path) => path == null || path.isEmpty ? null : db.storage.from('school-logos').getPublicUrl(path);
+
 // Swappable so previews (test/preview_test.dart) can show sample data.
 Future<List<DbRow>> Function(String sessionId, String day) loadAttendance = _loadAttendance;
 Future<Set<String>> Function(String sessionId, String day) leaveOn = _leaveOn;
@@ -287,3 +411,9 @@ Future<List<DbRow>> Function(String sessionId, String day) attendanceOverview = 
 Future<DbRow?> Function(String sessionId) feeSessionSummary = _feeSessionSummary;
 Future<List<DbRow>> Function(String schoolId, String from, String to) feeCollection = _feeCollection;
 Future<(List<Due>, List<Payment>)> Function(String schoolId, String studentId) studentLedger = _studentLedger;
+Future<List<DbRow>> Function(String sessionId) sessionResults = _sessionResults;
+Future<List<DbRow>> Function(String sessionId, String exam, String subject) testResults = _testResults;
+Future<List<DbRow>> Function(String studentId, String sessionId) studentResults = _studentResults;
+Future<Map<String, String>> Function(String schoolId) staffNames = _staffNames;
+Future<List<Notice>> Function(String schoolId) listNotices = _listNotices;
+Future<Map<String, String>> Function(List<String> paths) noticeImageUrls = _noticeImageUrls;

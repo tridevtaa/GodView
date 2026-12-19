@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../data/app_state.dart';
 import '../theme.dart';
-import 'account.dart';
-import 'attendance.dart';
+import 'academics.dart';
 import 'fees.dart';
 import 'home.dart';
+import 'notices.dart';
 import 'students.dart';
 
 // The signed-in app: one screen per tab, and the floating tab bar the web
@@ -32,22 +32,22 @@ class _ShellState extends State<Shell> {
     ('home', Icons.home_outlined, Icons.home_rounded, 'Home'),
     ('students', Icons.school_outlined, Icons.school_rounded, 'Students'),
     ('fees', Icons.currency_rupee_rounded, Icons.currency_rupee_rounded, 'Fees'),
-    ('attendance', Icons.fact_check_outlined, Icons.fact_check_rounded, 'Attendance'),
-    ('account', Icons.person_outline_rounded, Icons.person_rounded, 'Account'),
+    ('academics', Icons.fact_check_outlined, Icons.fact_check_rounded, 'Academics'),
+    ('notices', Icons.campaign_outlined, Icons.campaign_rounded, 'Notices'),
   ];
 
   static Widget _screen(String k) => switch (k) {
         'students' => const StudentsScreen(),
         'fees' => const FeesScreen(),
-        'attendance' => const AttendanceScreen(),
-        'account' => const AccountScreen(),
+        'academics' => const AcademicsScreen(),
+        'notices' => const NoticesScreen(),
         _ => const HomeScreen(),
       };
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'attendance' => app.seesAttendance, _ => true }).toList();
+    final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'academics' => app.seesAttendance || app.seesResults, 'notices' => app.seesNotices, _ => true }).toList();
     final tab = tabs.indexWhere((t) => t.$1 == key).clamp(0, tabs.length - 1);
     return PopScope(
       canPop: tab == 0,

@@ -89,3 +89,56 @@ class ErrorNote extends StatelessWidget {
         ]),
       );
 }
+
+// A choice in a row of choices (a class, an exam, a filter).
+class PickChip extends StatelessWidget {
+  const PickChip({super.key, required this.label, required this.on, required this.onTap});
+  final String label;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: ChoiceChip(
+      label: Text(label),
+      selected: on,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      selectedColor: C.brandSoft,
+      labelStyle: TextStyle(fontFamily: 'Montserrat', fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? C.brand : C.text2, fontSize: 13),
+      side: BorderSide(color: on ? C.brand : C.border),
+      visualDensity: VisualDensity.compact,
+    ),
+  );
+}
+
+// A short coloured label (a status, a tag).
+class Pill extends StatelessWidget {
+  const Pill(this.text, {super.key, required this.color, required this.soft});
+  final String text;
+  final Color color;
+  final Color soft;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(999)),
+    child: Text(
+      text,
+      style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12),
+    ),
+  );
+}
+
+// Gentle text for an empty or not-yet-set-up screen.
+class EmptyNote extends StatelessWidget {
+  const EmptyNote(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Text(text, style: const TextStyle(color: C.text3, height: 1.4)),
+  );
+}

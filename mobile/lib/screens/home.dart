@@ -4,6 +4,7 @@ import '../data/app_state.dart';
 import '../data/format.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'account.dart';
 import 'shell.dart';
 
 // Home, kept calm: a greeting, then the few numbers worth a glance.
@@ -27,7 +28,23 @@ class HomeScreen extends StatelessWidget {
     final first = app.displayName.split(' ').first;
 
     return Scaffold(
-      appBar: AppBar(title: Text(app.school.name)),
+      appBar: AppBar(
+        title: Text(app.school.name),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton(
+              tooltip: 'Account',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const AccountScreen()))),
+              icon: CircleAvatar(
+                radius: 17,
+                backgroundColor: C.brandSoft,
+                child: Text(initials(app.displayName), style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: app.load,
         child: ListView(
