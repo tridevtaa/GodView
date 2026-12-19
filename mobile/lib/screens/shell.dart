@@ -5,7 +5,7 @@ import '../theme.dart';
 import 'academics.dart';
 import 'fees.dart';
 import 'home.dart';
-import 'notices.dart';
+import 'messages.dart';
 import 'students.dart';
 
 // The signed-in app: one screen per tab, and the floating tab bar the web
@@ -33,21 +33,21 @@ class _ShellState extends State<Shell> {
     ('students', Icons.school_outlined, Icons.school_rounded, 'Students'),
     ('fees', Icons.currency_rupee_rounded, Icons.currency_rupee_rounded, 'Fees'),
     ('academics', Icons.fact_check_outlined, Icons.fact_check_rounded, 'Academics'),
-    ('notices', Icons.campaign_outlined, Icons.campaign_rounded, 'Notices'),
+    ('messages', Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Messages'),
   ];
 
   static Widget _screen(String k) => switch (k) {
         'students' => const StudentsScreen(),
         'fees' => const FeesScreen(),
         'academics' => const AcademicsScreen(),
-        'notices' => const NoticesScreen(),
+        'messages' => const MessagesScreen(),
         _ => const HomeScreen(),
       };
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'academics' => app.seesAttendance || app.seesResults, 'notices' => app.seesNotices, _ => true }).toList();
+    final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'academics' => app.seesAttendance || app.seesResults || app.classroom, 'messages' => app.classroom, _ => true }).toList();
     final tab = tabs.indexWhere((t) => t.$1 == key).clamp(0, tabs.length - 1);
     return PopScope(
       canPop: tab == 0,
@@ -73,7 +73,7 @@ class _ShellState extends State<Shell> {
                     child: Semantics(
                       selected: tab == i,
                       button: true,
-                      label: tabs[i].$4,
+                      label: tabs[i].$1 == 'messages' && app.inboxCount > 0 ? '${tabs[i].$4}, ${app.inboxCount} unread' : tabs[i].$4,
                       child: InkResponse(
                         onTap: () => go(tabs[i].$1),
                         radius: 32,
@@ -82,11 +82,17 @@ class _ShellState extends State<Shell> {
                             duration: const Duration(milliseconds: 180),
                             width: 52,
                             height: 46,
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: tab == i ? C.brandSoft : Colors.transparent,
                               borderRadius: BorderRadius.circular(999),
                             ),
-                            child: Icon(tab == i ? tabs[i].$3 : tabs[i].$2, color: tab == i ? C.brand : C.text2, size: 25),
+                            child: Badge(
+                              isLabelVisible: tabs[i].$1 == 'messages' && app.inboxCount > 0,
+                              label: Text('${app.inboxCount}'),
+                              backgroundColor: C.danger,
+                              child: Icon(tab == i ? tabs[i].$3 : tabs[i].$2, color: tab == i ? C.brand : C.text2, size: 25),
+                            ),
                           ),
                         ),
                       ),

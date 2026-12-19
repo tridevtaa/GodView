@@ -404,6 +404,88 @@ Future<Map<String, String>> _noticeImageUrls(List<String> paths) async {
 
 String? logoUrl(String? path) => path == null || path.isEmpty ? null : db.storage.from('school-logos').getPublicUrl(path);
 
+// ------------------------------------------------------------- homework ---
+
+// Homework the signed-in staff member can see this session (their classes;
+// everything for leads), newest first, with who it's for when not the class.
+Future<List<DbRow>> _listHomework(String schoolId, String sessionId) async => await db
+    .from('homework')
+    .select('*, students:homework_students(student_id)')
+    .eq('school_id', schoolId)
+    .eq('session_id', sessionId)
+    .order('created_at', ascending: false)
+    .limit(300);
+
+// For a class (section null: every section), or only studentIds in it.
+Future<DbRow> addHomework(String schoolId, String sessionId,
+    {required String klass, String? section, String? subject, required String body, String? dueDate, List<String> studentIds = const []}) async {
+  final saved = await db
+      .from('homework')
+      .insert({
+        'school_id': schoolId,
+        'session_id': sessionId,
+        'class': klass,
+        'section': (section ?? '').isEmpty ? null : section,
+        'subject': (subject ?? '').trim().isEmpty ? null : subject!.trim(),
+        'body': body.trim(),
+        'due_date': dueDate,
+      })
+      .select()
+      .single();
+  if (studentIds.isNotEmpty) {
+    try {
+      await db.from('homework_students').insert([for (final id in studentIds) {'homework_id': saved['id'], 'student_id': id, 'school_id': schoolId}]);
+    } catch (_) {
+      await _quiet(db.from('homework').delete().eq('id', saved['id'])); // don't leave it set for the whole class
+      rethrow;
+    }
+  }
+  return {...saved, 'students': [for (final id in studentIds) {'student_id': id}]};
+}
+
+Future<void> deleteHomework(String id) async => await db.from('homework').delete().eq('id', id);
+
+// ------------------------------------------------------------- messages ---
+
+// Every conversation the staff member can see, newest first, with unread
+// parent messages and open requests.
+Future<List<DbRow>> _staffInbox(String schoolId) async =>
+    List<DbRow>.from(((await db.rpc('staff_inbox', params: {'school': schoolId})) as List).map((r) => Map<String, dynamic>.from(r as Map)));
+
+// One child's conversation: messages and leave or certificate requests,
+// oldest first.
+Future<List<DbRow>> _loadThread(String studentId) async {
+  final got = await Future.wait([
+    db.from('messages').select('*').eq('student_id', studentId).order('created_at', ascending: false).limit(300),
+    db.from('parent_requests').select('*').eq('student_id', studentId).order('created_at', ascending: false).limit(100),
+  ]);
+  return [
+    for (final m in got[0]) {...m, 'type': 'message'},
+    for (final r in got[1]) {...r, 'type': 'request'},
+  ]..sort((a, b) => '${a['created_at']}'.compareTo('${b['created_at']}'));
+}
+
+Future<DbRow> sendMessage(String studentId, String body) async {
+  final saved = Map<String, dynamic>.from(await db.rpc('send_message', params: {'student': studentId, 'p_body': body}) as Map);
+  // Tell the parents (push), without waiting.
+  unawaited(db.functions.invoke('push-message', body: {'message': saved['id']}).then((_) {}, onError: (_) {}));
+  return {...saved, 'type': 'message'};
+}
+
+Future<void> markThreadRead(String studentId) async => await db.rpc('mark_thread_read', params: {'student': studentId});
+
+Future<void> answerRequest(String id, String status, String me) async => await db
+    .from('parent_requests')
+    .update({'status': status, 'response': null, 'handled_by': me, 'handled_at': DateTime.now().toUtc().toIso8601String()})
+    .eq('id', id);
+
+// Owners and admins: one message into many children's conversations; the
+// server tells the parents once.
+Future<void> sendBulkMessage(String schoolId, List<String> studentIds, String body) async {
+  final batch = await db.rpc('send_bulk_message', params: {'p_school': schoolId, 'p_students': studentIds, 'p_body': body});
+  unawaited(db.functions.invoke('push-message', body: {'batch': batch}).then((_) {}, onError: (_) {}));
+}
+
 // Swappable so previews (test/preview_test.dart) can show sample data.
 Future<List<DbRow>> Function(String sessionId, String day) loadAttendance = _loadAttendance;
 Future<Set<String>> Function(String sessionId, String day) leaveOn = _leaveOn;
@@ -417,3 +499,6 @@ Future<List<DbRow>> Function(String studentId, String sessionId) studentResults 
 Future<Map<String, String>> Function(String schoolId) staffNames = _staffNames;
 Future<List<Notice>> Function(String schoolId) listNotices = _listNotices;
 Future<Map<String, String>> Function(List<String> paths) noticeImageUrls = _noticeImageUrls;
+Future<List<DbRow>> Function(String schoolId, String sessionId) listHomework = _listHomework;
+Future<List<DbRow>> Function(String schoolId) staffInbox = _staffInbox;
+Future<List<DbRow>> Function(String studentId) loadThread = _loadThread;

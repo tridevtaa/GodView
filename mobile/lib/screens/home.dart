@@ -4,7 +4,10 @@ import '../data/app_state.dart';
 import '../data/format.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../data/api.dart';
+import '../data/models.dart';
 import 'account.dart';
+import 'notices.dart';
 import 'shell.dart';
 
 // Home, kept calm: a greeting, then the few numbers worth a glance.
@@ -83,6 +86,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ],
             ]),
+            if (app.seesNotices) ...[const SizedBox(height: 12), _LatestNotices(key: ValueKey(app.school.id), app: app)],
           ],
         ),
       ),
@@ -112,6 +116,74 @@ class _Stat extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: subColor ?? C.text3)),
+      ]),
+    );
+  }
+}
+
+// The newest notices (pinned first), with the way to the noticeboard.
+class _LatestNotices extends StatefulWidget {
+  const _LatestNotices({super.key, required this.app});
+  final AppState app;
+
+  @override
+  State<_LatestNotices> createState() => _LatestNoticesState();
+}
+
+class _LatestNoticesState extends State<_LatestNotices> {
+  List<Notice>? notices;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final got = await listNotices(widget.app.school.id);
+      if (mounted) setState(() => notices = got);
+    } catch (_) {
+      if (mounted) setState(() => notices = const []);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = widget.app;
+    final top = (notices ?? const <Notice>[]).take(3).toList();
+    return Tile(
+      onTap: () async {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
+        _load();
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.campaign_outlined, size: 20, color: C.brand),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('Notices', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+          Text(app.postsNotices ? 'See all or post' : 'See all', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),
+          const Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
+        ]),
+        if (notices != null && top.isEmpty)
+          const Padding(padding: EdgeInsets.only(top: 10), child: Text('Nothing posted yet.', style: TextStyle(color: C.text3))),
+        for (final n in top)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 24,
+                height: 20,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Icon(n.pinned ? Icons.push_pin_rounded : Icons.circle, size: n.pinned ? 15 : 7, color: n.pinned ? C.brand : C.text3),
+                ),
+              ),
+              Expanded(child: Text(n.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, height: 1.3))),
+              const SizedBox(width: 10),
+              Text(noticeWhen(n.createdAt), style: const TextStyle(fontSize: 12.5, color: C.text3)),
+            ]),
+          ),
       ]),
     );
   }
