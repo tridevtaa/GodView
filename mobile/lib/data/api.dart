@@ -1,0 +1,289 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart' show WidgetsBinding;
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'format.dart';
+import 'models.dart';
+
+// Reads the same tables and database functions as the web app's
+// frontend/src/data/api.js. The database's rules decide what each role sees.
+
+SupabaseClient get db => Supabase.instance.client;
+
+const _page = 1000; // PostgREST returns at most this many rows per request
+
+Future<List<DbRow>> _all(PostgrestTransformBuilder<List<DbRow>> Function() build) async {
+  final rows = <DbRow>[];
+  for (var from = 0;; from += _page) {
+    final data = await build().range(from, from + _page - 1);
+    rows.addAll(data);
+    if (data.length < _page) return rows;
+  }
+}
+
+// Oldest school first: someone in two schools opens their original one
+// until they switch.
+Future<List<Membership>> listMemberships(String email) async {
+  final rows = await db.from('school_members').select('role, full_name, school:schools(*)').eq('email', email.toLowerCase());
+  final list = rows
+      .where((r) => r['school'] != null)
+      .map((r) => Membership(role: r['role'] as String, fullName: r['full_name'] as String?, school: School(Map<String, dynamic>.from(r['school'] as Map))))
+      .toList();
+  list.sort((a, b) => '${a.school.raw['created_at']}'.compareTo('${b.school.raw['created_at']}'));
+  return list;
+}
+
+// Newest first; the current one is the session today falls in.
+Future<List<AcademicSession>> listSessions(String schoolId) async {
+  final rows = await db.from('academic_sessions').select('id, name, starts_on, ends_on').eq('school_id', schoolId);
+  return rows.map(AcademicSession.new).toList()..sort((a, b) => b.name.compareTo(a.name));
+}
+
+AcademicSession? currentSession(List<AcademicSession> sessions) {
+  final today = localDay();
+  for (final s in sessions) {
+    if (s.startsOn != null && s.endsOn != null && s.startsOn!.compareTo(today) <= 0 && today.compareTo(s.endsOn!) <= 0) return s;
+  }
+  return sessions.isEmpty ? null : sessions.first;
+}
+
+Future<List<Grade>> listGrades(String schoolId) async {
+  final rows = await db.from('school_grades').select('*').eq('school_id', schoolId).order('sort').order('code');
+  return rows.map((r) => Grade('${r['code']}', '${r['label'] ?? r['code']}', (r['sort'] as num?) ?? 0)).toList();
+}
+
+Future<T?> _quiet<T>(Future<T> f) => f.then<T?>((v) => v).catchError((_) => null);
+
+// Students enrolled in a session, with that session's class and fee totals.
+// Office roles use two fast database functions (one access check for the
+// whole list); teachers fall back to the normal reads, checked row by row.
+Future<List<Student>> loadStudents(String schoolId, String sessionId) async {
+  final fast = await Future.wait([
+    _quiet(db.rpc('session_students', params: {'session': sessionId})),
+    _quiet(db.rpc('session_fee_totals', params: {'session': sessionId})),
+  ]);
+  List<DbRow> rows(Object? v) => v is List ? v.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <DbRow>[];
+  var enrolments = rows(fast[0]);
+  var dues = rows(fast[1]);
+  if (enrolments.isEmpty) {
+    enrolments = await _all(() => db
+        .from('student_enrolments')
+        .select('class, section, stream, roll_no, status, student:students(*, private:student_private(*))')
+        .eq('school_id', schoolId)
+        .eq('session_id', sessionId)
+        .order('student_id'));
+  }
+  if (dues.isEmpty) {
+    // Optional: when fees can't be read, students still load.
+    dues = await _quiet(_all(() => db
+            .from('fee_student_totals')
+            .select('student_id, billed, paid, balance, due_now, next_due_date')
+            .eq('school_id', schoolId)
+            .eq('session_id', sessionId)
+            .order('student_id'))) ??
+        [];
+  }
+  final duesBy = {for (final d in dues) d['student_id']: d};
+  return enrolments
+      .where((e) => e['student'] != null)
+      .map((e) {
+        final s = Map<String, dynamic>.from(e['student'] as Map);
+        return Student(s, e, duesBy[s['id']]);
+      })
+      .toList();
+}
+
+// Signed links to uploaded photos, kept for the life of the app so the same
+// link keeps hitting the image cache.
+const _photoBucket = 'photos';
+const _signedFor = 60 * 60 * 12; // seconds
+final _signed = <String, (String, DateTime)>{};
+
+Future<void> addPhotoLinks(List<Student> people) async {
+  final now = DateTime.now();
+  final missing = <String>{};
+  for (final p in people) {
+    final path = p.photoPath;
+    if (path == null) continue;
+    final hit = _signed[path];
+    if (hit != null && hit.$2.difference(now).inHours >= 3) {
+      p.photoSrc = hit.$1;
+    } else {
+      missing.add(path);
+    }
+  }
+  final list = missing.toList();
+  for (var i = 0; i < list.length; i += 500) {
+    try {
+      final signed = await db.storage.from(_photoBucket).createSignedUrlsResult(list.sublist(i, (i + 500).clamp(0, list.length)), _signedFor);
+      for (final s in signed.whereType<SignedUrlSuccess>()) {
+        _signed[s.path] = (s.signedUrl, now.add(const Duration(seconds: _signedFor)));
+      }
+    } catch (_) {
+      // Photos are extra: initials show instead.
+    }
+  }
+  for (final p in people) {
+    final hit = p.photoPath == null ? null : _signed[p.photoPath];
+    if (hit != null) p.photoSrc = hit.$1;
+  }
+}
+
+// ---------------------------------------------------------- permissions ---
+
+// Off (0), View (1) or Edit (2) per area, as the owner set them (the
+// database enforces them; the app only shows what each person can use).
+const areas = ['fees', 'admissions', 'certificates', 'transport', 'staff', 'students', 'attendance', 'results', 'notices', 'assistant'];
+
+int defaultLevel(String role, String area) {
+  if (role == 'owner' || role == 'admin') return 2;
+  const byRole = {
+    'principal': {'notices': 2, 'assistant': 2, 'admissions': 1, 'staff': 1, 'students': 1, 'attendance': 1, 'results': 1},
+    'accountant': {'fees': 2, 'transport': 1, 'students': 1, 'notices': 1},
+    'academic_head': {'results': 1, 'notices': 1},
+    'teacher': {'attendance': 2, 'results': 2, 'notices': 2},
+  };
+  return byRole[role]?[area] ?? 0;
+}
+
+Future<Map<String, int>> myPermissions(String schoolId, String role) async {
+  final levels = {for (final a in areas) a: defaultLevel(role, a)};
+  try {
+    final data = await db.rpc('my_permissions', params: {'p_school': schoolId});
+    if (data is Map) data.forEach((k, v) => levels['$k'] = (v as num?)?.toInt() ?? 0);
+  } catch (_) {
+    // The role's defaults until the settings load.
+  }
+  return levels;
+}
+
+// The classes this teacher is class teacher of this session.
+Future<List<DbRow>> myClassTeacherOf(String schoolId, String sessionId, String email) async {
+  final rows = await db.from('teacher_classes').select('class, section, is_class_teacher').eq('school_id', schoolId).eq('session_id', sessionId).eq('email', email.toLowerCase());
+  return rows.where((r) => r['is_class_teacher'] == true).toList();
+}
+
+// ----------------------------------------------------------- attendance ---
+
+// Marks already saved for a day (the caller's students only).
+Future<List<DbRow>> _loadAttendance(String sessionId, String day) =>
+    _all(() => db.from('attendance').select('student_id, status, marked_by, marked_at').eq('session_id', sessionId).eq('day', day).order('student_id'));
+
+// Replaces any earlier mark for the day.
+Future<void> saveAttendance(String schoolId, String sessionId, String day, Map<String, String> marks) async {
+  if (marks.isEmpty) return;
+  await db.from('attendance').upsert(
+    [for (final e in marks.entries) {'student_id': e.key, 'status': e.value, 'day': day, 'school_id': schoolId, 'session_id': sessionId}],
+    onConflict: 'student_id,day',
+  );
+}
+
+// Students with an approved leave covering the day.
+Future<Set<String>> _leaveOn(String sessionId, String day) async {
+  try {
+    final rows = await db.rpc('leave_on', params: {'session': sessionId, 'p_day': day});
+    return {for (final r in (rows as List? ?? const [])) '${(r as Map)['student_id']}'};
+  } catch (_) {
+    return {};
+  }
+}
+
+// Leads: each class's marks for the day.
+Future<List<DbRow>> _attendanceOverview(String sessionId, String day) async {
+  final rows = await db.rpc('attendance_overview', params: {'session': sessionId, 'p_day': day});
+  return [for (final r in (rows as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
+}
+
+// ----------------------------------------------------------------- fees ---
+
+Future<DbRow?> _feeSessionSummary(String sessionId) async {
+  final rows = await db.rpc('fee_session_summary', params: {'session': sessionId});
+  final list = rows as List? ?? const [];
+  return list.isEmpty ? null : Map<String, dynamic>.from(list.first as Map);
+}
+
+// Payments received between two days, newest first.
+Future<List<DbRow>> _feeCollection(String schoolId, String from, String to) => _all(() => db
+    .from('fee_payments')
+    .select('id, student_id, amount, method, reference, paid_on, receipt_no, received_by, student:students(name, admission_no)')
+    .eq('school_id', schoolId)
+    .eq('status', 'success')
+    .gte('paid_on', from)
+    .lte('paid_on', to)
+    .order('paid_on', ascending: false)
+    .order('receipt_no', ascending: false));
+
+final _heads = <String, Map<String, String>>{};
+
+Future<Map<String, String>> feeHeadNames(String schoolId) async {
+  if (_heads[schoolId] case final hit?) return hit;
+  final rows = await db.from('fee_heads').select('id, name').eq('school_id', schoolId);
+  return _heads[schoolId] = {for (final r in rows) '${r['id']}': '${r['name']}'};
+}
+
+// Every due and payment for one student (all sessions).
+Future<(List<Due>, List<Payment>)> _studentLedger(String schoolId, String studentId) async {
+  final results = await Future.wait([
+    _all(() => db.from('fee_invoice_balances').select('*').eq('student_id', studentId).order('due_date')),
+    _all(() => db.from('fee_payments').select('*').eq('student_id', studentId).order('paid_on', ascending: false)),
+    feeHeadNames(schoolId),
+  ]);
+  final heads = results[2] as Map<String, String>;
+  final dues = (results[0] as List<DbRow>).map((d) => Due(d, heads['${d['head_id']}'] ?? 'Fee')).toList()..sort(Due.payOrder);
+  final payments = (results[1] as List<DbRow>).map(Payment.new).toList();
+  return (dues, payments);
+}
+
+// Records a payment; returns the receipt number. dues: the dues being paid
+// for, paid first (else the oldest first). The device details go to the
+// owner's payment log, as from the web app.
+Future<String?> recordPayment(
+  String studentId, {
+  required num amount,
+  required String method,
+  String? reference,
+  required String paidOn,
+  String? note,
+  required String collectedBy,
+  List<String> dues = const [],
+}) async {
+  final rows = await db.rpc('record_payment', params: {
+    'p_student': studentId,
+    'p_amount': amount,
+    'p_method': method,
+    'p_reference': (reference ?? '').trim().isEmpty ? null : reference!.trim(),
+    'p_paid_on': paidOn,
+    'p_note': (note ?? '').trim().isEmpty ? null : note!.trim(),
+    'p_collected_by': collectedBy.trim(),
+    'p_device': deviceInfo(),
+    if (dues.isNotEmpty) 'p_dues': dues,
+  });
+  final list = rows as List? ?? const [];
+  return list.isEmpty ? null : '${(list.first as Map)['receipt_no']}';
+}
+
+Map<String, Object?> deviceInfo() {
+  final view = WidgetsBinding.instance.platformDispatcher.views.firstOrNull;
+  final size = view == null ? null : view.physicalSize / view.devicePixelRatio;
+  return {
+    'app': '${Platform.operatingSystem} app (flutter)',
+    'platform': '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+    'mobile': Platform.isAndroid || Platform.isIOS,
+    'screen': size == null ? null : '${size.width.round()}x${size.height.round()}',
+    'pixel_ratio': view?.devicePixelRatio,
+    'language': Platform.localeName,
+    'time_zone': DateTime.now().timeZoneName,
+    'local_time': DateTime.now().toString(),
+  };
+}
+
+// Swappable so previews (test/preview_test.dart) can show sample data.
+Future<List<DbRow>> Function(String sessionId, String day) loadAttendance = _loadAttendance;
+Future<Set<String>> Function(String sessionId, String day) leaveOn = _leaveOn;
+Future<List<DbRow>> Function(String sessionId, String day) attendanceOverview = _attendanceOverview;
+Future<DbRow?> Function(String sessionId) feeSessionSummary = _feeSessionSummary;
+Future<List<DbRow>> Function(String schoolId, String from, String to) feeCollection = _feeCollection;
+Future<(List<Due>, List<Payment>)> Function(String schoolId, String studentId) studentLedger = _studentLedger;
