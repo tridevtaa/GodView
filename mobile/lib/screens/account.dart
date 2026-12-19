@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/api.dart';
+import '../push.dart';
 import '../data/app_state.dart';
 import '../data/format.dart';
 import '../theme.dart';
@@ -50,7 +50,7 @@ class AccountScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 24),
-          OutlinedButton(onPressed: () => db.auth.signOut(), child: const Text('Sign out')),
+          OutlinedButton(onPressed: signOut, child: const Text('Sign out')),
         ],
       ),
     );

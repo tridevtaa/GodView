@@ -1,0 +1,97 @@
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/api.dart';
+import '../data/models.dart';
+import 'parent_api.dart';
+
+// What a signed-in parent's screens share: their phone, their children,
+// which child is open, and what's new for each (the red counts).
+class ParentState extends ChangeNotifier {
+  ParentState({required String phone}) : me = toIndian(phone);
+
+  final String me; // +91…, how their messages are signed
+  List<Child>? children; // null until loaded
+  String? childId;
+  Map<String, Grade> grades = {};
+  String? error;
+  // "<child>:<section>" -> (unread, seen_at), from the database.
+  Map<String, (int, String?)> unread = {};
+  // When each section was last seen before this visit, to mark items New.
+  final _since = <String, String?>{};
+
+  Child? get child => children?.where((c) => c.id == childId).firstOrNull;
+
+  static const _childKey = 'godview.child';
+
+  Future<void> load() async {
+    error = null;
+    notifyListeners();
+    try {
+      final kids = await parentFamily();
+      if (kids.isNotEmpty) {
+        // The school's own grade names ("KG 1", "Class 5"…), best effort.
+        final g = await listGrades(kids.first.schoolId).catchError((_) => <Grade>[]);
+        grades = {for (final x in g) x.code: x};
+      }
+      final kept = (await SharedPreferences.getInstance()).getString(_childKey);
+      children = kids;
+      childId = kids.any((k) => k.id == (childId ?? kept)) ? (childId ?? kept) : kids.firstOrNull?.id;
+    } catch (_) {
+      error = 'Couldn’t load your children’s details. Check your internet and try again.';
+    }
+    notifyListeners();
+    await loadUnread();
+  }
+
+  Future<void> loadUnread() async {
+    try {
+      final rows = await parentUnread();
+      unread = {for (final r in rows) '${r['student_id']}:${r['section']}': ((r['unread'] as num?)?.toInt() ?? int.tryParse('${r['unread']}') ?? 0, r['seen_at'] as String?)};
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  void pick(String id) {
+    if (id == childId) return;
+    childId = id;
+    notifyListeners();
+    SharedPreferences.getInstance().then((p) => p.setString(_childKey, id));
+  }
+
+  int count(String section, [String? id]) => unread['${id ?? childId}:$section']?.$1 ?? 0;
+  int total(String id) => ['fees', 'results', 'homework', 'datesheet', 'inbox', 'notices'].fold(0, (t, s) => t + count(s, id));
+
+  // Opening a section marks it seen; the time before is kept to show New.
+  void enter(String section) {
+    final id = childId;
+    if (id == null) return;
+    final key = '$id:$section';
+    final was = unread[key];
+    _since.putIfAbsent(key, () => was?.$2);
+    if (was == null || (was.$1 == 0 && was.$2 != null)) return;
+    unread = {...unread, key: (0, DateTime.now().toUtc().toIso8601String())};
+    notifyListeners();
+    markParentSeen(id, section).catchError((_) {});
+  }
+
+  // Newer than the parent's last visit to this section (never on a first
+  // visit, when everything would be new).
+  bool isNew(String section, Object? when) {
+    final since = _since['$childId:$section'];
+    return when != null && since != null && '$when'.compareTo(since) > 0;
+  }
+
+  String gradeLabel(String code) => grades[code]?.label ?? (RegExp(r'^\d+$').hasMatch(code) ? 'Grade $code' : code);
+  String classText(Child c) {
+    final s = c.student;
+    if (s.klass.isEmpty) return '';
+    return s.section == null ? gradeLabel(s.klass) : '${gradeLabel(s.klass)} · ${s.section}';
+  }
+}
+
+class ParentScope extends InheritedNotifier<ParentState> {
+  const ParentScope({super.key, required ParentState state, required super.child}) : super(notifier: state);
+
+  static ParentState of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ParentScope>()!.notifier!;
+}

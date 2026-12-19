@@ -767,16 +767,20 @@ class _StudentResultsState extends State<StudentResults> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                for (final e in byExam.entries) ...[SectionLabel(e.key), _ExamCard(rows: e.value..sort((a, b) => '${a['subject']}'.compareTo('${b['subject']}')))],
+                for (final e in byExam.entries) ...[SectionLabel(e.key), ExamCard(rows: e.value..sort((a, b) => '${a['subject']}'.compareTo('${b['subject']}')))],
               ],
             ),
     );
   }
 }
 
-class _ExamCard extends StatelessWidget {
-  const _ExamCard({required this.rows});
+// One exam: the total and percentage, then each subject (with its grade
+// and the teacher's remark when there is one). isNew: marks changed since
+// a parent last looked.
+class ExamCard extends StatelessWidget {
+  const ExamCard({super.key, required this.rows, this.isNew});
   final List<DbRow> rows;
+  final bool Function(DbRow)? isNew;
 
   @override
   Widget build(BuildContext context) {
@@ -787,6 +791,7 @@ class _ExamCard extends StatelessWidget {
     return Tile(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (max > 0)
             Padding(
@@ -807,8 +812,22 @@ class _ExamCard extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text('${r['subject']}', style: const TextStyle(fontWeight: FontWeight.w500)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(child: Text('${r['subject']}', style: const TextStyle(fontWeight: FontWeight.w500))),
+                            if (isNew?.call(r) ?? false) ...[const SizedBox(width: 6), const Pill('New', color: C.danger, soft: C.dangerSoft)],
+                          ],
+                        ),
+                        if ('${r['remarks'] ?? ''}'.trim().isNotEmpty)
+                          Text('${r['remarks']}', style: const TextStyle(color: C.text3, fontSize: 12.5)),
+                      ],
+                    ),
                   ),
+                  if ('${r['grade'] ?? ''}'.trim().isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(right: 10), child: Text('${r['grade']}', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w700))),
                   Text(
                     r['marks'] == null ? 'Not entered' : '${_num(r['marks'] as num)}${r['max_marks'] == null ? '' : ' / ${_num(r['max_marks'] as num)}'}',
                     style: TextStyle(color: r['marks'] == null ? C.text3 : C.text, fontWeight: FontWeight.w600),
