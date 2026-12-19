@@ -18976,9 +18976,16 @@ button.class-face:hover {
 
   .ig-side .ig-bio,
   .ig-side .ig-stats,
-  .ig-side .ig-actions,
-  .ig-side .ig-incharge {
+  .ig-side .ig-actions {
     flex-basis: 100%;
+  }
+
+  /* The class teacher stamp gets its own row too, but stays a 78px circle
+     in the middle of it: the side margins fill the row, so the photo
+     inside isn't stretched to the card's width. */
+  .ig-side .ig-incharge {
+    flex: 0 0 78px;
+    margin: 0 calc(50% - 39px);
   }
 }
 
