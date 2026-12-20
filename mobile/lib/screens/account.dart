@@ -5,6 +5,7 @@ import '../data/app_state.dart';
 import '../push.dart';
 import '../data/format.dart';
 import '../theme.dart';
+import '../widgets/accent_picker.dart';
 import '../widgets/common.dart';
 
 // Who's signed in, which school is open (switch when in more than one), the
@@ -60,98 +61,21 @@ class AccountScreen extends StatelessWidget {
               ],
             ),
           ),
-          if (app.role == 'owner') ...[const SectionLabel('App colour'), const Tile(child: _AccentPicker())],
+          const SectionLabel('App colour'),
+          Tile(
+            child: AccentPicker(
+              saveForSchool: app.role != 'owner'
+                  ? null
+                  : (k) async {
+                      await setThemeColor(app.school.id, k);
+                      app.school.raw['theme_color'] = k;
+                    },
+            ),
+          ),
           const SizedBox(height: 24),
           OutlinedButton(onPressed: signOut, child: const Text('Sign out')),
         ],
       ),
-    );
-  }
-}
-
-// The school's colour, for everyone at the school: tap one to see it at once.
-class _AccentPicker extends StatefulWidget {
-  const _AccentPicker();
-
-  @override
-  State<_AccentPicker> createState() => _AccentPickerState();
-}
-
-class _AccentPickerState extends State<_AccentPicker> {
-  bool saving = false;
-
-  Future<void> _pick(AppState app, Accent a) async {
-    final was = accent.value;
-    if (a == was || saving) return;
-    useAccent(a.key);
-    setState(() => saving = true);
-    try {
-      await setThemeColor(app.school.id, a.key);
-      app.school.raw['theme_color'] = a.key;
-    } catch (_) {
-      useAccent(was.key);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn’t save the colour. Check your internet and try again.')));
-    }
-    if (mounted) setState(() => saving = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('Buttons, the tab bar and the main cards take this colour, for everyone at your school.', style: TextStyle(color: C.text3, fontSize: 13)),
-        const SizedBox(height: 16),
-        LayoutBuilder(
-          builder: (context, box) => Wrap(
-            spacing: 0,
-            runSpacing: 14,
-            children: [
-              for (final a in accents)
-                SizedBox(
-                  width: box.maxWidth / 4,
-                  child: Semantics(
-                    button: true,
-                    selected: a == accent.value,
-                    label: '${a.name} colour',
-                    child: GestureDetector(
-                      onTap: () => _pick(app, a),
-                      child: Column(
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            width: 48,
-                            height: 48,
-                            padding: EdgeInsets.all(a == accent.value ? 3 : 0),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(color: a == accent.value ? a.main : Colors.transparent, width: 2),
-                            ),
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [a.light, a.main, a.deep]),
-                                boxShadow: [BoxShadow(color: a.main.withValues(alpha: 0.35), blurRadius: 10, offset: const Offset(0, 4), spreadRadius: -3)],
-                              ),
-                              child: a == accent.value ? const Center(child: Icon(Icons.check_rounded, color: Colors.white, size: 20)) : null,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            a.name,
-                            style: TextStyle(fontSize: 12, fontWeight: a == accent.value ? FontWeight.w700 : FontWeight.w500, color: a == accent.value ? C.text : C.text2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

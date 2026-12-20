@@ -55,17 +55,38 @@ Accent accentFor(String? key) => accents.firstWhere((a) => a.key == key, orElse:
 // The colour in use. Changing it repaints the whole app (see main.dart).
 final accent = ValueNotifier<Accent>(accents.first);
 
-const _accentKey = 'godview.accent';
+const _accentKey = 'godview.accent', _mineKey = 'godview.accent.mine';
+String _school = accents.first.key;
+String? _mine;
 
-// The last school's colour, so the app opens in it before anything loads.
-Future<void> loadAccent() async => accent.value = accentFor((await SharedPreferences.getInstance()).getString(_accentKey));
+// The school's colour (owners set it), which anyone can swap for their own.
+Accent get schoolAccent => accentFor(_school);
 
-// Switch to a school's colour (its theme_color), and remember it.
+void _apply() {
+  final a = accentFor(_mine ?? _school);
+  if (a != accent.value) accent.value = a;
+}
+
+// The last colours used, so the app opens in them before anything loads.
+Future<void> loadAccent() async {
+  final p = await SharedPreferences.getInstance();
+  _school = accentFor(p.getString(_accentKey)).key;
+  _mine = p.getString(_mineKey);
+  _apply();
+}
+
+// Follow a school's colour (its theme_color), and remember it.
 void useAccent(String? key) {
-  final a = accentFor(key);
-  if (a == accent.value) return;
-  accent.value = a;
-  SharedPreferences.getInstance().then((p) => p.setString(_accentKey, a.key));
+  _school = accentFor(key).key;
+  SharedPreferences.getInstance().then((p) => p.setString(_accentKey, _school));
+  _apply();
+}
+
+// This person's own colour, on this phone. Null, or the school's colour, follows the school again.
+void useMyAccent(String? key) {
+  _mine = key == null || accentFor(key) == schoolAccent ? null : accentFor(key).key;
+  SharedPreferences.getInstance().then((p) => _mine == null ? p.remove(_mineKey) : p.setString(_mineKey, _mine!));
+  _apply();
 }
 
 const radiusTile = 22.0;

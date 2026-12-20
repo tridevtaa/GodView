@@ -59,6 +59,8 @@ class _AuthGateState extends State<AuthGate> {
       current = null;
       app = null;
       parent = null;
+      // Close any page left open on top (Account, More), so the sign-in screen shows.
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
       return setState(() => status = _Status.signedOut);
     }
     if (current == u.id) return;

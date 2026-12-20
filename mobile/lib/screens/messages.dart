@@ -23,6 +23,7 @@ const _roles = {
   'principal': 'Principal',
   'accountant': 'Office',
   'academic_head': 'Academic head',
+  'receptionist': 'Office',
   'teacher': 'Teacher',
   'father': 'Father',
   'mother': 'Mother',

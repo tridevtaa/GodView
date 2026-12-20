@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
+import '../widgets/home_extras.dart';
 import 'parent_api.dart';
 import 'parent_app.dart';
 import 'parent_more.dart';
@@ -63,6 +64,7 @@ class _HomeBodyState extends State<_HomeBody> {
   List<Notice>? notices;
   List<DbRow>? exams;
   List<CalItem>? calendar;
+  List<DbRow>? results;
   bool feesFailed = false;
 
   Child get child => widget.child;
@@ -81,11 +83,69 @@ class _HomeBodyState extends State<_HomeBody> {
       listNotices(child.schoolId).then((r) => _set(() => notices = r), onError: (_) => _set(() => notices = const [])),
       childDatesheet(child.id).then((r) => _set(() => exams = r), onError: (_) => _set(() => exams = const [])),
       loadCalendar(child.schoolId).then((r) => _set(() => calendar = r), onError: (_) => _set(() => calendar = const [])),
+      (child.sessionId == null ? Future.value(<DbRow>[]) : studentResults(child.id, child.sessionId!))
+          .then((r) => _set(() => results = r), onError: (_) => _set(() => results = const [])),
     ]);
   }
 
   void _set(VoidCallback f) {
     if (mounted) setState(f);
+  }
+
+  // What's new for this child, newest kinds first; the strip over the film.
+  List<AlertItem> _alerts(ParentState st, DbRow? next, String today) {
+    void go(String tab) => ParentShell.goTo(context, tab);
+    final fees = dues == null ? null : FeeView(dues!, today);
+    final out = <AlertItem>[
+      if (st.count('inbox') > 0)
+        AlertItem(pic: 'speech-balloon', bold: st.count('inbox') == 1 ? '1 new message' : '${st.count('inbox')} new messages', rest: ' from school', onTap: () => go('messages')),
+      if (fees != null && fees.overdue) AlertItem(pic: 'datesheet', bold: 'Fees overdue: ', rest: '${rupees(fees.dueTotal)} to pay', urgent: true, onTap: () => go('fees')),
+      if (next != null && DateTime.parse('${next['exam_date']}').difference(DateTime.parse(today)).inDays <= 2)
+        AlertItem(pic: 'datesheet', bold: '${next['subject']} exam ', rest: _inDays('${next['exam_date']}', today).toLowerCase(), urgent: true, onTap: () => openDatesheet(context, st)),
+      if (st.count('results') > 0) AlertItem(pic: 'results', bold: 'New results', rest: ' for ${child.first}', onTap: () => go('results')),
+      if (st.count('homework') > 0)
+        AlertItem(pic: 'books', bold: st.count('homework') == 1 ? '1 new homework' : '${st.count('homework')} new homework', rest: ' for ${child.first}', onTap: () => go('homework')),
+      if (st.count('notices') > 0)
+        AlertItem(pic: 'loudspeaker', bold: st.count('notices') == 1 ? '1 new notice' : '${st.count('notices')} new notices', onTap: () => openNotices(context, st)),
+      if (st.count('datesheet') > 0) AlertItem(pic: 'datesheet', bold: 'Datesheet updated', rest: ': see the exams', onTap: () => openDatesheet(context, st)),
+    ];
+    return out;
+  }
+
+  // This month's attendance, fees paid this year and the latest exam's score.
+  List<RingData>? _rings() {
+    if (days == null || (dues == null && !feesFailed) || results == null) return null;
+    final marked = days!;
+    final present = marked.where((d) => d['status'] == 'present' || d['status'] == 'late').length;
+    final billed = (dues ?? const <Due>[]).fold<num>(0, (t, d) => t + d.amount - d.concession);
+    final paid = (dues ?? const <Due>[]).fold<num>(0, (t, d) => t + d.paid);
+    // The exam with the newest marks
+    final byExam = <String, List<DbRow>>{};
+    for (final r in results!) {
+      byExam.putIfAbsent('${r['exam']}', () => []).add(r);
+    }
+    String newest(List<DbRow> l) => l.map((r) => '${r['updated_at'] ?? ''}').reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+    final latest = (byExam.entries.toList()..sort((a, b) => newest(b.value).compareTo(newest(a.value)))).firstOrNull;
+    num got = 0, outOf = 0;
+    for (final r in latest?.value ?? const <DbRow>[]) {
+      final m = num.tryParse('${r['marks']}'), x = num.tryParse('${r['max_marks']}');
+      if (m != null && x != null && x > 0) {
+        got += m;
+        outOf += x;
+      }
+    }
+    return [
+      if (marked.isNotEmpty)
+        RingData(
+          label: 'Attendance',
+          done: present,
+          total: marked.length,
+          sub: '$present of ${marked.length} days this month',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days))),
+        ),
+      if (billed > 0) RingData(label: 'Fees paid', done: paid, total: billed, sub: '${rupees(paid)} of ${rupees(billed)}', onTap: () => ParentShell.goTo(context, 'fees')),
+      if (outOf > 0) RingData(label: 'Results', done: got, total: outOf, sub: latest!.key, onTap: () => ParentShell.goTo(context, 'results')),
+    ];
   }
 
   String _inDays(String iso, String today) {
@@ -108,8 +168,10 @@ class _HomeBodyState extends State<_HomeBody> {
         await Future.wait([_load(), st.loadUnread()]);
       },
       account: AccountBubble(onTap: () => showParentAccount(context, st)),
+      alerts: _alerts(st, next, today),
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, homework: homework, days: days),
       children: [
+        RingsCard(rings: _rings()),
         TilePair(
           SmallTile(
             pic: 'datesheet',

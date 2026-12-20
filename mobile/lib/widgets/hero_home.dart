@@ -10,16 +10,18 @@ import 'package:video_player/video_player.dart';
 import '../data/api.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'home_extras.dart';
 
 // Home for everyone (staff and parents): the school's film at the top, the
 // main card sliding up over it, then smaller cards. The film stays put for
 // the first [_slide] of a scroll while the card comes up; after that it
 // scrolls away with the page.
 class HeroHome extends StatefulWidget {
-  const HeroHome({super.key, required this.school, required this.account, required this.card, required this.children, required this.onRefresh});
+  const HeroHome({super.key, required this.school, required this.account, required this.card, required this.children, required this.onRefresh, this.alerts = const []});
   final Map<String, dynamic> school; // name, logo_path, hero_video_path, hero_poster_path
   final Widget account; // the round button at the top right
   final Widget card; // the main (indigo) card
+  final List<AlertItem> alerts; // what's waiting on them, in a strip above the card
   final List<Widget> children; // the smaller cards
   final Future<void> Function() onRefresh;
 
@@ -104,7 +106,13 @@ class _HeroHomeState extends State<HeroHome> {
               controller: scroll,
               padding: const EdgeInsets.only(bottom: 180),
               children: [
-                SizedBox(height: heroHeight - 40),
+                // The strip sits over the bottom of the film; the card stays put.
+                SizedBox(height: heroHeight - 40 - (widget.alerts.isEmpty ? 0 : AlertStrip.height + 10)),
+                if (widget.alerts.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: Rise(child: AlertStrip(items: widget.alerts)),
+                  ),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: widget.card),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

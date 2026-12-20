@@ -113,7 +113,7 @@ class StudentProfile extends StatelessWidget {
               ]),
             ),
           ],
-          if (app.role != 'accountant' && app.session != null) ...[
+          if (app.role != 'accountant' && app.role != 'receptionist' && app.session != null) ...[
             const SectionLabel('Results'),
             Tile(
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentResults(app: app, student: s))),
