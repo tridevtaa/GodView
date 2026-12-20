@@ -10,7 +10,7 @@ import 'results.dart';
 // with a switch in the title when someone has more than one.
 class AcademicsScreen extends StatefulWidget {
   const AcademicsScreen({super.key, this.initial});
-  final String? initial; // the view to open on: attendance, homework or results
+  final String? initial; // the view to open on: attendance, homework, syllabus or results
 
   @override
   State<AcademicsScreen> createState() => _AcademicsScreenState();
@@ -19,7 +19,7 @@ class AcademicsScreen extends StatefulWidget {
 const _labels = {'attendance': 'Attendance', 'homework': 'Homework', 'results': 'Results'};
 
 class _AcademicsScreenState extends State<AcademicsScreen> {
-  late String? view = widget.initial;
+  late String? view = widget.initial == 'syllabus' ? 'homework' : widget.initial;
   final _built = <String>{};
 
   @override
@@ -39,7 +39,7 @@ class _AcademicsScreenState extends State<AcademicsScreen> {
           else
             switch (v) {
               'attendance' => AttendanceScreen(title: title(v)),
-              'homework' => HomeworkScreen(title: title(v)),
+              'homework' => HomeworkScreen(title: title(v), start: widget.initial == 'syllabus' ? 'syllabus' : 'homework'),
               _ => ResultsScreen(title: title(v)),
             },
       ],

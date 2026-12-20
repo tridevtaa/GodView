@@ -14,7 +14,8 @@ import '../widgets/common.dart';
 // first. Notices Edit posts; the author (or an owner or admin) can pin or
 // remove one.
 
-const _tagColors = {
+// A getter, so the school's colour is read each time.
+Map<String, (Color, Color)> get _tagColors => {
   'sports': (C.brand, C.brandSoft),
   'academic': (Color(0xFF7552C2), Color(0xFFF2EDFB)),
   'cultural': (Color(0xFFC23F7C), Color(0xFFFCEDF4)),
@@ -244,7 +245,7 @@ class NoticeCard extends StatelessWidget {
                           Wrap(
                             spacing: 6,
                             children: [
-                              if (n.letterhead) const Pill('Letter', color: C.brand, soft: C.brandSoft),
+                              if (n.letterhead) Pill('Letter', color: C.brand, soft: C.brandSoft),
                               if (tag != null) Pill(noticeCategories[n.category] ?? '', color: tag.$1, soft: tag.$2),
                             ],
                           ),
@@ -266,7 +267,7 @@ class NoticeCard extends StatelessWidget {
                       ],
                     )
                   else if (n.pinned)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.all(12),
                       child: Icon(Icons.push_pin_rounded, color: C.brand, size: 18, semanticLabel: 'Pinned'),
                     ),
@@ -304,7 +305,7 @@ class NoticeCard extends StatelessWidget {
                       ],
                     ),
                   if (n.letterhead)
-                    const Text(
+                    Text(
                       'Read letter',
                       style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13),
                     ),
@@ -353,7 +354,7 @@ class _BodyState extends State<_Body> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     open ? 'Show less' : 'Read more',
-                    style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13),
+                    style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                 ),
               ),

@@ -17,9 +17,10 @@ class QuickAction {
 }
 
 class QuickActions extends StatefulWidget {
-  const QuickActions({super.key, required this.actions, required this.bottom});
+  const QuickActions({super.key, required this.actions, required this.bottom, this.hidden = false});
   final List<QuickAction> actions;
   final double bottom; // distance from the screen's bottom edge
+  final bool hidden; // shrinks away (while searching or typing)
 
   @override
   State<QuickActions> createState() => _QuickActionsState();
@@ -32,6 +33,12 @@ class _QuickActionsState extends State<QuickActions> with SingleTickerProviderSt
   void dispose() {
     open.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(QuickActions old) {
+    super.didUpdateWidget(old);
+    if (widget.hidden && !old.hidden && open.value > 0) open.reverse();
   }
 
   void toggle() {
@@ -66,7 +73,7 @@ class _QuickActionsState extends State<QuickActions> with SingleTickerProviderSt
                 ),
               ),
             Positioned(
-              right: 18,
+              right: 16,
               bottom: widget.bottom,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -75,7 +82,19 @@ class _QuickActionsState extends State<QuickActions> with SingleTickerProviderSt
                   if (t > 0)
                     for (final (i, a) in actions.indexed.toList().reversed) _Item(action: a, t: _stagger(t, i, actions.length), onTap: () => run(a)),
                   const SizedBox(height: 4),
-                  _Plus(t: t, onTap: toggle),
+                  IgnorePointer(
+                    ignoring: widget.hidden,
+                    child: AnimatedScale(
+                      scale: widget.hidden ? 0.2 : 1,
+                      duration: Duration(milliseconds: widget.hidden ? 220 : 420),
+                      curve: widget.hidden ? Curves.easeInCubic : Curves.easeOutBack,
+                      child: AnimatedOpacity(
+                        opacity: widget.hidden ? 0 : 1,
+                        duration: const Duration(milliseconds: 200),
+                        child: _Plus(t: t, onTap: toggle),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -139,7 +158,7 @@ class _Item extends StatelessWidget {
                       border: Border.all(color: Colors.white),
                       boxShadow: const [BoxShadow(color: Color(0x331D2366), blurRadius: 18, offset: Offset(0, 6), spreadRadius: -4)],
                     ),
-                    child: Icon(action.icon, size: 22, color: C.brand),
+                    child: Icon(action.icon, size: 22, color: C.vivid),
                   ),
                 ],
               ),
@@ -163,17 +182,17 @@ class _Plus extends StatelessWidget {
     child: GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 54,
-        height: 54,
+        width: 44,
+        height: 44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7B86E8), C.brand, Color(0xFF3F49B0)], stops: [0, 0.55, 1]),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent.value.light, accent.value.main, accent.value.mid], stops: [0, 0.55, 1]),
           border: Border.all(color: Colors.white.withValues(alpha: 0.55)),
-          boxShadow: const [BoxShadow(color: Color(0x664652AD), blurRadius: 22, offset: Offset(0, 8), spreadRadius: -4)],
+          boxShadow: [BoxShadow(color: C.brand.withValues(alpha: 0.5), blurRadius: 20, offset: Offset(0, 8), spreadRadius: -5)],
         ),
         child: Transform.rotate(
           angle: 0.785398 * t,
-          child: const Icon(PhBold.plus, color: Colors.white, size: 24),
+          child: const Icon(PhBold.plus, color: Colors.white, size: 20),
         ),
       ),
     ),

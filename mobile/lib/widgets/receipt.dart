@@ -119,7 +119,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'FEE RECEIPT',
                           style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 13, color: C.brand),

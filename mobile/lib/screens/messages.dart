@@ -151,7 +151,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                   child: shown.isEmpty
                       ? ListView(children: [EmptyNote(filter == 'all' ? 'No conversations yet. Parents and staff write to each other here.' : 'Nothing here.')])
                       : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 110),
+                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 180),
                           itemCount: shown.length,
                           separatorBuilder: (_, _) => const Padding(padding: EdgeInsets.only(left: 76), child: Divider()),
                           itemBuilder: (_, i) {
@@ -164,7 +164,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                                 child: Row(children: [
-                                  s == null ? const CircleAvatar(radius: 24, backgroundColor: C.brandSoft) : Photo(student: s, size: 48),
+                                  s == null ? CircleAvatar(radius: 24, backgroundColor: C.brandSoft) : Photo(student: s, size: 48),
                                   const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

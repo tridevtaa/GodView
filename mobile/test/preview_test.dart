@@ -79,9 +79,9 @@ Future<void> shot(WidgetTester t, Widget w, String name) async {
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
 
-// Academics opens from Search now (the tab bar's Search took its place).
+// Academics opens from the search bar (or More): tap the bar, then the screen.
 Future<void> openVia(WidgetTester t, String screen) async {
-  await t.tap(find.bySemanticsLabel(RegExp(r'^Search(,|$)')).last);
+  await t.tap(find.byKey(const ValueKey('search-bar')));
   await t.pumpAndSettle();
   await t.tap(find.text(screen).last);
   await t.pumpAndSettle();
@@ -267,12 +267,28 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/quick-actions.png'));
     await t.tap(find.bySemanticsLabel('Close quick actions'));
     await t.pumpAndSettle();
-    await t.tap(find.bySemanticsLabel(RegExp(r'^Search(,|$)')).last);
+    await t.tap(find.byKey(const ValueKey('search-bar')));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/search.png'));
-    await t.enterText(find.byType(TextField), 'ra');
+    await t.enterText(find.byKey(const ValueKey('search-bar')), 'ra');
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/search-results.png'));
+  });
+
+  testWidgets('more (owner and teacher)', skip: !preview, (t) async {
+    await shot(t, AppScope(state: sample('owner'), child: const Shell()), 'more-pre');
+    await t.tap(find.bySemanticsLabel(RegExp(r'^More(,|$)')).last);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/more.png'));
+    await t.tap(find.text('Syllabus'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/more-syllabus.png'));
+    await t.pumpWidget(const SizedBox());
+    final teacher = sample('teacher')..classTeacherOf = [{'class': '4', 'section': 'A'}];
+    await shot(t, AppScope(state: teacher, child: const Shell()), 'more-teacher-pre');
+    await t.tap(find.bySemanticsLabel(RegExp(r'^More(,|$)')).last);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/more-teacher.png'));
   });
 
   testWidgets('quick actions (teacher)', skip: !preview, (t) async {
@@ -309,12 +325,12 @@ void main() {
     await t.tap(find.bySemanticsLabel('Students'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/students.png'));
-    await t.drag(find.text('Kabir Singh'), const Offset(0, -260));
-    await t.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/students-scrolled.png'));
-    await t.tap(find.text('Grade 5'));
+    await t.tap(find.text('Grade 4 · A'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/students-grade.png'));
+    await t.tap(find.textContaining('Fees due ').first);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/students-scrolled.png'));
   });
 
   testWidgets('profile', skip: !preview, (t) async {
@@ -328,6 +344,29 @@ void main() {
     await t.tap(find.byTooltip('Account'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account.png'));
+  });
+
+  testWidgets('app colour (owner)', skip: !preview, (t) async {
+    api.setThemeColor = (_, _) async {};
+    final app = sample('owner');
+    await shot(t, AppScope(state: app, child: const Shell()), 'colour-pre');
+    await t.tap(find.byTooltip('Account'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Onyx'), 200);
+    await t.tap(find.text('Berry'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/colour-picker.png'));
+    for (final k in ['berry', 'emerald', 'onyx']) {
+      final school = sample('owner');
+      school.school.raw['theme_color'] = k;
+      useAccent(k);
+      await t.pumpWidget(const SizedBox());
+      await shot(t, AppScope(state: school, child: const Shell()), 'colour-$k');
+      await t.tap(find.bySemanticsLabel(RegExp(r'^Fees(,|$)')));
+      await t.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/colour-$k-fees.png'));
+    }
+    useAccent('iris');
   });
 
   testWidgets('attendance register (class teacher)', skip: !preview, (t) async {
@@ -354,6 +393,12 @@ void main() {
     await t.tap(find.bySemanticsLabel(RegExp(r'^Fees(,|$)')));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/fees.png'));
+    await t.tap(find.text('Classes'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/fees-classes.png'));
+    await t.tap(find.text('Today 2'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/fees-today.png'));
   });
 
   testWidgets('student fees and collect', skip: !preview, (t) async {

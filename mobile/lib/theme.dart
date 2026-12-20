@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // The web app's colours (frontend/src/App.css :root), so both feel the same.
 class C {
@@ -9,8 +10,11 @@ class C {
   static const text = Color(0xFF111111);
   static const text2 = Color(0xFF444444);
   static const text3 = Color(0xFF6B6B6B);
-  static const brand = Color(0xFF5B68C4);
-  static const brandSoft = Color(0xFFECEEFA);
+  // The school's own colour (owners pick it from [accents]): buttons, the
+  // tab bar, the + and the main card on each page.
+  static Color get brand => accent.value.main;
+  static Color get brandSoft => accent.value.soft;
+  static Color get vivid => brand;
   static const success = Color(0xFF5A7D0C);
   static const successSoft = Color(0xFFF1F7E0);
   static const warning = Color(0xFFA8670A);
@@ -20,6 +24,48 @@ class C {
   static const feePaid = Color(0xFFA8C81F);
   static const feeDue = Color(0xFFF0B429);
   static const feeOverdue = Color(0xFFE5533D);
+}
+
+// A colour a school can pick. [deep] is where the main card's gradient ends.
+// Each passes 4.5:1 for white text on it, and for itself on the page and on
+// its own tint.
+class Accent {
+  const Accent(this.key, this.name, this.main, this.deep);
+  final String key, name;
+  final Color main, deep;
+
+  Color get soft => Color.lerp(main, Colors.white, 0.92)!;
+  Color get light => Color.lerp(main, Colors.white, 0.3)!; // the +'s highlight
+  Color get mid => Color.lerp(main, deep, 0.45)!;
+}
+
+const accents = [
+  Accent('iris', 'Iris', Color(0xFF4C5AF0), Color(0xFF2A36C2)),
+  Accent('violet', 'Violet', Color(0xFF7C3AED), Color(0xFF4C1D95)),
+  Accent('orchid', 'Orchid', Color(0xFFA21CAF), Color(0xFF701A75)),
+  Accent('berry', 'Berry', Color(0xFFBE185D), Color(0xFF831843)),
+  Accent('sunset', 'Sunset', Color(0xFFC2410C), Color(0xFF7C2D12)),
+  Accent('emerald', 'Emerald', Color(0xFF047857), Color(0xFF064E3B)),
+  Accent('ocean', 'Ocean', Color(0xFF0E7490), Color(0xFF164E63)),
+  Accent('onyx', 'Onyx', Color(0xFF1E293B), Color(0xFF020617)),
+];
+
+Accent accentFor(String? key) => accents.firstWhere((a) => a.key == key, orElse: () => accents.first);
+
+// The colour in use. Changing it repaints the whole app (see main.dart).
+final accent = ValueNotifier<Accent>(accents.first);
+
+const _accentKey = 'godview.accent';
+
+// The last school's colour, so the app opens in it before anything loads.
+Future<void> loadAccent() async => accent.value = accentFor((await SharedPreferences.getInstance()).getString(_accentKey));
+
+// Switch to a school's colour (its theme_color), and remember it.
+void useAccent(String? key) {
+  final a = accentFor(key);
+  if (a == accent.value) return;
+  accent.value = a;
+  SharedPreferences.getInstance().then((p) => p.setString(_accentKey, a.key));
 }
 
 const radiusTile = 22.0;
@@ -49,7 +95,7 @@ ThemeData godviewTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: C.border)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: C.border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: C.brand, width: 1.5)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: C.brand, width: 1.5)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

@@ -104,7 +104,7 @@ class _AttendanceTodayTileState extends State<AttendanceTodayTile> {
     if (c == null) {
       line = const Text('…', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700));
     } else if (t == 0) {
-      line = Text(mine != null ? 'Mark $mine' : 'Not marked yet', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.brand));
+      line = Text(mine != null ? 'Mark $mine' : 'Not marked yet', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.brand));
     } else {
       line = Text.rich(TextSpan(children: [
         _num('${(p * 100 / t).round()}%'),

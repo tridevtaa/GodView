@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 // Ph: outline (regular); PhFill: filled; PhBold: heavier strokes.
 
 abstract final class Ph {
+  static const squaresFour = IconData(0xe464, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
   static const house = IconData(0xe2c2, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
   static const graduationCap = IconData(0xe62c, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
   static const currencyInr = IconData(0xe558, fontFamily: 'PhosphorRegular', fontPackage: 'phosphor_flutter');
@@ -25,6 +26,7 @@ abstract final class Ph {
 }
 
 abstract final class PhFill {
+  static const squaresFour = IconData(0xe464, fontFamily: 'PhosphorFill', fontPackage: 'phosphor_flutter');
   static const house = IconData(0xe2c2, fontFamily: 'PhosphorFill', fontPackage: 'phosphor_flutter');
   static const graduationCap = IconData(0xe62c, fontFamily: 'PhosphorFill', fontPackage: 'phosphor_flutter');
   static const paperPlaneTilt = IconData(0xe398, fontFamily: 'PhosphorFill', fontPackage: 'phosphor_flutter');

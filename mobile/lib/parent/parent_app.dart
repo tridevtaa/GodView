@@ -217,7 +217,7 @@ void showParentAccount(BuildContext context, ParentState st) {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: const CircleAvatar(
+            leading: CircleAvatar(
               backgroundColor: C.brandSoft,
               child: Icon(Icons.phone_iphone_rounded, color: C.brand, size: 20),
             ),

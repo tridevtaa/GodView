@@ -222,9 +222,9 @@ class _CollectSheetState extends State<_CollectSheet> {
                 hintText: '0',
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusField), borderSide: const BorderSide(color: C.border)),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusField), borderSide: const BorderSide(color: C.border)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusField), borderSide: const BorderSide(color: C.brand, width: 1.5)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusField), borderSide: BorderSide(color: C.brand, width: 1.5)),
                 suffix: typed && suggested > 0 && amount != suggested
-                    ? GestureDetector(onTap: () => setState(_resetAmount), child: Text('Use ${rupees(suggested)}', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)))
+                    ? GestureDetector(onTap: () => setState(_resetAmount), child: Text('Use ${rupees(suggested)}', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)))
                     : null,
               ),
             ),

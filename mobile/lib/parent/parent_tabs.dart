@@ -199,8 +199,8 @@ class _FeesBodyState extends State<_FeesBody> {
               ],
             ),
           ),
-          const Text('Receipt', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),
-          const Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
+          Text('Receipt', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),
+          Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api.dart';
 import '../data/models.dart';
+import '../theme.dart';
 import 'parent_api.dart';
 
 // What a signed-in parent's screens share: their phone, their children,
@@ -37,6 +38,7 @@ class ParentState extends ChangeNotifier {
       final kept = (await SharedPreferences.getInstance()).getString(_childKey);
       children = kids;
       childId = kids.any((k) => k.id == (childId ?? kept)) ? (childId ?? kept) : kids.firstOrNull?.id;
+      useAccent(child?.school['theme_color'] as String?);
     } catch (_) {
       error = 'Couldn’t load your children’s details. Check your internet and try again.';
     }
@@ -55,6 +57,7 @@ class ParentState extends ChangeNotifier {
   void pick(String id) {
     if (id == childId) return;
     childId = id;
+    useAccent(child?.school['theme_color'] as String?); // children can be at different schools
     notifyListeners();
     SharedPreferences.getInstance().then((p) => p.setString(_childKey, id));
   }
