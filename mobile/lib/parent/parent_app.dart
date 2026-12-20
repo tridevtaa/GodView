@@ -6,6 +6,7 @@ import '../widgets/ph.dart';
 import '../push.dart' as push;
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/kept_nav.dart';
 import '../widgets/logo_splash.dart';
 import '../widgets/tab_bar.dart';
 import 'parent_api.dart';
@@ -30,6 +31,8 @@ class ParentShell extends StatefulWidget {
 class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   String key = 'home';
   final _built = <String>{'home'};
+  final _nav = GlobalKey<NavigatorState>();
+  int depth = 1; // pages open over the tabs
   bool? mustSetPassword; // first sign-in, on the starting password
   Timer? timer;
   String? seenChild;
@@ -73,6 +76,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
 
   void go(String k) {
     Navigator.of(context).popUntil((r) => r.isFirst);
+    _nav.currentState?.popUntil((r) => r.isFirst);
     setState(() {
       key = k;
       _built.add(k);
@@ -164,12 +168,18 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       );
     }
     final tab = _tabs.indexWhere((t) => t.$1 == key);
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return PopScope(
-      canPop: tab == 0,
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : go('home'),
+      canPop: tab == 0 && depth <= 1,
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : (depth > 1 ? _nav.currentState?.maybePop() : go('home')),
       child: Scaffold(
         extendBody: true,
-        body: IndexedStack(index: tab, children: [for (final t in _tabs) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()]),
+        body: KeptNav(
+          navKey: _nav,
+          room: (bottom > 0 ? bottom : 10.0) + 64 + 10,
+          onDepth: (n) => setState(() => depth = n),
+          child: IndexedStack(index: tab, children: [for (final t in _tabs) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()]),
+        ),
         bottomNavigationBar: PillTabBar(
           index: tab,
           onTap: (i) => go(_tabs[i].$1),
@@ -209,6 +219,7 @@ class _NotLinked extends StatelessWidget {
 // The parent's menu: their number, Change password, Log out.
 void showParentAccount(BuildContext context, ParentState st) {
   showModalBottomSheet<void>(
+    useRootNavigator: true,
     context: context,
     showDragHandle: true,
     backgroundColor: C.surface,

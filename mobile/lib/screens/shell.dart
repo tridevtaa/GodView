@@ -15,6 +15,7 @@ import 'live_search.dart';
 import 'student_fees.dart';
 import 'student_form.dart';
 import 'students.dart';
+import '../widgets/kept_nav.dart';
 import '../widgets/quick_actions.dart';
 import '../widgets/student_picker.dart';
 
@@ -25,6 +26,12 @@ class Shell extends StatefulWidget {
 
   static void goTo(BuildContext context, String tab, [String? view]) => context.findAncestorStateOfType<_ShellState>()?.go(tab, view);
 
+  // Where to open a page so the bars stay: the tabs' own navigator.
+  static NavigatorState nav(BuildContext context) {
+    final shell = context is StatefulElement && context.state is _ShellState ? context.state as _ShellState : context.findAncestorStateOfType<_ShellState>();
+    return shell?._nav.currentState ?? Navigator.of(context);
+  }
+
   @override
   State<Shell> createState() => _ShellState();
 }
@@ -34,16 +41,22 @@ class _ShellState extends State<Shell> {
   final _built = <String>{'home'}; // tabs opened so far (the rest wait)
   final _search = GlobalKey<LiveSearchState>();
   bool searching = false;
+  final _nav = GlobalKey<NavigatorState>();
+  int depth = 1; // pages open in the tabs' navigator
+
+  // A context inside the tabs' navigator, for opening pages and sheets.
+  BuildContext get _inside => _nav.currentContext ?? context;
 
   // Academics isn't a tab any more (Search took its place): it opens as a
   // page, from Home's cards, Search, quick actions and notifications.
   void go(String k, [String? view]) {
     if (k == 'academics') {
       final app = AppScope.of(context);
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: AcademicsScreen(initial: view))));
+      _nav.currentState?.push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: AcademicsScreen(initial: view))));
       return;
     }
     _search.currentState?.close();
+    _nav.currentState?.popUntil((r) => r.isFirst);
     setState(() {
       key = k;
       _built.add(k);
@@ -67,7 +80,7 @@ class _ShellState extends State<Shell> {
   void _open(PushTarget to) {
     if (!mounted) return;
     final app = AppScope.of(context);
-    final nav = Navigator.of(context);
+    final nav = _nav.currentState!;
     if (to.thread != null) {
       nav.push(MaterialPageRoute(builder: (_) => ChatScreen(app: app, studentId: to.thread!)));
     } else if (to.notice != null) {
@@ -116,20 +129,20 @@ class _ShellState extends State<Shell> {
 
   // The + menu, as on the web: what this person does most, by role.
   List<QuickAction> _actions(AppState app) {
-    void push(Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: w)));
+    void push(Widget w) => _nav.currentState?.push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: w)));
     return [
-      if (app.editsStudents) QuickAction('Add student', Ph.userPlus, () => openStudentForm(context, app)),
+      if (app.editsStudents) QuickAction('Add student', Ph.userPlus, () => openStudentForm(_inside, app)),
       if (app.collectsFees)
         QuickAction('Collect fee', Ph.currencyInr, () async {
           final s = await pickStudent(context, app, showDue: true);
-          if (s != null && mounted) Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentFees(student: s, app: app, collectNow: true)));
+          if (s != null && mounted) _nav.currentState?.push(MaterialPageRoute(builder: (_) => StudentFees(student: s, app: app, collectNow: true)));
         }),
       if (app.role == 'teacher' && app.classTeacherOf.isNotEmpty && app.marksAttendance) QuickAction('Mark attendance', Ph.checkSquareOffset, () => go('academics', 'attendance')),
       if (app.givesHomework) QuickAction('Give homework', Ph.books, () => go('academics', 'homework')),
       if (app.role == 'teacher' && app.writesResults) QuickAction('Add result', Ph.chartBar, () => go('academics', 'results')),
-      if (app.role == 'teacher' || (app.isAdmin && app.writesPlanner)) QuickAction('Add exam', Ph.exam, () => openPlanner(context, app, 'datesheet')),
+      if (app.role == 'teacher' || (app.isAdmin && app.writesPlanner)) QuickAction('Add exam', Ph.exam, () => openPlanner(_inside, app, 'datesheet')),
       if (app.postsNotices) QuickAction('Post notice', Ph.megaphone, () => push(ComposeNotice(app: app))),
-      if (app.editsCalendar) QuickAction('Add to calendar', Ph.calendarPlus, () => openPlanner(context, app, 'calendar')),
+      if (app.editsCalendar) QuickAction('Add to calendar', Ph.calendarPlus, () => openPlanner(_inside, app, 'calendar')),
     ];
   }
 
@@ -142,11 +155,18 @@ class _ShellState extends State<Shell> {
     final bottom = MediaQuery.paddingOf(context).bottom;
     final double lift = (bottom > 0 ? bottom : 10.0) + 64 + 9; // the tab bar (64), then a 9 gap
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final searchRoom = lift + 44 + 10; // the bars, with the search bar on top
     return PopScope(
-      canPop: tabs[tab].$1 == 'home' && !searching,
+      canPop: tabs[tab].$1 == 'home' && !searching && depth <= 1,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        searching ? _search.currentState?.close() : go('home');
+        if (searching) {
+          _search.currentState?.close();
+        } else if (depth > 1) {
+          _nav.currentState?.maybePop();
+        } else {
+          go('home');
+        }
       },
       child: Scaffold(
         extendBody: true,
@@ -154,9 +174,14 @@ class _ShellState extends State<Shell> {
         // keeps its full height so the search bar can ride above it.
         resizeToAvoidBottomInset: false,
         body: Stack(children: [
-          IndexedStack(
-            index: pages.indexWhere((t) => t.$1 == tabs[tab].$1).clamp(0, pages.length - 1),
-            children: [for (final t in pages) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()],
+          KeptNav(
+            navKey: _nav,
+            room: searchRoom,
+            onDepth: (n) => setState(() => depth = n),
+            child: IndexedStack(
+              index: pages.indexWhere((t) => t.$1 == tabs[tab].$1).clamp(0, pages.length - 1),
+              children: [for (final t in pages) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()],
+            ),
           ),
           // Above the tab bar, as on the web's phones: the search bar, and the
           // + beside it. The + steps aside while searching or typing.

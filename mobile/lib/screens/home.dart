@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 import '../data/app_state.dart';
 import '../data/format.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
@@ -316,39 +315,13 @@ class _LatestNoticesState extends State<_LatestNotices> {
   Widget build(BuildContext context) {
     final app = widget.app;
     final top = (notices ?? const <Notice>[]).take(3).toList();
-    return Tile(
-      onTap: () async {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
-        _load();
-      },
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Pic('loudspeaker', size: 38),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('Notices', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-          Text(app.postsNotices ? 'See all or post' : 'See all', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),
-          Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
-        ]),
-        if (notices != null && top.isEmpty)
-          const Padding(padding: EdgeInsets.only(top: 10), child: Text('Nothing posted yet.', style: TextStyle(color: C.text3))),
-        for (final n in top)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: 24,
-                height: 20,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Icon(n.pinned ? Icons.push_pin_rounded : Icons.circle, size: n.pinned ? 15 : 7, color: n.pinned ? C.brand : C.text3),
-                ),
-              ),
-              Expanded(child: Text(n.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, height: 1.3))),
-              const SizedBox(width: 10),
-              Text(noticeWhen(n.createdAt), style: const TextStyle(fontSize: 12.5, color: C.text3)),
-            ]),
-          ),
-      ]),
-    );
+    final list = notices;
+    if (list != null && list.isEmpty && !app.postsNotices) return const SizedBox.shrink();
+    Future<void> open() async {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
+      _load();
+    }
+
+    return NoticesList(notices: top, loading: list == null, onTap: open, action: app.postsNotices ? 'See all or post' : 'See all');
   }
 }

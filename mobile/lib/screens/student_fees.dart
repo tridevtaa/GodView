@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/collect_sheet.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_home.dart';
 import '../widgets/receipt.dart';
 
 // One student's fees: what's due, what's coming, earlier years, and the
@@ -85,18 +86,28 @@ class _StudentFeesState extends State<StudentFees> {
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
-                    Tile(
+                    IndigoCard(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        const Text('Due now', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: C.text2)),
-                        const SizedBox(height: 6),
-                        Text(rupees(dueNow), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: dueNow > 0 ? C.text : C.success)),
-                        const SizedBox(height: 4),
-                        Text(
-                          billed > 0 ? '${rupees(paid)} paid of ${rupees(billed)} this session' : 'No fees set for this session yet.',
-                          style: const TextStyle(color: C.text3, fontSize: 13),
-                        ),
+                        BigStat(label: 'Due now', value: dueNow, format: rupees, sub: dueNow > 0 ? '' : 'All clear'),
+                        const SizedBox(height: 16),
+                        Row(children: [
+                          Expanded(child: MiniStat(label: 'Paid', value: paid, format: rupees)),
+                          const SizedBox(width: 8),
+                          Expanded(child: MiniStat(label: 'This session', value: billed, format: rupees)),
+                          const SizedBox(width: 8),
+                          Expanded(child: MiniStat(label: 'Still to pay', value: billed - paid, format: rupees)),
+                        ]),
+                        if (billed > 0) ...[
+                          const SizedBox(height: 14),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: LinearProgressIndicator(value: (paid / billed).clamp(0, 1).toDouble(), minHeight: 6, backgroundColor: const Color(0x33FFFFFF), color: Colors.white),
+                          ),
+                          const SizedBox(height: 6),
+                          Text('${(paid * 100 / billed).round()}% of this session paid', style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
+                        ],
                       ]),
                     ),
                     if (earlier.isNotEmpty) ...[

@@ -232,6 +232,7 @@ class _StudentFormState extends State<StudentForm> {
 
   Future<void> _addPaper(String kind) async {
     final source = await showModalBottomSheet<ImageSource>(
+      useRootNavigator: true,
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(

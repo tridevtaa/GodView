@@ -158,8 +158,6 @@ class _HomeBodyState extends State<_HomeBody> {
     final st = ParentScope.of(context);
     final today = localDay();
     final next = ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}'))).firstOrNull;
-    final soon = next != null && DateTime.parse('${next['exam_date']}').difference(DateTime.parse(today)).inDays <= 2;
-    final event = (calendar ?? const <CalItem>[]).where((it) => it.last.compareTo(today) >= 0).firstOrNull;
     final phone = child.schoolPhone;
 
     return HeroHome(
@@ -172,41 +170,53 @@ class _HomeBodyState extends State<_HomeBody> {
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, homework: homework, days: days),
       children: [
         RingsCard(rings: _rings()),
-        TilePair(
-          SmallTile(
-            pic: 'datesheet',
-            label: next == null ? 'Datesheet' : 'Next exam',
-            value: exams == null ? null : (next == null ? 'No exams yet' : '${next['subject']}'),
-            sub: next == null ? 'And the timetable' : '${_inDays('${next['exam_date']}', today)} · ${shortDay('${next['exam_date']}')}',
-            subColor: soon ? C.danger : null,
-            badge: st.count('datesheet'),
-            onTap: () => openDatesheet(context, st),
-          ),
-          SmallTile(
-            pic: 'calendar',
-            label: 'Coming up',
-            value: calendar == null ? null : (event?.title ?? 'Nothing yet'),
-            sub: event == null ? 'School calendar' : (event.start.compareTo(today) <= 0 ? 'Today' : shortDay(event.start, 'EEE, d MMM')),
-            onTap: () => openCalendar(context, st),
-          ),
+        AgendaCard(
+          items: exams == null || calendar == null
+              ? null
+              : ([
+                  for (final d in exams!.where((d) => '${d['exam_date']}'.compareTo(today) >= 0))
+                    AgendaItem(
+                      date: '${d['exam_date']}',
+                      title: '${d['subject']}',
+                      kind: '${d['exam_name'] ?? ''}'.trim().isEmpty ? 'Exam' : '${d['exam_name']}',
+                      color: C.danger,
+                      onTap: () => openDatesheet(context, st),
+                    ),
+                  for (final it in calendar!.where((it) => it.last.compareTo(today) >= 0))
+                    AgendaItem(
+                      date: it.start.compareTo(today) < 0 ? today : it.start,
+                      title: it.title,
+                      kind: calKinds[it.kind]?.$1 ?? 'Event',
+                      color: calKinds[it.kind]?.$2 ?? C.brand,
+                      onTap: () => openCalendar(context, st),
+                    ),
+                ]..sort((a, b) => a.date.compareTo(b.date))),
+          badge: st.count('datesheet'),
+          onMore: () => openCalendar(context, st),
         ),
-        Padding(padding: const EdgeInsets.only(top: 12), child: _NoticesCard(notices: notices, badge: st.count('notices'), onTap: () => openNotices(context, st))),
+        NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
         if (phone != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Tile(
               onTap: () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}')),
+              padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
               child: Row(children: [
-                const Pic('telephone'),
-                const SizedBox(width: 14),
+                const PicBadge('telephone'),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Call school', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.text2)),
-                    const SizedBox(height: 4),
-                    Text(phone, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                    const Text('Call school', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                    const SizedBox(height: 2),
+                    Text(phone, style: const TextStyle(fontSize: 13, color: C.text3)),
                   ]),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: C.text3),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [accent.value.light, C.brand])),
+                  child: const Icon(Icons.call_rounded, color: Colors.white, size: 20),
+                ),
               ]),
             ),
           ),
@@ -359,72 +369,6 @@ class _KidChip extends StatelessWidget {
       ),
     ),
   );
-}
-
-class _NoticesCard extends StatelessWidget {
-  const _NoticesCard({required this.notices, required this.badge, required this.onTap});
-  final List<Notice>? notices;
-  final int badge;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = (notices ?? const <Notice>[]).take(3).toList();
-    return Tile(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.campaign_outlined, size: 20, color: C.brand),
-              const SizedBox(width: 8),
-              const Text('Notices', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-              if (badge > 0) ...[const SizedBox(width: 8), Pill('$badge new', color: C.danger, soft: C.dangerSoft)],
-              const Spacer(),
-              Text(
-                'See all',
-                style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
-            ],
-          ),
-          if (notices != null && top.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Text('Nothing from the school yet.', style: TextStyle(color: C.text3)),
-            ),
-          for (final n in top)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 24,
-                    height: 20,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Icon(n.pinned ? Icons.push_pin_rounded : Icons.circle, size: n.pinned ? 15 : 7, color: n.pinned ? C.brand : C.text3),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      n.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w500, height: 1.3),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(noticeWhen(n.createdAt), style: const TextStyle(fontSize: 12.5, color: C.text3)),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 // The next exam, and the next thing on the school calendar, side by side.

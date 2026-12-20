@@ -4,9 +4,12 @@ import 'package:intl/intl.dart';
 
 import '../data/api.dart';
 import '../data/app_state.dart';
+import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/home_extras.dart';
+import '../widgets/hero_home.dart';
 
 // Results, as on the web: whoever enters marks picks a test (class, exam,
 // subject, out of) and fills in the class; the principal and academic head
@@ -221,7 +224,7 @@ class _EntryState extends State<_Entry> {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         if (classes.isEmpty)
           const EmptyNote('No classes yet this session.')
@@ -335,7 +338,7 @@ class _TestRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final avg = test.avg;
-    final (fg, bg) = _tone(avg);
+    final (fg, _) = _tone(avg);
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -357,7 +360,7 @@ class _TestRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (avg != null) ...[const SizedBox(width: 10), Pill('$avg%', color: fg, soft: bg)],
+            if (avg != null) ...[const SizedBox(width: 10), MiniRing(avg / 100, size: 40, color: fg)],
             const SizedBox(width: 4),
             Icon(open ? Icons.expand_less_rounded : Icons.chevron_right_rounded, color: C.text3, size: 20),
           ],
@@ -504,7 +507,7 @@ class _MarksSheetState extends State<MarksSheet> {
         body: loading
             ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
             : ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
                   if (error != null) ...[ErrorNote(error!, onRetry: _load), const SizedBox(height: 12)],
                   Tile(
@@ -646,7 +649,7 @@ class _ReviewState extends State<_Review> {
     final shown = exam == null ? exams : exams.where((x) => x.$1 == exam).toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
         if (exams.length > 1)
           SizedBox(
@@ -660,6 +663,7 @@ class _ReviewState extends State<_Review> {
               ],
             ),
           ),
+        _ReviewSummary(tests: [for (final x in shown) ...x.$2], size: size),
         for (final x in shown) ...[
           SectionLabel(x.$1),
           Tile(
@@ -711,6 +715,44 @@ class _ReviewState extends State<_Review> {
           ),
         ],
       ],
+    );
+  }
+}
+
+// The top of the review: the average across the tests shown, how many
+// tests, how many marks are in, and the tests under half.
+class _ReviewSummary extends StatelessWidget {
+  const _ReviewSummary({required this.tests, required this.size});
+  final List<_Test> tests;
+  final Map<String, int> size;
+
+  @override
+  Widget build(BuildContext context) {
+    num got = 0, outOf = 0;
+    var entered = 0, roll = 0;
+    for (final t in tests) {
+      for (final m in t.marks) {
+        if (m.$2 != null && m.$3 != null) {
+          got += m.$2!;
+          outOf += m.$3!;
+        }
+      }
+      entered += t.entered;
+      roll += size['${t.klass}|${t.section}'] ?? t.marks.length;
+    }
+    final low = tests.where((t) => (t.avg ?? 100) < 50).length;
+    return IndigoCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        BigStat(label: 'Average score', value: outOf == 0 ? 0 : got * 100 / outOf, format: (v) => outOf == 0 ? '–' : '${v.round()}%', sub: plural(tests.length, 'test')),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: MiniStat(label: 'Marks in', value: roll == 0 ? 0 : entered * 100 / roll, format: (v) => '${v.round()}%')),
+          const SizedBox(width: 8),
+          Expanded(child: MiniStat(label: 'Entered', value: entered, format: count)),
+          const SizedBox(width: 8),
+          Expanded(child: MiniStat(label: 'Under 50%', value: low, format: (v) => v == 0 ? 'None' : plural(v.toInt(), 'test'), alert: low > 0)),
+        ]),
+      ]),
     );
   }
 }
@@ -798,10 +840,14 @@ class ExamCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 6),
               child: Row(
                 children: [
+                  MiniRing((p ?? 0) / 100, size: 58, color: _tone(p).$1),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: Text('${_num(total)} / ${_num(max)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('Total', style: TextStyle(fontSize: 12.5, color: C.text3, fontWeight: FontWeight.w600)),
+                      Text('${_num(total)} / ${_num(max)}', style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
+                    ]),
                   ),
-                  Pill('$p%', color: _tone(p).$1, soft: _tone(p).$2),
                 ],
               ),
             ),
@@ -823,6 +869,14 @@ class ExamCard extends StatelessWidget {
                         ),
                         if ('${r['remarks'] ?? ''}'.trim().isNotEmpty)
                           Text('${r['remarks']}', style: const TextStyle(color: C.text3, fontSize: 12.5)),
+                        if (_pct(r['marks'] as num?, r['max_marks'] as num?) case final v?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, right: 14),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(value: v / 100, minHeight: 5, backgroundColor: C.surface2, color: _tone(v).$1),
+                            ),
+                          ),
                       ],
                     ),
                   ),

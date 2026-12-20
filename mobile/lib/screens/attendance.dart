@@ -7,6 +7,9 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/list_page.dart';
+import '../widgets/home_extras.dart';
+import '../widgets/hero_home.dart';
 
 // The morning register, as on the web: class teachers open their class,
 // everyone starts Present (or Leave, if a leave was approved), they tap the
@@ -258,7 +261,7 @@ class _RegisterState extends State<_Register> {
     return Column(children: [
       Expanded(
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, widget.canMark ? 16 : 110),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, widget.canMark ? 16 : 24),
           children: [
             Row(children: [
               Expanded(child: Text(note, style: const TextStyle(color: C.text3, fontSize: 13, height: 1.35))),
@@ -284,7 +287,7 @@ class _RegisterState extends State<_Register> {
       if (widget.canMark)
         Container(
           decoration: const BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.border))),
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 92),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text.rich(
               TextSpan(style: const TextStyle(color: C.text2, fontSize: 13), children: [
@@ -424,86 +427,66 @@ class _OverviewState extends State<_Overview> {
     if (error.isNotEmpty) return Padding(padding: const EdgeInsets.all(16), child: ErrorNote(error, onRetry: _load));
     if (rows == null) return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
     final list = rows!;
+    final app = widget.app;
     final present = list.fold(0, (t, r) => t + _n(r['present']) + _n(r['late']));
     final marked = list.fold(0, (t, r) => t + _n(r['students']) - _n(r['unmarked']));
     final absent = list.fold(0, (t, r) => t + _n(r['absent']));
-    final notMarked = list.where((r) => _n(r['unmarked']) == _n(r['students'])).length;
+    final late = list.fold(0, (t, r) => t + _n(r['late']));
+    final students = list.fold(0, (t, r) => t + _n(r['students']));
+    final waiting = list.where((r) => _n(r['students']) > 0 && _n(r['unmarked']) == _n(r['students'])).toList();
+    final done = list.where((r) => !waiting.contains(r)).toList();
 
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 110),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         children: [
-          Tile(
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Present', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: C.text2)),
-                  const SizedBox(height: 8),
-                  Text(marked == 0 ? '–' : count(present), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text.rich(
-                    TextSpan(style: const TextStyle(fontSize: 13, color: C.text3), children: [
-                      if (marked > 0) TextSpan(text: '${(present * 100 / marked).round()}% attendance · $absent absent · '),
-                      notMarked == 0
-                          ? const TextSpan(text: 'All classes marked')
-                          : TextSpan(text: '${plural(notMarked, 'class', 'classes')} not marked', style: const TextStyle(color: C.danger)),
-                    ]),
-                  ),
-                ]),
+          IndigoCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              BigStat(
+                label: 'Present',
+                value: marked == 0 ? 0 : present * 100 / marked,
+                format: (v) => marked == 0 ? '–' : '${v.round()}%',
+                sub: marked == 0 ? 'Nothing marked yet' : '${count(present)} of ${count(marked)} marked',
               ),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(child: MiniStat(label: 'Absent', value: absent, format: count, alert: absent > 0)),
+                const SizedBox(width: 8),
+                Expanded(child: MiniStat(label: 'Late', value: late, format: count)),
+                const SizedBox(width: 8),
+                Expanded(child: MiniStat(label: 'To mark', value: waiting.length, format: (v) => v == 0 ? 'None' : plural(v.toInt(), 'class', 'classes'), alert: waiting.isNotEmpty)),
+              ]),
+              if (students > 0) ...[
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(value: marked / students, minHeight: 6, backgroundColor: const Color(0x33FFFFFF), color: Colors.white),
+                ),
+                const SizedBox(height: 6),
+                Text('${(marked * 100 / students).round()}% of students marked', style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
+              ],
             ]),
           ),
-          const SectionLabel('Classes'),
-          for (final r in list) _classRow(r),
+          if (waiting.isNotEmpty) ...[SectionLabel('Still to mark · ${waiting.length}'), TileGrid(children: [for (final r in waiting) _classTile(app, r)])],
+          if (done.isNotEmpty) ...[const SectionLabel('Marked'), TileGrid(children: [for (final r in done) _classTile(app, r)])],
         ],
       ),
     );
   }
 
-  Widget _classRow(DbRow r) {
+  Widget _classTile(AppState app, DbRow r) {
     final students = _n(r['students']);
     final m = students - _n(r['unmarked']);
     final here = _n(r['present']) + _n(r['late']);
-    final pct = m == 0 ? 0.0 : here / m;
     final section = (r['section'] as String?)?.isEmpty ?? true ? null : r['section'] as String;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Tile(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        onTap: () => widget.onOpen('${r['class']}|${section ?? ''}'),
-        child: Row(children: [
-          Expanded(
-            flex: 5,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.app.classText('${r['class']}', section), style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (r['class_teacher'] != null) Text('${r['class_teacher']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text3, fontSize: 12)),
-            ]),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            flex: 4,
-            child: m == 0
-                ? Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(color: C.dangerSoft, borderRadius: BorderRadius.circular(999)),
-                      child: const Text('Not marked', style: TextStyle(color: C.danger, fontSize: 12, fontWeight: FontWeight.w600)),
-                    ),
-                  )
-                : ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(value: pct, minHeight: 8, backgroundColor: C.surface2, color: C.success),
-                  ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 88,
-            child: Text(m == 0 ? plural(students, 'student') : '$here/$m', maxLines: 1, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: C.text2)),
-          ),
-        ]),
-      ),
+    final faces = (app.students ?? const <Student>[]).where((s) => s.active && s.klass == '${r['class']}' && (section == null || s.section == section)).toList();
+    return ClassTile(
+      title: app.classText('${r['class']}', section),
+      sub: '${r['class_teacher'] ?? plural(students, 'student')}',
+      faces: faces,
+      tag: m == 0 ? const StatusTag('Not marked', C.danger, C.dangerSoft) : MiniRing(here / m, size: 38, color: here / m < 0.75 ? C.warning : C.success),
+      onTap: () => widget.onOpen('${r['class']}|${section ?? ''}'),
     );
   }
 }

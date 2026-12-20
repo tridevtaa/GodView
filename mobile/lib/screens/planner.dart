@@ -8,6 +8,7 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
+import '../widgets/home_extras.dart';
 import 'homework.dart' show ClassGroup, classGroups;
 import 'notices.dart' show DateLeaf;
 
@@ -79,20 +80,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     final group = groups.where((g) => g.key == klass).firstOrNull ?? groups.firstOrNull;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Planner'),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
-          child: SizedBox(
-            height: 50,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              children: [
-                for (final (k, l) in const [('calendar', 'Calendar'), ('datesheet', 'Datesheet'), ('timetable', 'Timetable')]) PickChip(label: l, on: view == k, onTap: () => setState(() => view = k)),
-              ],
-            ),
-          ),
-        ),
+        title: Text(const {'calendar': 'Calendar', 'datesheet': 'Datesheet', 'timetable': 'Timetable'}[view] ?? 'Calendar'),
       ),
       body: switch (view) {
         'datesheet' => _Datesheet(app: app, groups: groups, group: group, onPick: (k) => setState(() => klass = k)),
@@ -471,7 +459,7 @@ class _DatesheetState extends State<_Datesheet> {
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                       children: [
                         if (shown.isEmpty)
                           EmptyNote(
@@ -774,6 +762,7 @@ class _TimetableState extends State<_Timetable> {
 
   Future<void> _edit(ClassGroup g, int period, DbRow? slot) async {
     final got = await showModalBottomSheet<(DbRow?, bool)>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -1045,62 +1034,28 @@ class _PlannerTilesState extends State<PlannerTiles> {
   @override
   Widget build(BuildContext context) {
     final today = localDay();
-    final next = ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}'))).firstOrNull;
-    final event = (items ?? const <CalItem>[]).where((it) => it.last.compareTo(today) >= 0).firstOrNull;
-    String when(String iso) {
-      final n = DateTime.parse(iso).difference(DateTime.parse(today)).inDays;
-      return n <= 0 ? 'Today' : (n == 1 ? 'Tomorrow' : DateFormat('EEE, d MMM', 'en_IN').format(DateTime.parse(iso)));
-    }
-
-    Widget tile(Widget chip, String label, String? value, String sub, String view) => Expanded(
-      child: Tile(
-        onTap: () => openPlanner(context, widget.app, view),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            chip,
-            const SizedBox(height: 14),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.text2),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value ?? '…',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.25, letterSpacing: -0.2),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              sub,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: C.text3),
-            ),
-          ],
+    if (exams == null || items == null) return const AgendaCard(items: null);
+    // Exams once per subject and day, however many classes sit them.
+    final seen = <String>{};
+    final upcoming = <AgendaItem>[
+      for (final d in exams!.where((d) => '${d['exam_date']}'.compareTo(today) >= 0))
+        if (seen.add('${d['exam_date']}|${d['subject']}|${d['exam_name']}'))
+          AgendaItem(
+            date: '${d['exam_date']}',
+            title: '${d['subject']}',
+            kind: '${d['exam_name'] ?? ''}'.trim().isEmpty ? 'Exam' : '${d['exam_name']}',
+            color: C.danger,
+            onTap: () => openPlanner(context, widget.app, 'datesheet'),
+          ),
+      for (final it in items!.where((it) => it.last.compareTo(today) >= 0))
+        AgendaItem(
+          date: it.start.compareTo(today) < 0 ? today : it.start,
+          title: it.title,
+          kind: calKinds[it.kind]?.$1 ?? 'Event',
+          color: calKinds[it.kind]?.$2 ?? C.brand,
+          onTap: () => openPlanner(context, widget.app, 'calendar'),
         ),
-      ),
-    );
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            tile(const Pic('calendar'), 'Coming up', items == null ? null : (event?.title ?? 'Nothing yet'), event == null ? 'School calendar' : when(event.start), 'calendar'),
-            const SizedBox(width: 12),
-            tile(
-              const Pic('datesheet'),
-              next == null ? 'Datesheet' : 'Next exam',
-              exams == null ? null : (next == null ? 'No exams yet' : '${next['subject']}'),
-              next == null ? 'And the timetable' : when('${next['exam_date']}'),
-              'datesheet',
-            ),
-          ],
-        ),
-      ),
-    );
+    ]..sort((a, b) => a.date.compareTo(b.date));
+    return AgendaCard(items: upcoming, onMore: () => openPlanner(context, widget.app));
   }
 }

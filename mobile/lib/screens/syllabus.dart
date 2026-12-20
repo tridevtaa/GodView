@@ -118,7 +118,7 @@ class SyllabusViewState extends State<SyllabusView> {
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 170),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                     children: [
                       if (names.isEmpty)
                         EmptyNote(
