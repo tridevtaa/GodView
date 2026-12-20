@@ -222,24 +222,25 @@ class SyllabusList extends StatelessWidget {
 
 // ------------------------------------------------- datesheet & timetable ---
 
-void openDatesheet(BuildContext context, ParentState st) {
-  st.enter('datesheet');
+void openDatesheet(BuildContext context, ParentState st, [String view = 'datesheet']) {
+  if (view == 'datesheet') st.enter('datesheet');
   Navigator.of(context).push(
     MaterialPageRoute(
-      builder: (_) => ParentScope(state: st, child: const DatesheetScreen()),
+      builder: (_) => ParentScope(state: st, child: DatesheetScreen(start: view)),
     ),
   );
 }
 
 class DatesheetScreen extends StatefulWidget {
-  const DatesheetScreen({super.key});
+  const DatesheetScreen({super.key, this.start = 'datesheet'});
+  final String start; // or timetable
 
   @override
   State<DatesheetScreen> createState() => _DatesheetScreenState();
 }
 
 class _DatesheetScreenState extends State<DatesheetScreen> {
-  String view = 'datesheet';
+  late String view = widget.start;
 
   static const _days = {1: 'Monday', 2: 'Tuesday', 3: 'Wednesday', 4: 'Thursday', 5: 'Friday', 6: 'Saturday', 7: 'Sunday'};
 

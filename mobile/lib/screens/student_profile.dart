@@ -6,6 +6,8 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_home.dart';
+import '../widgets/home_extras.dart';
 import 'messages.dart';
 import 'results.dart';
 import 'student_fees.dart';
@@ -44,6 +46,25 @@ class StudentProfile extends StatelessWidget {
       ('Admitted on', longDate(s.admissionDate)),
     ].where((f) => f.$2 != null && f.$2!.isNotEmpty).toList();
     final fees = s.fees;
+    // Messages and Results, side by side (or one, full width)
+    final links = <Widget>[
+      if (app.classroom)
+        SmallTile(
+          pic: 'speech-balloon',
+          label: 'Messages',
+          value: app.writesMessages ? 'Message parents' : 'Conversation',
+          sub: 'With ${s.name.split(' ').first}’s family',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(app: app, studentId: s.id))),
+        ),
+      if (app.role != 'accountant' && app.role != 'receptionist' && app.session != null)
+        SmallTile(
+          pic: 'results',
+          label: 'Results',
+          value: 'Every exam',
+          sub: 'Marks this session',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentResults(app: app, student: s))),
+        ),
+    ];
 
     return Scaffold(
       appBar: AppBar(
@@ -53,113 +74,129 @@ class StudentProfile extends StatelessWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          Center(child: Photo(student: s, size: 96)),
-          const SizedBox(height: 14),
-          Text(s.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
-          const SizedBox(height: 4),
-          Text(
-            [app.classText(s.klass, s.section), if (s.rollNo != null) 'Roll ${s.rollNo}', if (s.status != 'active') s.status[0].toUpperCase() + s.status.substring(1)].join(' · '),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: C.text3),
-          ),
-          if (phone != null) ...[
-            const SizedBox(height: 18),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => launchUrl(Uri.parse('tel:+91$phone')),
-                  icon: const Icon(Icons.call_outlined, size: 19),
-                  label: const Text('Call'),
+          IndigoCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x40FFFFFF)),
+                  child: Photo(student: s, size: 72),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => launchUrl(Uri.parse('https://wa.me/91$phone'), mode: LaunchMode.externalApplication),
-                  icon: const Icon(Icons.chat_outlined, size: 19),
-                  label: const Text('WhatsApp'),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.4, height: 1.15)),
+                    const SizedBox(height: 6),
+                    Text(
+                      [app.classText(s.klass, s.section), if (s.rollNo != null) 'Roll ${s.rollNo}'].join(' · '),
+                      style: const TextStyle(color: Color(0xE6FFFFFF), fontSize: 14, fontWeight: FontWeight.w500),
+                    ),
+                    if (s.status != 'active') ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(20)),
+                        child: Text(s.status[0].toUpperCase() + s.status.substring(1), style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                    ],
+                  ]),
                 ),
-              ),
-            ]),
-          ],
-          if (app.seesFees && fees != null) ...[
-            const SectionLabel('Fees this session'),
-            Tile(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentFees(student: s, app: app))),
-              child: Column(children: [
-                if (fees.billed > 0) ...[
-                  _Line('Due now', rupees(fees.dueNow), strong: true, color: fees.dueNow > 0 ? (fees.status == 'overdue' ? C.danger : C.warning) : C.success),
-                  _Line('Paid', rupees(fees.paid)),
-                  _Line('Still to pay this session', rupees(fees.balance)),
-                ] else
-                  const _Line('No fees set for this session yet.', ''),
-                const SizedBox(height: 6),
+              ]),
+              if (phone != null) ...[
+                const SizedBox(height: 18),
                 Row(children: [
-                  Text(app.collectsFees ? 'Dues, payments and collect' : 'Dues and payments', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600)),
-                  Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
+                  Expanded(child: _GlassButton(icon: Icons.call_rounded, label: 'Call', onTap: () => launchUrl(Uri.parse('tel:+91$phone')))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _GlassButton(
+                      icon: Icons.chat_rounded,
+                      label: 'WhatsApp',
+                      onTap: () => launchUrl(Uri.parse('https://wa.me/91$phone'), mode: LaunchMode.externalApplication),
+                    ),
+                  ),
                 ]),
-              ]),
+              ],
+            ]),
+          ),
+          if (app.seesFees && fees != null)
+            HomeCard(
+              icon: Icons.currency_rupee_rounded,
+              title: 'Fees this session',
+              action: app.collectsFees ? 'Collect' : 'Open',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentFees(student: s, app: app))),
+              child: fees.billed <= 0
+                  ? const Text('No fees set for this session yet.', style: TextStyle(color: C.text3))
+                  : Row(children: [
+                      MiniRing(fees.paid / fees.billed, size: 66, color: fees.status == 'overdue' ? C.danger : C.success),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(fees.dueNow > 0 ? (fees.status == 'overdue' ? 'Overdue' : 'Due now') : 'Nothing due now', style: const TextStyle(fontSize: 13, color: C.text3, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 2),
+                          Text(
+                            rupees(fees.dueNow),
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: fees.dueNow > 0 ? (fees.status == 'overdue' ? C.danger : C.warning) : C.success,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text('${rupees(fees.paid)} paid of ${rupees(fees.billed)}', style: const TextStyle(fontSize: 13, color: C.text2)),
+                        ]),
+                      ),
+                    ]),
             ),
-          ],
-          if (app.classroom) ...[
-            const SectionLabel('Messages'),
-            Tile(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(app: app, studentId: s.id))),
-              child: Row(children: [
-                Expanded(child: Text(app.writesMessages ? 'Message the parents' : 'Conversation with the parents', style: const TextStyle(fontWeight: FontWeight.w500))),
-                const Icon(Icons.chevron_right_rounded, color: C.text3),
-              ]),
-            ),
-          ],
-          if (app.role != 'accountant' && app.role != 'receptionist' && app.session != null) ...[
-            const SectionLabel('Results'),
-            Tile(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentResults(app: app, student: s))),
-              child: const Row(children: [
-                Expanded(child: Text('Marks for each exam this session', style: TextStyle(fontWeight: FontWeight.w500))),
-                Icon(Icons.chevron_right_rounded, color: C.text3),
-              ]),
-            ),
-          ],
-          if (facts.isNotEmpty) ...[
-            const SectionLabel('Details'),
-            Tile(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          if (links.length == 2) TilePair(links[0], links[1]) else if (links.length == 1) Padding(padding: const EdgeInsets.only(top: 12), child: links.first),
+          if (facts.isNotEmpty)
+            HomeCard(
+              icon: Icons.badge_outlined,
+              title: 'Details',
               child: Column(children: [
                 for (var i = 0; i < facts.length; i++) ...[
-                  if (i > 0) const Divider(),
+                  if (i > 0) const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 11),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      SizedBox(width: 128, child: Text(facts[i].$1, style: const TextStyle(color: C.text3, fontSize: 14))),
-                      Expanded(child: Text(facts[i].$2!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500))),
+                      SizedBox(width: 120, child: Text(facts[i].$1, style: const TextStyle(color: C.text3, fontSize: 13.5))),
+                      Expanded(child: Text(facts[i].$2!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
                     ]),
                   ),
                 ],
               ]),
             ),
-          ],
         ],
       ),
     );
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line(this.label, this.value, {this.strong = false, this.color});
+// A see-through button on the coloured card.
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
   final String label;
-  final String value;
-  final bool strong;
-  final Color? color;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: Row(children: [
-          Expanded(child: Text(label, style: TextStyle(color: strong ? C.text : C.text3, fontWeight: strong ? FontWeight.w600 : FontWeight.w400))),
-          Text(value, style: TextStyle(fontWeight: strong ? FontWeight.w700 : FontWeight.w500, fontSize: strong ? 17 : 14, color: color)),
+  Widget build(BuildContext context) => Material(
+    color: const Color(0x29FFFFFF),
+    borderRadius: BorderRadius.circular(14),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        height: 46,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x3DFFFFFF))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: Colors.white, size: 19),
+          const SizedBox(width: 8),
+          Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14.5)),
         ]),
-      );
+      ),
+    ),
+  );
 }

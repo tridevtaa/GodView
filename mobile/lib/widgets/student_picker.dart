@@ -8,6 +8,7 @@ import 'common.dart';
 
 // Search for a student and pick one (to collect a fee, start a conversation).
 Future<Student?> pickStudent(BuildContext context, AppState app, {bool showDue = false}) => showModalBottomSheet<Student>(
+      useRootNavigator: true,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,

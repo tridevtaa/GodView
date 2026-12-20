@@ -44,6 +44,10 @@
 	<string>Godview uses the camera to photograph a student’s papers, like a birth certificate.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Godview checks you are at school when you tap Check in or Check out.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Godview listens when you tap the microphone to ask Goddess a question.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Godview turns what you say to Goddess into text, so she can answer.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Godview uses your photos for notices and students’ papers.</string>
 	<key>UIApplicationSceneManifest</key>

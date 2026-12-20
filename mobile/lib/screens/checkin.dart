@@ -11,6 +11,8 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_home.dart';
+import '../widgets/home_extras.dart';
 
 // Staff check-in by location, as on the web: staff check in on arrival and
 // out when leaving, only within the school's radius. The database measures
@@ -272,66 +274,41 @@ class _StaffTodayTileState extends State<StaffTodayTile> {
   Widget build(BuildContext context) {
     final on = settings?['checkin_enabled'] == true && settings?['lat'] != null;
     final list = people;
-    final inToday = list?.where((p) => p.days.isNotEmpty).length ?? 0;
-    final late = list?.where((p) => p.days.isNotEmpty && isLate(p.days.first['in_at'] as String?, settings?['checkin_late_after'] as String?)).length ?? 0;
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Tile(
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => AppScope(state: widget.app, child: const StaffAttendanceScreen()),
-            ),
-          );
-          _load();
-        },
-        child: Row(
-          children: [
-            const Pic('staff-checkin'),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Staff today',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.text2),
-                  ),
-                  const SizedBox(height: 6),
-                  if (list == null)
-                    const Text('…', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))
-                  else if (!on)
-                    const Text(
-                      'Check-in is off',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.text3),
-                    )
-                  else
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '$inToday',
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                          ),
-                          TextSpan(
-                            text: ' of ${list.length} checked in',
-                            style: const TextStyle(color: C.text2),
-                          ),
-                          if (late > 0)
-                            TextSpan(
-                              text: ' · $late late',
-                              style: const TextStyle(color: C.warning, fontWeight: FontWeight.w600),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: C.text3),
-          ],
-        ),
-      ),
+    // Nothing to show until it's loaded, or while check-in is off.
+    if (list == null || !on || list.isEmpty) return const SizedBox.shrink();
+    final inToday = list.where((p) => p.days.isNotEmpty).length;
+    final late = list.where((p) => p.days.isNotEmpty && isLate(p.days.first['in_at'] as String?, settings?['checkin_late_after'] as String?)).length;
+    final out = list.length - inToday;
+    Widget part(int n, Color c) => n == 0 ? const SizedBox.shrink() : Expanded(flex: n, child: Container(height: 10, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(5))));
+    Widget key(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+      const SizedBox(width: 6),
+      Text(t, style: const TextStyle(fontSize: 12.5, color: C.text2, fontWeight: FontWeight.w500)),
+    ]);
+    const onTime = Color(0xFF22A06B), lateC = Color(0xFFF0B429);
+    final outC = C.border;
+    return HomeCard(
+      pic: 'staff-checkin',
+      title: 'Staff today',
+      action: 'Register',
+      onTap: () async {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: widget.app, child: const StaffAttendanceScreen())));
+        _load();
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text.rich(TextSpan(children: [
+          TextSpan(text: '$inToday', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: C.text)),
+          TextSpan(text: ' of ${list.length} checked in', style: const TextStyle(fontSize: 14, color: C.text2)),
+        ])),
+        const SizedBox(height: 10),
+        Row(children: [part(inToday - late, onTime), part(late, lateC), part(out, outC)]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 14, runSpacing: 6, children: [
+          key(onTime, '${inToday - late} on time'),
+          if (late > 0) key(lateC, '$late late'),
+          if (out > 0) key(outC, '$out not in'),
+        ]),
+      ]),
     );
   }
 }
@@ -516,26 +493,20 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
     final inCount = people.where((p) => p.days.isNotEmpty).length;
     final lateCount = people.where((p) => isLate(p.days.firstOrNull?['in_at'] as String?, lateAfter)).length;
     return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: '$inCount',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-              TextSpan(text: ' of ${people.length} checked in'),
-              if (lateCount > 0)
-                TextSpan(
-                  text: ' · $lateCount late',
-                  style: const TextStyle(color: C.warning, fontWeight: FontWeight.w600),
-                ),
-            ],
-          ),
-          style: const TextStyle(color: C.text2, fontSize: 14),
-        ),
+      IndigoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          BigStat(label: 'Checked in', value: inCount, format: count, sub: 'of ${plural(people.length, 'person', 'people')}'),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: MiniStat(label: 'On time', value: inCount - lateCount, format: count)),
+            const SizedBox(width: 8),
+            Expanded(child: MiniStat(label: 'Late', value: lateCount, format: count, alert: lateCount > 0)),
+            const SizedBox(width: 8),
+            Expanded(child: MiniStat(label: 'Not in', value: people.length - inCount, format: count)),
+          ]),
+        ]),
       ),
+      const SizedBox(height: 14),
       Tile(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(

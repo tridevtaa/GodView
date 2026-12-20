@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import 'shell.dart';
 import '../widgets/common.dart';
 import '../widgets/ph.dart';
 import 'more.dart';
@@ -366,7 +367,7 @@ class _Results extends StatelessWidget {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: () => onOpen(
-                    () => Navigator.of(context).push(
+                    () => Shell.nav(context).push(
                       MaterialPageRoute(
                         builder: (_) => StudentProfile(student: s, app: app),
                       ),

@@ -51,6 +51,9 @@ class _HeroHomeState extends State<HeroHome> {
     final videoTop = top + 22;
     final videoHeight = width * 9 / 16;
     final heroHeight = videoTop + videoHeight;
+    // Where the cards start: over the film's faded bottom edge, or, with a
+    // strip of alerts, below the film so the strip doesn't cover the school.
+    final cardsTop = widget.alerts.isEmpty ? heroHeight - 40 : heroHeight - 12 + AlertStrip.height + 10;
     final video = heroUrl(school['hero_video_path'] as String?);
     final poster = heroUrl(school['hero_poster_path'] as String?);
 
@@ -106,8 +109,8 @@ class _HeroHomeState extends State<HeroHome> {
               controller: scroll,
               padding: const EdgeInsets.only(bottom: 180),
               children: [
-                // The strip sits over the bottom of the film; the card stays put.
-                SizedBox(height: heroHeight - 40 - (widget.alerts.isEmpty ? 0 : AlertStrip.height + 10)),
+                // The strip sits just under the film; the cards move down for it.
+                SizedBox(height: cardsTop - (widget.alerts.isEmpty ? 0 : AlertStrip.height + 10)),
                 if (widget.alerts.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -139,7 +142,7 @@ class _HeroHomeState extends State<HeroHome> {
               child: ListenableBuilder(
                 listenable: scroll,
                 builder: (context, _) {
-                  final reach = heroHeight - 40 - top; // scroll at which the card meets the status bar
+                  final reach = cardsTop - top; // scroll at which the cards meet the status bar
                   final o = scroll.hasClients ? ((scroll.offset - (reach - 60)) / 60).clamp(0.0, 1.0) : 0.0;
                   return ColoredBox(color: C.appBg.withValues(alpha: o));
                 },

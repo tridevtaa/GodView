@@ -16,6 +16,7 @@ import '../theme.dart';
 // Returns the receipt number once saved.
 Future<String?> showCollectSheet(BuildContext context, {required Student student, required List<Due> dues, required String sessionId}) {
   return showModalBottomSheet<String>(
+    useRootNavigator: true,
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

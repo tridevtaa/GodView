@@ -3,15 +3,17 @@ import 'package:intl/intl.dart';
 
 import '../data/app_state.dart';
 import '../data/format.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
+import '../widgets/home_more.dart';
 import '../data/api.dart';
 import '../data/models.dart';
 import 'account.dart';
 import 'checkin.dart';
 import 'fees.dart' show short;
+import 'goddess.dart';
+import 'student_profile.dart';
 import 'home_cards.dart';
 import 'notices.dart';
 import 'planner.dart';
@@ -48,6 +50,9 @@ class _HomeBodyState extends State<_HomeBody> {
   bool feesLoaded = false;
   List<DbRow>? homework;
   List<Notice>? notices;
+  List<DbRow>? timetable;
+  List<DbRow>? results;
+  List<DayAmount>? week; // fees collected each of the last seven days
 
   AppState get app => widget.app;
 
@@ -82,7 +87,77 @@ class _HomeBodyState extends State<_HomeBody> {
       if (session != null && app.givesHomework)
         listHomework(app.school.id, session.id).then((r) => _set(() => homework = r), onError: (_) => _set(() => homework = const [])),
       if (app.seesNotices) listNotices(app.school.id).then((r) => _set(() => notices = r), onError: (_) => _set(() => notices = const [])),
+      if (session != null && app.classroom)
+        listTimetable(app.school.id, session.id).then((r) => _set(() => timetable = r), onError: (_) => _set(() => timetable = const [])),
+      if (session != null && app.seesResults) sessionResults(session.id).then((r) => _set(() => results = r), onError: (_) => _set(() => results = const [])),
+      if (app.seesFees) _loadWeek(),
     ]);
+  }
+
+  Future<void> _loadWeek() async {
+    final now = DateTime.now();
+    final days = [for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
+    try {
+      final got = await feeCollection(app.school.id, localDay(days.first), localDay(days.last));
+      final by = <String, num>{};
+      for (final p in got) {
+        by['${p['paid_on']}'] = (by['${p['paid_on']}'] ?? 0) + ((p['amount'] as num?) ?? 0);
+      }
+      _set(() => week = [for (final d in days) DayAmount(d, by[localDay(d)] ?? 0)]);
+    } catch (_) {
+      _set(() => week = null);
+    }
+  }
+
+  // Today's periods: the ones they teach, or else their class's.
+  List<Period>? _periods() {
+    final rows = timetable;
+    if (rows == null) return null;
+    final day = DateTime.now().weekday;
+    if (day == DateTime.sunday) return const [];
+    final today = rows.where((r) => r['day_of_week'] == day).toList()..sort((a, b) => ((a['period_no'] as num?) ?? 0).compareTo((b['period_no'] as num?) ?? 0));
+    final mine = today.where((r) => '${r['teacher_email'] ?? ''}'.toLowerCase() == app.email).toList();
+    if (mine.isNotEmpty) return [for (final r in mine) Period((r['period_no'] as num).toInt(), '${r['subject']}', app.classText('${r['class']}', r['section'] as String?))];
+    final c = app.classTeacherOf.firstOrNull;
+    if (c == null) return const [];
+    return [
+      for (final r in today)
+        if (r['class'] == c['class'] && '${r['section'] ?? ''}' == '${c['section'] ?? ''}') Period((r['period_no'] as num).toInt(), '${r['subject']}', app.classText('${r['class']}', r['section'] as String?)),
+    ];
+  }
+
+  // The latest exam's marks: the average, and a bar a class (or a subject,
+  // with one class).
+  Widget _results() {
+    final rows = results;
+    final kids = {for (final s in app.students ?? const <Student>[]) s.id: s};
+    if (rows == null || rows.isEmpty || kids.isEmpty) return const SizedBox.shrink();
+    final latest = rows.reduce((a, b) => '${b['updated_at'] ?? ''}'.compareTo('${a['updated_at'] ?? ''}') > 0 ? b : a)['exam'];
+    final got = rows.where((r) => r['exam'] == latest && r['marks'] != null && ((r['max_marks'] as num?) ?? 0) > 0 && kids.containsKey(r['student_id'])).toList();
+    if (got.isEmpty) return const SizedBox.shrink();
+    final byClass = <String, (num, num)>{}, bySubject = <String, (num, num)>{};
+    void add(Map<String, (num, num)> m, String k, DbRow r) {
+      final o = m[k] ?? (0, 0);
+      m[k] = (o.$1 + (r['marks'] as num), o.$2 + (r['max_marks'] as num));
+    }
+    num sum = 0, max = 0;
+    for (final r in got) {
+      final s = kids[r['student_id']]!;
+      add(byClass, app.classText(s.klass, s.section), r);
+      add(bySubject, '${r['subject']}', r);
+      sum += r['marks'] as num;
+      max += r['max_marks'] as num;
+    }
+    final use = byClass.length > 1 ? byClass : bySubject;
+    final list = [for (final e in use.entries) ScoreRow(e.key, (e.value.$1 / e.value.$2).toDouble())]..sort((a, b) => b.share.compareTo(a.share));
+    final students = {for (final r in got) r['student_id']}.length;
+    return ResultsCard(
+      exam: '$latest',
+      average: (sum / max).toDouble(),
+      sub: 'Average · ${plural(students, 'student')} · ${plural(bySubject.length, 'subject')}',
+      rows: list,
+      onMore: () => Shell.goTo(context, 'academics', 'results'),
+    );
   }
 
   // A class teacher's own students (ids), for their class's attendance.
@@ -170,8 +245,56 @@ class _HomeBodyState extends State<_HomeBody> {
     return [att, if (app.leads) fees else hw, res, if (app.leads) hw else fees].whereType<RingData>().take(3).toList();
   }
 
+  // Owners and admins: a swipe across Home brings Goddess in from that side.
+  double _swipe = 0;
+
+  void _openGoddess({bool fromLeft = false}) => openGoddess(
+    context,
+    app,
+    facts: goddessFacts(app, classesToday: classesToday),
+    fromLeft: fromLeft,
+    onAct: (type, target) {
+      if (!mounted) return;
+      if (type == 'student') {
+        final t = target.toLowerCase().trim();
+        final all = app.students ?? const <Student>[];
+        final s = all.where((s) => s.name.toLowerCase() == t).firstOrNull ?? all.where((s) => s.name.toLowerCase().contains(t) || t.contains(s.name.toLowerCase())).firstOrNull;
+        if (s != null) Shell.nav(context).push(MaterialPageRoute(builder: (_) => StudentProfile(student: s, app: app)));
+        return;
+      }
+      switch (target) {
+        case 'students' || 'fees':
+          Shell.goTo(context, target);
+        case 'requests':
+          Shell.goTo(context, 'messages');
+        case 'attendance' || 'homework':
+          Shell.goTo(context, 'academics', target);
+        case 'marks':
+          Shell.goTo(context, 'academics', 'results');
+        case 'calendar':
+          openPlanner(context, app, 'calendar');
+        case 'notices':
+          Shell.nav(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
+      }
+    },
+  );
+
   @override
   Widget build(BuildContext context) {
+    final home = _home();
+    if (!app.isAdmin) return home;
+    return GestureDetector(
+      onHorizontalDragStart: (_) => _swipe = 0,
+      onHorizontalDragUpdate: (d) => _swipe += d.delta.dx,
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (_swipe.abs() > 70 || v.abs() > 500) _openGoddess(fromLeft: (v.abs() > 500 ? v : _swipe) > 0);
+      },
+      child: home,
+    );
+  }
+
+  Widget _home() {
     return HeroHome(
       school: app.school.raw,
       onRefresh: () async {
@@ -187,7 +310,10 @@ class _HomeBodyState extends State<_HomeBody> {
         if (app.error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorNote(app.error!, onRetry: app.load)),
         if (app.role != 'owner') CheckInCard(key: ValueKey('checkin-${app.school.id}'), schoolId: app.school.id),
         RingsCard(rings: _rings()),
+        PeriodsCard(title: 'Today’s periods', periods: _periods(), onMore: () => openPlanner(context, app, 'timetable')),
         PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app),
+        if (app.seesFees) WeekBarsCard(days: week, format: rupees, onMore: () => Shell.goTo(context, 'fees')),
+        if (app.seesResults) _results(),
         if (app.level('staff') >= 1) StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app),
         BirthdaysTile(app: app),
         if (app.seesNotices) Padding(padding: const EdgeInsets.only(top: 12), child: _LatestNotices(key: ValueKey(app.school.id), app: app)),
@@ -316,39 +442,13 @@ class _LatestNoticesState extends State<_LatestNotices> {
   Widget build(BuildContext context) {
     final app = widget.app;
     final top = (notices ?? const <Notice>[]).take(3).toList();
-    return Tile(
-      onTap: () async {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
-        _load();
-      },
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Pic('loudspeaker', size: 38),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('Notices', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-          Text(app.postsNotices ? 'See all or post' : 'See all', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),
-          Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
-        ]),
-        if (notices != null && top.isEmpty)
-          const Padding(padding: EdgeInsets.only(top: 10), child: Text('Nothing posted yet.', style: TextStyle(color: C.text3))),
-        for (final n in top)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(
-                width: 24,
-                height: 20,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Icon(n.pinned ? Icons.push_pin_rounded : Icons.circle, size: n.pinned ? 15 : 7, color: n.pinned ? C.brand : C.text3),
-                ),
-              ),
-              Expanded(child: Text(n.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w500, height: 1.3))),
-              const SizedBox(width: 10),
-              Text(noticeWhen(n.createdAt), style: const TextStyle(fontSize: 12.5, color: C.text3)),
-            ]),
-          ),
-      ]),
-    );
+    final list = notices;
+    if (list != null && list.isEmpty && !app.postsNotices) return const SizedBox.shrink();
+    Future<void> open() async {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
+      _load();
+    }
+
+    return NoticesList(notices: top, loading: list == null, onTap: open, action: app.postsNotices ? 'See all or post' : 'See all');
   }
 }

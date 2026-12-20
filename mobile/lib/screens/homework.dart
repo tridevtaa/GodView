@@ -8,6 +8,8 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_home.dart';
+import '../widgets/home_extras.dart';
 import 'syllabus.dart';
 
 // Homework, as on the web: teachers give it to a class (or some students in
@@ -148,21 +150,6 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
     return Scaffold(
       appBar: AppBar(
         title: widget.title ?? const Text('Homework'),
-        bottom: app.session == null
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(50),
-                child: SizedBox(
-                  height: 50,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-                    children: [
-                      for (final (k, l) in const [('homework', 'Homework'), ('syllabus', 'Syllabus')]) PickChip(label: l, on: view == k, onTap: () => setState(() => view = k)),
-                    ],
-                  ),
-                ),
-              ),
       ),
       floatingActionButton: view == 'syllabus'
           ? (posts ? fab('Post syllabus', () => _syllabus.currentState?.post()) : null)
@@ -178,7 +165,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
                   : RefreshIndicator(
                       onRefresh: () => _load(app),
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 170),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
                         children: [
                           if (classes.length > 1 && items!.isNotEmpty)
                             SizedBox(
@@ -192,6 +179,10 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
                                 ],
                               ),
                             ),
+                          if (shown.isNotEmpty) ...[
+                            _Summary(items: shown, today: today, classes: {for (final h in shown) '${h['class']}|${h['section'] ?? ''}'}.length),
+                            const SizedBox(height: 4),
+                          ],
                           if (classes.isEmpty && app.givesHomework)
                             const EmptyNote('You don’t have any classes this session yet. Ask the school’s owner to assign your classes.')
                           else if (byDay.isEmpty)
@@ -227,30 +218,82 @@ class _Card extends StatelessWidget {
     final section = h['section'] as String?;
     final due = h['due_date'] as String?;
     return Tile(
-      padding: const EdgeInsets.fromLTRB(18, 14, 8, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+      padding: const EdgeInsets.fromLTRB(14, 14, 6, 14),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        due == null
+            ? Container(
+                width: 46,
+                height: 50,
+                decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(12)),
+                child: const Icon(Icons.menu_book_rounded, color: C.text3, size: 22),
+              )
+            : DateBlock(due, color: due.compareTo(localDay()) <= 0 ? C.danger : C.brand),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Text(
+                  '${h['subject'] ?? 'Homework'}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, letterSpacing: -0.2),
+                ),
+              ),
+              if (onRemove != null)
+                SizedBox(
+                  width: 34,
+                  height: 30,
+                  child: IconButton(padding: EdgeInsets.zero, onPressed: onRemove, tooltip: 'Remove homework', icon: const Icon(Icons.delete_outline_rounded, size: 19, color: C.text3)),
+                ),
+            ]),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, runSpacing: 6, children: [
               Pill(section == null ? '${app.gradeLabel('${h['class']}')} · all sections' : app.classText('${h['class']}', section), color: C.text2, soft: C.surface2),
-              if ((h['subject'] as String?) != null) Text('${h['subject']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
               if (some > 0) Pill('For ${plural(some, 'student')}', color: C.brand, soft: C.brandSoft),
             ]),
-          ),
-          if (onRemove != null)
-            IconButton(onPressed: onRemove, tooltip: 'Remove homework', icon: const Icon(Icons.delete_outline_rounded, size: 20, color: C.text3))
-          else
-            const SizedBox(height: 40),
+            Padding(
+              padding: const EdgeInsets.only(top: 10, right: 10),
+              child: Text('${h['body']}', style: const TextStyle(height: 1.45, fontSize: 14.5, color: C.text)),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              [due == null ? 'No due date' : 'Due ${_dayText(due)}', '${h['author_name'] ?? h['created_by'] ?? ''}'].where((x) => x.isNotEmpty).join(' · '),
+              style: const TextStyle(fontSize: 12.5, color: C.text3),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// The top of the list: what's due tomorrow, given today and this week.
+class _Summary extends StatelessWidget {
+  const _Summary({required this.items, required this.today, required this.classes});
+  final List<DbRow> items;
+  final String today;
+  final int classes;
+
+  @override
+  Widget build(BuildContext context) {
+    final tomorrow = localDay(DateTime.now().add(const Duration(days: 1)));
+    final week = localDay(DateTime.now().subtract(const Duration(days: 6)));
+    String made(DbRow h) => localDay(DateTime.tryParse('${h['created_at']}')?.toLocal());
+    final dueTomorrow = items.where((h) => h['due_date'] == tomorrow).length;
+    final givenToday = items.where((h) => made(h) == today).length;
+    final thisWeek = items.where((h) => made(h).compareTo(week) >= 0).length;
+    return IndigoCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        BigStat(label: 'Due tomorrow', value: dueTomorrow, format: count, sub: DateFormat('EEE, d MMM', 'en_IN').format(DateTime.now().add(const Duration(days: 1)))),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: MiniStat(label: 'Given today', value: givenToday, format: count)),
+          const SizedBox(width: 8),
+          Expanded(child: MiniStat(label: 'This week', value: thisWeek, format: count)),
+          const SizedBox(width: 8),
+          Expanded(child: MiniStat(label: 'Classes', value: classes, format: count)),
         ]),
-        Padding(
-          padding: const EdgeInsets.only(top: 8, right: 10),
-          child: Text('${h['body']}', style: const TextStyle(height: 1.45, fontSize: 15)),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          [due == null ? 'No due date' : 'Due ${_dayText(due)}', '${h['author_name'] ?? h['created_by'] ?? ''}'].where((x) => x.isNotEmpty).join(' · '),
-          style: const TextStyle(fontSize: 13, color: C.text3),
-        ),
       ]),
     );
   }
