@@ -440,6 +440,60 @@ class AgendaItem {
   final VoidCallback? onTap;
 }
 
+// The next seven days, today first, with a dot for each thing on a day.
+class _WeekStrip extends StatelessWidget {
+  const _WeekStrip({required this.items, this.onTap});
+  final List<AgendaItem> items;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    String iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    const letters = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Row(children: [
+        for (var i = 0; i < 7; i++)
+          Builder(builder: (context) {
+            final d = DateTime(now.year, now.month, now.day + i);
+            final on = items.where((it) => it.date == iso(d)).map((it) => it.color).toList();
+            final today = i == 0;
+            return Expanded(
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                decoration: BoxDecoration(
+                  color: today ? C.brand : (d.weekday == DateTime.sunday ? C.surface2 : Colors.transparent),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(children: [
+                  Text(letters[d.weekday - 1], style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: today ? const Color(0xD9FFFFFF) : C.text3)),
+                  const SizedBox(height: 3),
+                  Text('${d.day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: today ? Colors.white : C.text)),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 6,
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      for (final c in on.take(3))
+                        Container(
+                          width: 5,
+                          height: 5,
+                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                          decoration: BoxDecoration(color: today ? Colors.white : c, shape: BoxShape.circle),
+                        ),
+                    ]),
+                  ),
+                ]),
+              ),
+            );
+          }),
+      ]),
+    );
+  }
+}
+
 // What's coming up next, in date order. Null while loading; nothing coming
 // up shows nothing at all.
 class AgendaCard extends StatelessWidget {
@@ -462,6 +516,8 @@ class AgendaCard extends StatelessWidget {
       onTap: onMore,
       child: Column(
         children: [
+          _WeekStrip(items: list, onTap: onMore),
+          const SizedBox(height: 14),
           for (final (i, it) in list.take(3).indexed) ...[
             if (i > 0) const Divider(height: 18),
             InkWell(

@@ -11,6 +11,7 @@ import '../widgets/calendar.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
+import '../widgets/home_more.dart';
 import 'parent_api.dart';
 import 'parent_app.dart';
 import 'parent_more.dart';
@@ -65,6 +66,7 @@ class _HomeBodyState extends State<_HomeBody> {
   List<DbRow>? exams;
   List<CalItem>? calendar;
   List<DbRow>? results;
+  List<DbRow>? timetable;
   bool feesFailed = false;
 
   Child get child => widget.child;
@@ -85,8 +87,41 @@ class _HomeBodyState extends State<_HomeBody> {
       loadCalendar(child.schoolId).then((r) => _set(() => calendar = r), onError: (_) => _set(() => calendar = const [])),
       (child.sessionId == null ? Future.value(<DbRow>[]) : studentResults(child.id, child.sessionId!))
           .then((r) => _set(() => results = r), onError: (_) => _set(() => results = const [])),
+      childTimetable(child.id).then((r) => _set(() => timetable = r), onError: (_) => _set(() => timetable = const [])),
     ]);
   }
+
+  // The child's periods today (none on Sunday).
+  List<Period>? _periods() {
+    final rows = timetable;
+    if (rows == null) return null;
+    final day = DateTime.now().weekday;
+    return [
+      for (final r in rows.where((r) => r['day_of_week'] == day).toList()..sort((a, b) => ((a['period_no'] as num?) ?? 0).compareTo((b['period_no'] as num?) ?? 0)))
+        Period((r['period_no'] as num).toInt(), '${r['subject']}', '${r['teacher_name'] ?? ''}'),
+    ];
+  }
+
+  // The latest exam, subject by subject.
+  Widget _results() {
+    final byExam = <String, List<DbRow>>{};
+    for (final r in results ?? const <DbRow>[]) {
+      if (r['marks'] is num && ((r['max_marks'] as num?) ?? 0) > 0) byExam.putIfAbsent('${r['exam']}', () => []).add(r);
+    }
+    if (byExam.isEmpty) return const SizedBox.shrink();
+    String newest(List<DbRow> l) => l.map((r) => '${r['updated_at'] ?? ''}').reduce((a, b) => a.compareTo(b) > 0 ? a : b);
+    final latest = (byExam.entries.toList()..sort((a, b) => newest(b.value).compareTo(newest(a.value)))).first;
+    final got = latest.value.fold<num>(0, (t, r) => t + (r['marks'] as num)), outOf = latest.value.fold<num>(0, (t, r) => t + (r['max_marks'] as num));
+    return ResultsCard(
+      exam: latest.key,
+      average: (got / outOf).toDouble(),
+      sub: '${_n(got)} of ${_n(outOf)} · ${plural(latest.value.length, 'subject')}',
+      rows: [for (final r in latest.value) ScoreRow('${r['subject']}', ((r['marks'] as num) / (r['max_marks'] as num)).toDouble())]..sort((a, b) => b.share.compareTo(a.share)),
+      onMore: () => ParentShell.goTo(context, 'results'),
+    );
+  }
+
+  static String _n(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 
   void _set(VoidCallback f) {
     if (mounted) setState(f);
@@ -170,6 +205,7 @@ class _HomeBodyState extends State<_HomeBody> {
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, homework: homework, days: days),
       children: [
         RingsCard(rings: _rings()),
+        PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
         AgendaCard(
           items: exams == null || calendar == null
               ? null
@@ -194,6 +230,7 @@ class _HomeBodyState extends State<_HomeBody> {
           badge: st.count('datesheet'),
           onMore: () => openCalendar(context, st),
         ),
+        _results(),
         NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
         if (phone != null)
           Padding(

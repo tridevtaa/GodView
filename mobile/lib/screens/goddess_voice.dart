@@ -1,0 +1,118 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
+
+import '../data/api.dart';
+import '../env.dart';
+
+// Goddess's voice, as on the web: her own voice from the voice function
+// (Google, cached, free up to a monthly allowance), or the phone's voice
+// when that is off, slow or used up.
+class GoddessVoice {
+  final _tts = FlutterTts();
+  VideoPlayerController? _player;
+  int _seq = 0;
+  bool _ready = false;
+  static DateTime _cloudOffUntil = DateTime(2000);
+
+  static const _cloudWait = Duration(seconds: 6);
+  static const _cloudRetry = Duration(minutes: 10);
+
+  Future<void> _init() async {
+    if (_ready) return;
+    _ready = true;
+    try {
+      await _tts.awaitSpeakCompletion(true);
+      await _tts.setLanguage('en-IN');
+      await _tts.setSpeechRate(defaultTargetPlatform == TargetPlatform.iOS ? 0.5 : 0.48);
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await _tts.setSharedInstance(true);
+        await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [IosTextToSpeechAudioCategoryOptions.mixWithOthers, IosTextToSpeechAudioCategoryOptions.duckOthers]);
+      }
+    } catch (_) {}
+  }
+
+  // Stops whatever she is saying.
+  Future<void> stop() async {
+    _seq++;
+    final p = _player;
+    _player = null;
+    try {
+      await _tts.stop();
+    } catch (_) {}
+    await p?.dispose();
+  }
+
+  // Says [text]. [onStart] runs when the sound begins; the future ends when
+  // she has finished (or was stopped). mood: pleased, concerned, sorry or ''.
+  Future<void> say(String schoolId, String text, String mood, {required void Function() onStart}) async {
+    await stop();
+    final n = ++_seq;
+    await _init();
+    if (DateTime.now().isAfter(_cloudOffUntil)) {
+      try {
+        final bytes = await _cloud(schoolId, text, mood).timeout(_cloudWait);
+        if (n != _seq) return;
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/goddess-$n.mp3');
+        await file.writeAsBytes(bytes, flush: true);
+        final p = VideoPlayerController.file(file);
+        await p.initialize();
+        if (n != _seq) return await p.dispose();
+        _player = p;
+        final done = Completer<void>();
+        var began = false;
+        void tick() {
+          final v = p.value;
+          if (v.isPlaying) began = true;
+          if (began && !v.isPlaying && !done.isCompleted) done.complete();
+        }
+
+        p.addListener(tick);
+        await p.play();
+        onStart();
+        await done.future.timeout(p.value.duration + const Duration(seconds: 2), onTimeout: () {});
+        p.removeListener(tick);
+        return;
+      } catch (_) {
+        if (n != _seq) return;
+        _cloudOffUntil = DateTime.now().add(_cloudRetry);
+      }
+    }
+    // The phone's own voice.
+    if (n != _seq) return;
+    onStart();
+    try {
+      await _tts.speak(text);
+    } catch (_) {}
+  }
+
+  // Her voice as an MP3, straight from the function (the client library
+  // would read it as text).
+  static Future<Uint8List> _cloud(String schoolId, String text, String mood) async {
+    final token = db.auth.currentSession?.accessToken;
+    if (token == null) throw 'signed_out';
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(Uri.parse('$supabaseUrl/functions/v1/voice'));
+      req.headers
+        ..set('Authorization', 'Bearer $token')
+        ..set('apikey', supabaseKey)
+        ..contentType = ContentType.json;
+      req.add(utf8.encode(jsonEncode({'school_id': schoolId, 'text': text, 'mood': mood})));
+      final res = await req.close();
+      final bytes = await consolidateHttpClientResponseBytes(res);
+      if (res.statusCode != 200 || bytes.isEmpty || res.headers.contentType?.subType == 'json') throw 'voice';
+      return bytes;
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> dispose() => stop();
+}
