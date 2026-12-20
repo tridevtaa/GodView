@@ -746,7 +746,7 @@ void main() {
     await t.enterText(find.byType(TextField).first, 'Riya Sharma');
     await t.tap(find.text('Girl'));
     await t.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/student-add.png'));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/student-add-filled.png'));
     await t.tap(find.text('Next'));
     await t.pumpAndSettle();
     await t.tap(find.text('Grade 4'));

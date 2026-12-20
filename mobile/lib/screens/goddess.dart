@@ -24,6 +24,21 @@ import 'goddess_voice.dart';
 const _still = bool.fromEnvironment('PREVIEW');
 const _base = 'https://godview.in/concierge/';
 const _voiceKey = 'godview.voice';
+
+// Fetches all her clips into the cache once, greeting and talking first,
+// so no clip has to download in the moment it's needed.
+bool _warming = false;
+Future<void> _warmClips() async {
+  if (_warming) return;
+  _warming = true;
+  for (final m in ['greet', 'idle', 'talk', 'think', 'listen']) {
+    for (final n in _clips[m]!) {
+      try {
+        await DefaultCacheManager().getSingleFile('$_base$n');
+      } catch (_) {}
+    }
+  }
+}
 const _clips = {
   'idle': ['idle-1.mp4', 'idle-2.mp4', 'idle-3.mp4'],
   'think': ['think.mp4'],
@@ -149,10 +164,33 @@ class _GoddessScreenState extends State<GoddessScreen> {
   bool earsReady = false, listening = false;
   String heard = '';
 
+  bool hello = false; // her greeting is being said aloud
+
   @override
   void initState() {
     super.initState();
-    if (!_still) SharedPreferences.getInstance().then((p) => mounted ? setState(() => voiceOn = p.getBool(_voiceKey) ?? true) : null);
+    if (_still) return;
+    _warmClips();
+    SharedPreferences.getInstance().then((p) {
+      if (!mounted) return;
+      setState(() => voiceOn = p.getBool(_voiceKey) ?? true);
+      _greet();
+    });
+  }
+
+  // Said aloud each time she opens, over the greeting clip (as on the web).
+  // If the clip ends first, she carries on with a talking clip.
+  Future<void> _greet() async {
+    if (!voiceOn || asked.isNotEmpty) return;
+    final app = AppScope.of(context);
+    final first = app.displayName.split(' ').first;
+    final name = first.contains('@') ? '' : first;
+    hello = true;
+    await voice.say(app.school.id, '${greeting()}${name.isEmpty ? '' : ', $name'}. I\'m Goddess. How can I help?', 'pleased', onStart: () {
+      if (mounted && asked.isEmpty && mode == 'idle') setState(() => mode = 'talk');
+    });
+    hello = false;
+    if (mounted && asked.isEmpty && mode == 'talk') setState(() => mode = 'idle');
   }
 
   @override
@@ -344,7 +382,7 @@ class _GoddessScreenState extends State<GoddessScreen> {
         backgroundColor: const Color(0xFF0E1020),
         resizeToAvoidBottomInset: false,
         body: Stack(children: [
-          Positioned.fill(child: _Stage(mode: mode, onShotEnd: () => setState(() => mode = 'idle'))),
+          Positioned.fill(child: _Stage(mode: mode, onShotEnd: () => setState(() => mode = hello && voice.speaking ? 'talk' : 'idle'))),
           // Dark at the foot, so the words read over her.
           const Positioned.fill(
             child: IgnorePointer(
@@ -683,6 +721,9 @@ class _Stage extends StatefulWidget {
 
 class _StageState extends State<_Stage> {
   VideoPlayerController? front;
+  // A talking clip, loaded and paused while she thinks, so she starts
+  // moving her lips the moment her voice does.
+  VideoPlayerController? spare;
   final rnd = math.Random();
   int seq = 0;
   bool ended = false;
@@ -699,16 +740,37 @@ class _StageState extends State<_Stage> {
     if (old.mode != widget.mode && !_still) _next();
   }
 
+  Future<VideoPlayerController> _load(String mode) async {
+    final list = _clips[mode] ?? _clips['idle']!;
+    final file = await DefaultCacheManager().getSingleFile('$_base${list[rnd.nextInt(list.length)]}');
+    final c = VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+    await c.initialize();
+    await c.setVolume(0);
+    return c;
+  }
+
+  Future<void> _ready() async {
+    if (spare != null) return;
+    try {
+      final c = await _load('talk');
+      if (!mounted || spare != null) return await c.dispose();
+      spare = c;
+    } catch (_) {}
+  }
+
   Future<void> _next() async {
     final mine = ++seq;
-    final list = _clips[widget.mode] ?? _clips['idle']!;
-    final name = list[rnd.nextInt(list.length)];
+    if (widget.mode == 'think' || widget.mode == 'listen' || widget.mode == 'greet') _ready();
     try {
-      final file = await DefaultCacheManager().getSingleFile('$_base$name');
-      final c = VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
-      await c.initialize();
-      await c.setVolume(0);
+      final VideoPlayerController c;
+      if (widget.mode == 'talk' && spare != null) {
+        c = spare!;
+        spare = null;
+      } else {
+        c = await _load(widget.mode);
+      }
       if (!mounted || mine != seq) return await c.dispose();
+      await c.seekTo(Duration.zero);
       await c.play();
       final old = front;
       ended = false;
@@ -724,7 +786,7 @@ class _StageState extends State<_Stage> {
   void _tick(VideoPlayerController c) {
     if (c != front || ended) return;
     final v = c.value;
-    if (v.duration > Duration.zero && v.position >= v.duration - const Duration(milliseconds: 60) && !v.isPlaying) {
+    if (v.isCompleted || (v.duration > Duration.zero && v.position >= v.duration - const Duration(milliseconds: 60) && !v.isPlaying)) {
       ended = true;
       if (widget.mode == 'greet') {
         widget.onShotEnd();
@@ -738,6 +800,7 @@ class _StageState extends State<_Stage> {
   void dispose() {
     seq++;
     front?.dispose();
+    spare?.dispose();
     super.dispose();
   }
 
