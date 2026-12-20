@@ -19,7 +19,8 @@ class CalItem {
   String get last => end ?? start;
 }
 
-const calKinds = {
+// A getter, so the school's colour is read each time.
+Map<String, (String, Color, Color)> get calKinds => {
   'holiday': ('Holiday', C.success, C.successSoft),
   'exam': ('Exam', C.danger, C.dangerSoft),
   'event': ('Event', C.brand, C.brandSoft),

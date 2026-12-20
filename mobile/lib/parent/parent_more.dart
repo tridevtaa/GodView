@@ -551,7 +551,7 @@ class _ParentProfileState extends State<ParentProfile> {
                             foregroundImage: photo == null ? null : NetworkImage(photo),
                             child: Text(
                               initials(name.isEmpty ? 'Parent' : name),
-                              style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 22),
+                              style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 22),
                             ),
                           ),
                           Positioned(
@@ -639,7 +639,7 @@ class _ParentProfileState extends State<ParentProfile> {
                                     CircleAvatar(
                                       radius: 20,
                                       backgroundColor: C.brandSoft,
-                                      child: Text(initials('${c['name']}'), style: const TextStyle(color: C.brand, fontSize: 13)),
+                                      child: Text(initials('${c['name']}'), style: TextStyle(color: C.brand, fontSize: 13)),
                                     ),
                                   const SizedBox(width: 12),
                                   Expanded(

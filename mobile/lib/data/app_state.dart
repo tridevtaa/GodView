@@ -4,13 +4,16 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../theme.dart';
 import 'api.dart';
 import 'models.dart';
 
 // Everything a signed-in staff member's screens share: who they are, which
 // school and session are open, and that session's students.
 class AppState extends ChangeNotifier {
-  AppState({required this.user, required this.memberships, required this.membership});
+  AppState({required this.user, required this.memberships, required this.membership}) {
+    useAccent(membership.school.raw['theme_color'] as String?);
+  }
 
   final User user;
   final List<Membership> memberships;
@@ -70,6 +73,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> switchSchool(Membership m) async {
     membership = m;
+    useAccent(m.school.raw['theme_color'] as String?);
     sessions = [];
     session = null;
     grades = {};

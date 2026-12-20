@@ -735,3 +735,6 @@ Future<Map<String, String>> Function(List<String> paths) noticeImageUrls = _noti
 Future<List<DbRow>> Function(String schoolId, String sessionId) listHomework = _listHomework;
 Future<List<DbRow>> Function(String schoolId) staffInbox = _staffInbox;
 Future<List<DbRow>> Function(String studentId) loadThread = _loadThread;
+
+// The school's colour for the app (owners only; the database checks).
+Future<void> Function(String schoolId, String key) setThemeColor = (schoolId, key) => db.from('schools').update({'theme_color': key}).eq('id', schoolId);

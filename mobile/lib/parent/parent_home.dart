@@ -197,7 +197,7 @@ class _ChildCard extends StatelessWidget {
         else
           Row(children: [
             Expanded(child: Text(greeting(), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
-            Text(day, style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
+            Text(day, style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
           ]),
         const SizedBox(height: 16),
         Row(children: [
@@ -215,7 +215,7 @@ class _ChildCard extends StatelessWidget {
                 [st.classText(child), if (child.student.admissionNo != null) '#${child.student.admissionNo}'].where((x) => x.isNotEmpty).join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 13),
+                style: const TextStyle(color: Color(0xEBFFFFFF), fontSize: 13),
               ),
               if (mark != null) ...[
                 const SizedBox(height: 6),
@@ -315,16 +315,16 @@ class _NoticesCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.campaign_outlined, size: 20, color: C.brand),
+              Icon(Icons.campaign_outlined, size: 20, color: C.brand),
               const SizedBox(width: 8),
               const Text('Notices', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
               if (badge > 0) ...[const SizedBox(width: 8), Pill('$badge new', color: C.danger, soft: C.dangerSoft)],
               const Spacer(),
-              const Text(
+              Text(
                 'See all',
                 style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13),
               ),
-              const Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
+              Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
             ],
           ),
           if (notices != null && top.isEmpty)

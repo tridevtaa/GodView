@@ -44,7 +44,7 @@ class Photo extends StatelessWidget {
 }
 
 // Light top, a touch deeper bottom, and the ink for the initials.
-const _tints = [
+final _tints = [
   (Color(0xFFEEF0FC), Color(0xFFDDE1F8), Color(0xFF4A57B5)), // indigo
   (Color(0xFFE8F6F3), Color(0xFFD3EDE7), Color(0xFF1F7A68)), // teal
   (Color(0xFFFDF3E3), Color(0xFFF8E5C4), Color(0xFF9A5F0B)), // amber
@@ -91,17 +91,17 @@ class Pic extends StatelessWidget {
 
 // A small rounded square with an icon on a soft tint, leading a card.
 class IconChip extends StatelessWidget {
-  const IconChip(this.icon, {super.key, this.color = C.brand, this.soft = C.brandSoft, this.size = 38});
+  const IconChip(this.icon, {super.key, this.color, this.soft, this.size = 38});
   final IconData icon;
-  final Color color, soft;
+  final Color? color, soft; // the school's colour when not given
   final double size;
 
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(size * 0.34)),
-    child: Icon(icon, color: color, size: size * 0.55),
+    decoration: BoxDecoration(color: soft ?? C.brandSoft, borderRadius: BorderRadius.circular(size * 0.34)),
+    child: Icon(icon, color: color ?? C.brand, size: size * 0.55),
   );
 }
 

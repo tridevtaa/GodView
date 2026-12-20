@@ -827,7 +827,7 @@ class ExamCard extends StatelessWidget {
                     ),
                   ),
                   if ('${r['grade'] ?? ''}'.trim().isNotEmpty)
-                    Padding(padding: const EdgeInsets.only(right: 10), child: Text('${r['grade']}', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w700))),
+                    Padding(padding: const EdgeInsets.only(right: 10), child: Text('${r['grade']}', style: TextStyle(color: C.brand, fontWeight: FontWeight.w700))),
                   Text(
                     r['marks'] == null ? 'Not entered' : '${_num(r['marks'] as num)}${r['max_marks'] == null ? '' : ' / ${_num(r['max_marks'] as num)}'}',
                     style: TextStyle(color: r['marks'] == null ? C.text3 : C.text, fontWeight: FontWeight.w600),

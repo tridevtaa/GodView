@@ -10,7 +10,6 @@ import 'package:video_player/video_player.dart';
 import '../data/api.dart';
 import '../theme.dart';
 import 'common.dart';
-import 'logo_splash.dart' show splashIndigo;
 
 // Home for everyone (staff and parents): the school's film at the top, the
 // main card sliding up over it, then smaller cards. The film stays put for
@@ -29,6 +28,7 @@ class HeroHome extends StatefulWidget {
 }
 
 const _slide = 110.0;
+const _fade = 40.0; // where the band above fades into the film
 
 class _HeroHomeState extends State<HeroHome> {
   final scroll = ScrollController();
@@ -62,8 +62,11 @@ class _HeroHomeState extends State<HeroHome> {
             listenable: scroll,
             builder: (context, child) => Positioned(top: lift(), left: 0, right: 0, height: heroHeight, child: child!),
             child: Stack(children: [
-              Positioned(top: 0, left: 0, right: 0, height: videoTop + 2, child: _EdgeFill(poster: poster)),
               Positioned(top: videoTop, left: 0, right: 0, height: videoHeight, child: RepaintBoundary(child: _HeroVideo(key: ValueKey(video), video: video, poster: poster))),
+              // Above the film, its top-edge colour, fading into the film over its
+              // first 40 so the two meet without a line (a phone's video player
+              // shows colours a shade off the still).
+              Positioned(top: 0, left: 0, right: 0, height: videoTop + _fade, child: IgnorePointer(child: _EdgeFill(poster: poster, solid: videoTop / (videoTop + _fade)))),
               // Soft white at the top so the name reads over the film.
               Positioned(
                 top: 0,
@@ -99,7 +102,7 @@ class _HeroHomeState extends State<HeroHome> {
             edgeOffset: top,
             child: ListView(
               controller: scroll,
-              padding: const EdgeInsets.only(bottom: 110),
+              padding: const EdgeInsets.only(bottom: 180),
               children: [
                 SizedBox(height: heroHeight - 40),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: widget.card),
@@ -188,14 +191,15 @@ class AccountBubble extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.85), border: Border.all(color: Colors.white)),
         child: initials == null
-            ? const Icon(Icons.person_outline_rounded, color: C.brand, size: 20)
-            : Text(initials!, style: const TextStyle(color: C.brand, fontWeight: FontWeight.w700, fontSize: 13)),
+            ? Icon(Icons.person_outline_rounded, color: C.brand, size: 20)
+            : Text(initials!, style: TextStyle(color: C.brand, fontWeight: FontWeight.w700, fontSize: 13)),
       ),
     ),
   );
 }
 
-// The main card's indigo, with a soft light in the top right corner.
+// The main card: the brand blue, deepening to the bottom right, with a soft
+// light in the top right corner.
 class IndigoCard extends StatelessWidget {
   const IndigoCard({super.key, required this.child});
   final Widget child;
@@ -204,19 +208,19 @@ class IndigoCard extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(28),
-      boxShadow: const [BoxShadow(color: Color(0x401D2366), blurRadius: 32, offset: Offset(0, 14), spreadRadius: -10)],
+      boxShadow: [BoxShadow(color: C.brand.withValues(alpha: 0.4), blurRadius: 32, offset: Offset(0, 14), spreadRadius: -10)],
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2E3794), splashIndigo]),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent.value.main, accent.value.mid, accent.value.deep]),
         ),
         child: Stack(children: [
           const Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: RadialGradient(center: Alignment(0.9, -0.9), radius: 1.1, colors: [Color(0x4D7C8CFF), Color(0x00000000)]),
+                gradient: RadialGradient(center: Alignment(0.9, -0.9), radius: 1.1, colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)]),
               ),
             ),
           ),
@@ -361,8 +365,9 @@ class _HeroVideoState extends State<_HeroVideo> {
 // Above the film, the colour of the film's own top edge (read from its
 // still), so the two meet without a seam whatever film the school has.
 class _EdgeFill extends StatefulWidget {
-  const _EdgeFill({this.poster});
+  const _EdgeFill({this.poster, required this.solid});
   final String? poster;
+  final double solid; // how much of the height is solid colour; the rest fades out
 
   @override
   State<_EdgeFill> createState() => _EdgeFillState();
@@ -420,7 +425,15 @@ class _EdgeFillState extends State<_EdgeFill> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedContainer(duration: const Duration(milliseconds: 250), color: color ?? C.appBg);
+  Widget build(BuildContext context) {
+    final c = color ?? C.appBg;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c, c, c.withValues(alpha: 0)], stops: [0, widget.solid, 1]),
+      ),
+    );
+  }
 }
 
 
@@ -462,14 +475,14 @@ class BigStat extends StatelessWidget {
     child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 13, fontWeight: FontWeight.w500)),
+          Text(label, style: const TextStyle(color: Color(0xEBFFFFFF), fontSize: 13, fontWeight: FontWeight.w500)),
           const SizedBox(height: 2),
           CountUp(value, format, const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -1)),
         ]),
       ),
       Padding(
         padding: const EdgeInsets.only(bottom: 8, left: 8),
-        child: Text(sub, style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
+        child: Text(sub, style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
       ),
     ]),
   );
@@ -496,7 +509,7 @@ class MiniStat extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             if (alert) ...[Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFFFF8A7A), shape: BoxShape.circle)), const SizedBox(width: 5)],
-            Text(label, style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 11.5, fontWeight: FontWeight.w500)),
+            Text(label, style: const TextStyle(color: Color(0xEBFFFFFF), fontSize: 11.5, fontWeight: FontWeight.w500)),
           ]),
           const SizedBox(height: 3),
           CountUp(value, format, const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.3)),

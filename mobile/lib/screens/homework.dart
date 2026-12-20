@@ -47,8 +47,9 @@ List<ClassGroup> classGroups(AppState app) {
 }
 
 class HomeworkScreen extends StatefulWidget {
-  const HomeworkScreen({super.key, this.title});
+  const HomeworkScreen({super.key, this.title, this.start = 'homework'});
   final Widget? title;
+  final String start; // homework or syllabus
 
   @override
   State<HomeworkScreen> createState() => _HomeworkScreenState();
@@ -59,7 +60,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
   String? error;
   String? sessionId;
   String? filter; // a class key, or null for every class
-  String view = 'homework'; // or 'syllabus'
+  late String view = widget.start; // or 'syllabus'
   String? syllabusClass; // one class at a time for the syllabus
   final _syllabus = GlobalKey<SyllabusViewState>();
 

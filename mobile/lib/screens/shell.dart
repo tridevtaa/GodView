@@ -8,9 +8,10 @@ import 'home.dart';
 import '../push.dart';
 import '../widgets/tab_bar.dart';
 import 'messages.dart';
+import 'more.dart';
 import 'notices.dart';
 import 'planner.dart';
-import 'search.dart';
+import 'live_search.dart';
 import 'student_fees.dart';
 import 'student_form.dart';
 import 'students.dart';
@@ -31,6 +32,8 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   String key = 'home';
   final _built = <String>{'home'}; // tabs opened so far (the rest wait)
+  final _search = GlobalKey<LiveSearchState>();
+  bool searching = false;
 
   // Academics isn't a tab any more (Search took its place): it opens as a
   // page, from Home's cards, Search, quick actions and notifications.
@@ -40,6 +43,7 @@ class _ShellState extends State<Shell> {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: AcademicsScreen(initial: view))));
       return;
     }
+    _search.currentState?.close();
     setState(() {
       key = k;
       _built.add(k);
@@ -98,8 +102,9 @@ class _ShellState extends State<Shell> {
     ('home', Ph.house, PhFill.house, 'Home'),
     ('students', Ph.graduationCap, PhFill.graduationCap, 'Students'),
     ('fees', Ph.currencyInr, PhBold.currencyInr, 'Fees'),
-    ('search', Ph.magnifyingGlass, PhBold.magnifyingGlass, 'Search'),
     ('messages', Ph.paperPlaneTilt, PhFill.paperPlaneTilt, 'Messages'),
+    // As on the web: More at the end (Search is the bar above, beside the +).
+    ('more', Ph.squaresFour, PhFill.squaresFour, 'More'),
   ];
 
   static Widget _screen(String k) => switch (k) {
@@ -132,32 +137,44 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'messages' => app.classroom, _ => true }).toList();
-    final pages = tabs.where((t) => t.$1 != 'search').toList();
+    final pages = tabs.where((t) => t.$1 != 'more').toList();
     final tab = tabs.indexWhere((t) => t.$1 == key).clamp(0, tabs.length - 1);
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final double lift = (bottom > 0 ? bottom : 10.0) + 64 + 9; // the tab bar (64), then a 9 gap
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     return PopScope(
-      canPop: tabs[tab].$1 == 'home',
-      onPopInvokedWithResult: (didPop, _) => didPop ? null : go('home'),
+      canPop: tabs[tab].$1 == 'home' && !searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        searching ? _search.currentState?.close() : go('home');
+      },
       child: Scaffold(
         extendBody: true,
+        // The screens' own Scaffolds make room for the keyboard; this one
+        // keeps its full height so the search bar can ride above it.
+        resizeToAvoidBottomInset: false,
         body: Stack(children: [
           IndexedStack(
             index: pages.indexWhere((t) => t.$1 == tabs[tab].$1).clamp(0, pages.length - 1),
             children: [for (final t in pages) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()],
           ),
-          // Not over a conversation list's own button: Messages has none, so it shows everywhere.
-          Positioned.fill(child: QuickActions(actions: _actions(app), bottom: (bottom > 0 ? bottom : 10) + 82)),
+          // Above the tab bar, as on the web's phones: the search bar, and the
+          // + beside it. The + steps aside while searching or typing.
+          Positioned.fill(
+            child: LiveSearch(key: _search, app: app, lift: lift, keyboard: keyboard, onSearching: (v) => setState(() => searching = v)),
+          ),
+          Positioned.fill(child: QuickActions(actions: _actions(app), bottom: lift, hidden: keyboard > 0 || searching)),
         ]),
         bottomNavigationBar: PillTabBar(
           index: tab,
           onTap: (i) {
-            if (tabs[i].$1 == 'search') {
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: SearchScreen(app: app))));
+            if (tabs[i].$1 == 'more') {
+              showMore(context, app);
             } else {
               go(tabs[i].$1);
             }
           },
-          items: [for (final t in tabs) TabItem(t.$2, t.$3, t.$4, badge: t.$1 == 'messages' ? app.inboxCount : 0, action: t.$1 == 'search')],
+          items: [for (final t in tabs) TabItem(t.$2, t.$3, t.$4, badge: t.$1 == 'messages' ? app.inboxCount : 0, action: t.$1 == 'more')],
         ),
       ),
     );

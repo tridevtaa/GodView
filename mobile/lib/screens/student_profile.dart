@@ -97,8 +97,8 @@ class StudentProfile extends StatelessWidget {
                   const _Line('No fees set for this session yet.', ''),
                 const SizedBox(height: 6),
                 Row(children: [
-                  Text(app.collectsFees ? 'Dues, payments and collect' : 'Dues and payments', style: const TextStyle(color: C.brand, fontWeight: FontWeight.w600)),
-                  const Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
+                  Text(app.collectsFees ? 'Dues, payments and collect' : 'Dues and payments', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600)),
+                  Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
                 ]),
               ]),
             ),
