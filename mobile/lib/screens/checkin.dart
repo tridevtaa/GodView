@@ -217,7 +217,7 @@ class _CheckInCardState extends State<CheckInCard> {
 
 // ----------------------------------------------------- staff attendance ---
 
-const _roleNames = {'admin': 'Admin', 'principal': 'Principal', 'accountant': 'Accountant', 'academic_head': 'Academic head', 'teacher': 'Teacher'};
+const _roleNames = {'admin': 'Admin', 'principal': 'Principal', 'accountant': 'Accountant', 'academic_head': 'Academic head', 'receptionist': 'Receptionist', 'teacher': 'Teacher'};
 
 class _Person {
   _Person(this.email, this.name, this.designation);

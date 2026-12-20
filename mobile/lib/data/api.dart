@@ -247,6 +247,7 @@ int defaultLevel(String role, String area) {
     'principal': {'notices': 2, 'assistant': 2, 'admissions': 1, 'staff': 1, 'students': 1, 'attendance': 1, 'results': 1},
     'accountant': {'fees': 2, 'transport': 1, 'students': 1, 'notices': 1},
     'academic_head': {'results': 1, 'notices': 1},
+    'receptionist': {'admissions': 2, 'certificates': 2, 'students': 2, 'transport': 1, 'notices': 1},
     'teacher': {'attendance': 2, 'results': 2, 'notices': 2},
   };
   return byRole[role]?[area] ?? 0;
@@ -392,6 +393,16 @@ Future<List<DbRow>> _sessionResults(String sessionId) =>
 // One test's marks (exam + subject), to fill the marks sheet.
 Future<List<DbRow>> _testResults(String sessionId, String exam, String subject) async =>
     await db.from('exam_results').select('student_id, marks, max_marks').eq('session_id', sessionId).eq('exam', exam.trim()).eq('subject', subject.trim());
+
+// The latest exam marks went in for, and the students who have any marks in
+// it (the ones this person can see). Null before any marks this session.
+Future<(String, Set<String>)?> _latestExam(String sessionId) async {
+  final top = await db.from('exam_results').select('exam').eq('session_id', sessionId).order('updated_at', ascending: false).limit(1);
+  if (top.isEmpty) return null;
+  final exam = '${top.first['exam']}';
+  final rows = await _all(() => db.from('exam_results').select('student_id').eq('session_id', sessionId).eq('exam', exam).order('id'));
+  return (exam, {for (final r in rows) '${r['student_id']}'});
+}
 
 Future<List<DbRow>> _studentResults(String studentId, String sessionId) async =>
     await db.from('exam_results').select('*').eq('student_id', studentId).eq('session_id', sessionId).order('exam').order('subject');
@@ -727,6 +738,7 @@ Future<DbRow?> Function(String sessionId) feeSessionSummary = _feeSessionSummary
 Future<List<DbRow>> Function(String schoolId, String from, String to) feeCollection = _feeCollection;
 Future<(List<Due>, List<Payment>)> Function(String schoolId, String studentId) studentLedger = _studentLedger;
 Future<List<DbRow>> Function(String sessionId) sessionResults = _sessionResults;
+Future<(String, Set<String>)?> Function(String sessionId) latestExam = _latestExam;
 Future<List<DbRow>> Function(String sessionId, String exam, String subject) testResults = _testResults;
 Future<List<DbRow>> Function(String studentId, String sessionId) studentResults = _studentResults;
 Future<Map<String, String>> Function(String schoolId) staffNames = _staffNames;

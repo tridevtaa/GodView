@@ -45,10 +45,10 @@ class AppState extends ChangeNotifier {
   // The principal and academic head: every class's results, read only.
   bool get reviewsResults => !writesResults && leads && level('results') >= 1;
   bool get seesResults => writesResults || reviewsResults;
-  // Principal, accountant and academic head: the whole school, read only.
-  bool get readsAll => role == 'principal' || role == 'accountant' || role == 'academic_head';
-  // Homework and parent chats (not the accountant or academic head).
-  bool get classroom => role != 'accountant' && role != 'academic_head';
+  // Principal, accountant, academic head and receptionist: the whole school, read only.
+  bool get readsAll => role == 'principal' || role == 'accountant' || role == 'academic_head' || role == 'receptionist';
+  // Homework and parent chats (not the accountant, academic head or receptionist).
+  bool get classroom => role != 'accountant' && role != 'academic_head' && role != 'receptionist';
   // Teachers give homework; leads read it, as on the web.
   bool get givesHomework => role == 'teacher';
   bool get writesMessages => classroom && !readsAll;

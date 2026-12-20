@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SignOutScope;
 
 import 'data/api.dart';
+import 'theme.dart' show useMyAccent;
 
 // Notifications on this phone, as the Play app has them: Firebase hands us a
 // token, the database keeps it against whoever is signed in
@@ -107,6 +109,12 @@ class Push {
 
 // Signs out, after taking this phone off the notification list.
 Future<void> signOut() async {
-  await Push.stop();
-  await db.auth.signOut();
+  // A slow network shouldn't keep the person signed in.
+  await Push.stop().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
+  useMyAccent(null);
+  try {
+    await db.auth.signOut();
+  } catch (_) {
+    await db.auth.signOut(scope: SignOutScope.local);
+  }
 }

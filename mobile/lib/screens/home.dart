@@ -6,31 +6,178 @@ import '../data/format.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
+import '../widgets/home_extras.dart';
 import '../data/api.dart';
 import '../data/models.dart';
 import 'account.dart';
 import 'checkin.dart';
+import 'fees.dart' show short;
 import 'home_cards.dart';
 import 'notices.dart';
 import 'planner.dart';
 import 'shell.dart';
 
-// Home: the school film at the top, the day's key numbers on a card just
-// under it, then the day's cards, each rising in after the one above.
-class HomeScreen extends StatefulWidget {
+// Home: the school film at the top, a strip of what's waiting on this person
+// over its bottom edge, the day's key numbers on a card just under it, rings
+// for how far along things are, then the day's cards, each rising in after
+// the one above.
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
+    return _HomeBody(key: ValueKey('home-${app.school.id}-${app.session?.id}'), app: app);
+  }
+}
+
+class _HomeBody extends StatefulWidget {
+  const _HomeBody({super.key, required this.app});
+  final AppState app;
+
+  @override
+  State<_HomeBody> createState() => _HomeBodyState();
+}
+
+class _HomeBodyState extends State<_HomeBody> {
+  List<DbRow>? classesToday; // leads: every class's attendance today
+  int? myMarked; // a class teacher: their students marked today
+  (String, Set<String>)? exam; // the latest exam, and who has marks in it
+  bool examLoaded = false;
+  DbRow? feeSum;
+  bool feesLoaded = false;
+  List<DbRow>? homework;
+  List<Notice>? notices;
+
+  AppState get app => widget.app;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _set(VoidCallback f) {
+    if (mounted) setState(f);
+  }
+
+  Future<void> _load() async {
+    final session = app.session;
+    final today = localDay();
+    await Future.wait([
+      if (session != null && app.seesAttendance && app.leads)
+        attendanceOverview(session.id, today).then((r) => _set(() => classesToday = r), onError: (_) => _set(() => classesToday = const [])),
+      if (session != null && app.seesAttendance && !app.leads)
+        loadAttendance(session.id, today).then((r) => _set(() => myMarked = r.where((m) => _myClass.contains(m['student_id'])).length), onError: (_) => _set(() => myMarked = 0)),
+      if (session != null && app.seesResults)
+        latestExam(session.id).then((r) => _set(() {
+          exam = r;
+          examLoaded = true;
+        }), onError: (_) => _set(() => examLoaded = true)),
+      if (session != null && app.seesFees)
+        feeSessionSummary(session.id).then((r) => _set(() {
+          feeSum = r;
+          feesLoaded = true;
+        }), onError: (_) => _set(() => feesLoaded = true)),
+      if (session != null && app.givesHomework)
+        listHomework(app.school.id, session.id).then((r) => _set(() => homework = r), onError: (_) => _set(() => homework = const [])),
+      if (app.seesNotices) listNotices(app.school.id).then((r) => _set(() => notices = r), onError: (_) => _set(() => notices = const [])),
+    ]);
+  }
+
+  // A class teacher's own students (ids), for their class's attendance.
+  Set<String> get _myClass => {
+    for (final s in app.students ?? const <Student>[])
+      if (s.active && app.classTeacherOf.any((c) => c['class'] == s.klass && ('${c['section'] ?? ''}'.isEmpty || c['section'] == s.section))) s.id,
+  };
+
+  List<AlertItem> _alerts() {
+    final out = <AlertItem>[];
+    final n = app.inboxCount;
+    if (app.classroom && n > 0) {
+      out.add(AlertItem(pic: 'speech-balloon', bold: n == 1 ? '1 parent' : '$n parents', rest: ' waiting on a reply', onTap: () => Shell.goTo(context, 'messages')));
+    }
+    final sunday = DateTime.now().weekday == DateTime.sunday;
+    if (!sunday && app.seesAttendance) {
+      void open() => Shell.goTo(context, 'academics', 'attendance');
+      final rows = classesToday;
+      if (app.leads && rows != null) {
+        final left = rows.where((r) => ((r['students'] as num?) ?? 0) > 0 && ((r['unmarked'] as num?) ?? 0) > 0).length;
+        if (left > 0) out.add(AlertItem(pic: 'attendance', bold: left == 1 ? '1 class' : '$left classes', rest: ' still to mark attendance today', onTap: open));
+      } else if (!app.leads && myMarked == 0 && _myClass.isNotEmpty) {
+        final c = app.classTeacherOf.first;
+        out.add(AlertItem(pic: 'attendance', bold: 'Attendance', rest: ' for ${app.classText('${c['class']}', c['section'] as String?)} isn’t marked yet', urgent: DateTime.now().hour >= 11, onTap: open));
+      }
+    }
+    final since = DateTime.now().subtract(const Duration(hours: 24));
+    for (final x in (notices ?? const <Notice>[]).where((x) => x.createdBy != app.email && (DateTime.tryParse(x.createdAt)?.isAfter(since) ?? false)).take(2)) {
+      out.add(AlertItem(
+        pic: 'loudspeaker',
+        bold: 'New notice: ',
+        rest: x.title,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen()))),
+      ));
+    }
+    return out;
+  }
+
+  // Null while something they'd see is still loading.
+  List<RingData>? _rings() {
+    final today = localDay();
+    final active = (app.students ?? const <Student>[]).where((s) => s.active).toList();
+    if (app.students == null) return null;
+    RingData? att, hw, res, fees;
+    if (app.seesAttendance && app.session != null) {
+      void open() => Shell.goTo(context, 'academics', 'attendance');
+      if (app.leads) {
+        final rows = classesToday;
+        if (rows == null) return null;
+        final withKids = rows.where((r) => ((r['students'] as num?) ?? 0) > 0).toList();
+        final done = withKids.where((r) => ((r['unmarked'] as num?) ?? 0) == 0).length;
+        if (withKids.isNotEmpty) att = RingData(label: 'Attendance', done: done, total: withKids.length, center: '$done/${withKids.length}', sub: 'classes marked', onTap: open);
+      } else {
+        final mine = _myClass.length;
+        if (myMarked == null) return null;
+        if (mine > 0) att = RingData(label: 'Attendance', done: myMarked!, total: mine, center: '$myMarked/$mine', sub: 'marked today', onTap: open);
+      }
+    }
+    if (app.givesHomework && app.session != null) {
+      final list = homework;
+      if (list == null) return null;
+      final classes = {for (final s in active) '${s.klass}|${s.section ?? ''}'};
+      final given = {
+        for (final h in list)
+          if (localDay(DateTime.tryParse('${h['created_at']}')?.toLocal()) == today)
+            for (final c in classes)
+              if (c.split('|').first == '${h['class']}' && (h['section'] == null || c.split('|').last == '${h['section']}')) c,
+      };
+      if (classes.isNotEmpty) hw = RingData(label: 'Homework', done: given.length, total: classes.length, center: '${given.length}/${classes.length}', sub: 'classes today', onTap: () => Shell.goTo(context, 'academics', 'homework'));
+    }
+    if (app.seesResults && app.session != null) {
+      if (!examLoaded) return null;
+      final e = exam;
+      if (e != null && active.isNotEmpty) {
+        final done = active.where((s) => e.$2.contains(s.id)).length;
+        final frac = '$done/${active.length}';
+        res = RingData(label: 'Results', done: done, total: active.length, center: frac.length <= 5 ? frac : null, sub: '${e.$1} entered', onTap: () => Shell.goTo(context, 'academics', 'results'));
+      }
+    }
+    if (app.seesFees && app.session != null) {
+      if (!feesLoaded) return null;
+      final billed = (feeSum?['billed'] as num?) ?? 0, collected = (feeSum?['collected'] as num?) ?? 0;
+      if (billed > 0) fees = RingData(label: 'Fees', done: collected, total: billed, sub: '${short(collected)} of ${short(billed)}', onTap: () => Shell.goTo(context, 'fees'));
+    }
+    return [att, if (app.leads) fees else hw, res, if (app.leads) hw else fees].whereType<RingData>().take(3).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return HeroHome(
       school: app.school.raw,
-      onRefresh: app.load,
+      onRefresh: () async {
+        await Future.wait([app.load(), _load()]);
+      },
+      alerts: _alerts(),
       account: AccountBubble(
         initials: initials(app.displayName),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const AccountScreen()))),
@@ -39,10 +186,9 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         if (app.error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorNote(app.error!, onRetry: app.load)),
         if (app.role != 'owner') CheckInCard(key: ValueKey('checkin-${app.school.id}'), schoolId: app.school.id),
+        RingsCard(rings: _rings()),
         PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app),
-        if (app.seesAttendance) AttendanceTodayTile(key: ValueKey('att-${app.school.id}-${app.session?.id}'), app: app),
         if (app.level('staff') >= 1) StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app),
-        if (app.classroom) UnreadTile(app: app),
         BirthdaysTile(app: app),
         if (app.seesNotices) Padding(padding: const EdgeInsets.only(top: 12), child: _LatestNotices(key: ValueKey(app.school.id), app: app)),
       ],

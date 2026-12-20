@@ -124,6 +124,7 @@ void main() {
     };
     DbRow mark(String id, String exam, String subject, num? marks, num max, String by, String at) =>
         {'id': '$id$exam$subject', 'student_id': id, 'exam': exam, 'subject': subject, 'marks': marks, 'max_marks': max, 'entered_by': by, 'updated_at': at};
+    api.latestExam = (_) async => ('Unit Test 1', {'st0', 'st1', 'st2', 'st3', 'st4', 'st5'});
     api.sessionResults = (_) async => [
           for (final (i, m) in [(0, 18), (1, 15), (2, 9), (3, null)]) mark('st$i', 'Unit Test 1', 'Maths', m, 20, 'priya@example.com', '2026-11-20T10:00:00Z'),
           for (final (i, m) in [(0, 16), (1, 17), (2, 14), (3, 19)]) mark('st$i', 'Unit Test 1', 'English', m, 20, 'priya@example.com', '2026-11-21T10:00:00Z'),
@@ -318,6 +319,13 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-bottom.png'));
   });
 
+  testWidgets('home (class teacher)', skip: !preview, (t) async {
+    final app = sample('teacher')
+      ..classTeacherOf = [{'class': '4', 'section': 'A'}]
+      ..inboxCount = 1;
+    await shot(t, AppScope(state: app, child: const Shell()), 'home-teacher');
+  });
+
   testWidgets('students', skip: !preview, (t) async {
     final app = sample('owner');
     await t.pumpWidget(const SizedBox());
@@ -367,6 +375,25 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/colour-$k-fees.png'));
     }
     useAccent('iris');
+  });
+
+  testWidgets('app colour (teacher): their own, on this phone', skip: !preview, (t) async {
+    var saved = false;
+    api.setThemeColor = (_, _) async => saved = true;
+    final app = sample('teacher');
+    await shot(t, AppScope(state: app, child: const Shell()), 'colour-t-pre');
+    await t.tap(find.byTooltip('Account'));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Onyx'), 200);
+    await t.tap(find.text('Ocean'));
+    await t.pumpAndSettle();
+    expect(saved, isFalse);
+    expect(accent.value.key, 'ocean');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/colour-teacher.png'));
+    await t.tap(find.text('Iris'));
+    await t.pumpAndSettle();
+    expect(accent.value.key, 'iris');
+    useMyAccent(null);
   });
 
   testWidgets('attendance register (class teacher)', skip: !preview, (t) async {
@@ -537,7 +564,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(RegExp(r'^Home(,|$)')).last);
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('Next exam'), 300, scrollable: find.byType(Scrollable).last);
+    await t.scrollUntilVisible(find.text('Next exam'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
+    await t.drag(find.byType(RefreshIndicator).first, const Offset(0, -150));
+    await t.pumpAndSettle();
     await t.tap(find.text('Next exam'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-datesheet.png'));
@@ -551,6 +580,8 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-calendar.png'));
     t.state<NavigatorState>(find.byType(Navigator).first).pop();
     await t.pumpAndSettle();
+    t.state<ScrollableState>(find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first).position.jumpTo(0);
+    await t.pumpAndSettle();
     await t.drag(find.byType(RefreshIndicator).first, const Offset(0, 300));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Account'));
@@ -558,6 +589,13 @@ void main() {
     await t.tap(find.text('My profile'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-profile.png'));
+    await t.scrollUntilVisible(find.text('Delete my account'), 300, scrollable: find.byType(Scrollable).last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Orchid'));
+    await t.pumpAndSettle();
+    expect(accent.value.key, 'orchid');
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-colour.png'));
+    useMyAccent(null);
     await t.pumpWidget(const SizedBox());
   });
 

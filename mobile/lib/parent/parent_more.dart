@@ -8,6 +8,7 @@ import '../push.dart' as push;
 import '../screens/notices.dart';
 import '../screens/results.dart';
 import '../theme.dart';
+import '../widgets/accent_picker.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
 import 'parent_api.dart';
@@ -668,6 +669,8 @@ class _ParentProfileState extends State<ParentProfile> {
                     ),
                   ),
                 ],
+                const SectionLabel('App colour'),
+                const Tile(child: AccentPicker()),
                 const SizedBox(height: 28),
                 Center(
                   child: TextButton(
