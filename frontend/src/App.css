@@ -21895,3 +21895,45 @@ button.hc-card:hover .hc-value {
 .gva-hero .logo-actions {
   flex-wrap: wrap;
 }
+
+/* Pull to refresh in the installed app (pwa/pullRefresh.js) */
+.ptr {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 4px);
+  left: 50%;
+  z-index: 60;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface, #fff);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.16);
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.ptr::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  border: 2.5px solid var(--brand);
+  border-right-color: transparent;
+  opacity: 0.45;
+}
+.ptr.is-ready::after {
+  opacity: 1;
+}
+.ptr.is-busy {
+  transition: transform 0.2s ease;
+}
+.ptr.is-busy::after {
+  opacity: 1;
+  animation: ptr-spin 0.7s linear infinite;
+}
+.ptr.is-gone {
+  opacity: 0 !important;
+}
+@keyframes ptr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

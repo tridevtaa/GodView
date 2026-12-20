@@ -10,6 +10,7 @@ const ROLES = [
   ["principal", "Principal"],
   ["accountant", "Accountant"],
   ["academic_head", "Academic head"],
+  ["receptionist", "Receptionist"],
   ["teacher", "Teacher"],
 ];
 const LEVELS = [
