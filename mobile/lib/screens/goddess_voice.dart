@@ -18,6 +18,7 @@ class GoddessVoice {
   VideoPlayerController? _player;
   int _seq = 0;
   bool _ready = false;
+  bool speaking = false; // sound is playing now
   static DateTime _cloudOffUntil = DateTime(2000);
 
   static const _cloudWait = Duration(seconds: 6);
@@ -40,6 +41,7 @@ class GoddessVoice {
   // Stops whatever she is saying.
   Future<void> stop() async {
     _seq++;
+    speaking = false;
     final p = _player;
     _player = null;
     try {
@@ -65,19 +67,22 @@ class GoddessVoice {
         await p.initialize();
         if (n != _seq) return await p.dispose();
         _player = p;
+        // Over when the player says it reached the end. (Not when it stops
+        // "playing": an iPhone reports that for a moment while it buffers.)
         final done = Completer<void>();
-        var began = false;
         void tick() {
           final v = p.value;
-          if (v.isPlaying) began = true;
-          if (began && !v.isPlaying && !done.isCompleted) done.complete();
+          final atEnd = v.duration > Duration.zero && v.position >= v.duration - const Duration(milliseconds: 80);
+          if ((v.isCompleted || v.hasError || (atEnd && !v.isPlaying)) && !done.isCompleted) done.complete();
         }
 
         p.addListener(tick);
         await p.play();
+        speaking = true;
         onStart();
         await done.future.timeout(p.value.duration + const Duration(seconds: 2), onTimeout: () {});
         p.removeListener(tick);
+        if (n == _seq) speaking = false;
         return;
       } catch (_) {
         if (n != _seq) return;
@@ -86,10 +91,12 @@ class GoddessVoice {
     }
     // The phone's own voice.
     if (n != _seq) return;
+    speaking = true;
     onStart();
     try {
       await _tts.speak(text);
     } catch (_) {}
+    if (n == _seq) speaking = false;
   }
 
   // Her voice as an MP3, straight from the function (the client library
