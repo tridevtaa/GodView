@@ -12,7 +12,7 @@ const STATUS = {
   resolved: ["Done", "badge-success"],
   cancelled: ["Withdrawn", "badge-neutral"],
 };
-const ROLE = { owner: "Office", admin: "Office", principal: "Principal", accountant: "Office", academic_head: "Academic head", teacher: "Teacher", father: "Father", mother: "Mother", guardian: "Guardian" };
+const ROLE = { owner: "Office", admin: "Office", principal: "Principal", accountant: "Office", academic_head: "Academic head", receptionist: "Office", teacher: "Teacher", father: "Father", mother: "Mother", guardian: "Guardian" };
 
 const time = (iso) => new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 const short = (d) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" });

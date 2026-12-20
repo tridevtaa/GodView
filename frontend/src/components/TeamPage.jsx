@@ -249,7 +249,7 @@ export default function TeamPage({ view = "access", school, session, me, isOwner
           key={memberTab}
           onAdd={act((email, role, details) => addMember(school.id, email, role, details))}
           existing={members}
-          defaultRole={memberTab === "lead" ? "admin" : "teacher"}
+          defaultRole={memberTab === "lead" ? "admin" : memberTab === "others" ? "accountant" : "teacher"}
           defaultDesignation={memberTab === "teachers" ? "Teacher" : ""}
         />
       </section>
@@ -260,20 +260,15 @@ export default function TeamPage({ view = "access", school, session, me, isOwner
   );
 }
 
-// Members are listed in three groups: teachers, the school's leadership
-// (owner, admins, principal, director), and other staff (front desk,
-// accounts, library…). Teachers with no designation count as teachers.
+// Members are listed in three groups by their app role: teachers, the
+// school's leadership (owner, admins, principal, academic head), and other
+// staff (accountants, receptionists). The job title never moves anyone between groups.
 const MEMBER_GROUPS = [
   ["teachers", "Teachers", "Teachers"],
   ["lead", "Admin & principal", "Admin"],
   ["others", "Other staff", "Others"],
 ];
-const memberGroup = (m) => {
-  const d = m.designation ?? "";
-  if (m.role === "owner" || m.role === "admin" || m.role === "principal" || /principal|director|vice/i.test(d)) return "lead";
-  if (!d.trim() || /teach|coordinator|hod|pgt|tgt|prt|lecturer|faculty|incharge|in-charge/i.test(d)) return "teachers";
-  return "others";
-};
+const memberGroup = (m) => (m.role === "teacher" ? "teachers" : m.role === "accountant" || m.role === "receptionist" ? "others" : "lead");
 
 function JoinCode({ school }) {
   const [code, setCode] = useState(school.join_code);

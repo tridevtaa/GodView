@@ -27,7 +27,9 @@ export default function HomePage({ school, role, students, loading, session, tod
   const isAccountant = role === "accountant";
   // Academic head: checks results; no parent chats or classroom screens
   const isAcademicHead = role === "academic_head";
-  const leads = isAdmin || role === "principal" || isAccountant || isAcademicHead;
+  // Receptionist: the front desk; admissions and certificates
+  const isReceptionist = role === "receptionist";
+  const leads = isAdmin || role === "principal" || isAccountant || isAcademicHead || isReceptionist;
   const isOwner = role === "owner";
   const perms = usePerms();
   const seesFees = (isAdmin || isAccountant) && perms.fees >= 1;
@@ -143,6 +145,8 @@ export default function HomePage({ school, role, students, loading, session, tod
     action: "Collect",
     onClick: docRows.length ? () => onNeed?.(docRows[0].key) : go("students"),
   };
+  // Receptionists: enquiries and registrations waiting on a call today
+  const admSeg = { key: "adm", label: "Follow-ups due", value: n(admissionsDue), action: "Open admissions", onClick: go("admissions") };
   const attSeg = {
     key: "att",
     label: "Attendance today",
@@ -157,6 +161,8 @@ export default function HomePage({ school, role, students, loading, session, tod
     ? seesFees ? [feesSeg, overdueSeg] : []
     : isAcademicHead
     ? [perms.results >= 1 && testsSeg, seesAtt && attSeg].filter(Boolean)
+    : isReceptionist
+    ? [perms.admissions >= 1 && admSeg, perms.students >= 1 && docsSeg].filter(Boolean)
     : seesFees
       ? [feesSeg, docsSeg, resultsSeg]
       : leads
@@ -289,7 +295,7 @@ export default function HomePage({ school, role, students, loading, session, tod
       {wide && <QuickActions actions={actions} onAction={onAction} />}
 
       {role !== "owner" && <CheckInCard schoolId={school.id} />}
-      {!isAccountant && !isAcademicHead && <NotifyPrompt text="Get notified when parents write." />}
+      {!isAccountant && !isAcademicHead && !isReceptionist && <NotifyPrompt text="Get notified when parents write." />}
 
       <div className={`hc-bento ${seesFees ? "is-office" : "is-staff"}${latest.length ? " has-notices" : ""}${focus.length < 3 ? " has-two" : ""}`}>
         {focus.map((f, i) => (
@@ -342,7 +348,7 @@ export default function HomePage({ school, role, students, loading, session, tod
             <strong className="hc-value hc-glow">{todayIn === undefined ? "…" : rupeesShort(todayIn)}</strong>
             <span className="hc-sub">{dayOff ? "School's closed" : "so far today"}</span>
           </button>
-        ) : isAcademicHead ? null : (
+        ) : isAcademicHead || isReceptionist ? null : (
           <button type="button" className="hc-card hc-today is-center" onClick={go("requests")}>
             <span className="hc-label">Unread messages</span>
             <Pic name="speech-balloon" big />
