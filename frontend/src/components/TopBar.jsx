@@ -6,7 +6,6 @@ import AccountMenu from "./AccountMenu.jsx";
 import GoddessFace from "./GoddessFace.jsx";
 import Icon from "./Icon.jsx";
 import { SCREEN_PIC, SECTION_PIC, picUrl } from "../data/icons.js";
-import { useBackToClose } from "./Chat.jsx";
 import { SECTION_LABEL } from "../data/screens.js";
 
 // One of Godview's pictures (data/icons.js), a little muted until its tab is
@@ -37,15 +36,14 @@ const useMedia = (query) => {
 // Computers: plain titles along the top, with Inbox as an icon beside search;
 // pausing on one drops its panel over the page, which blurs (menus: App.jsx).
 // Search opens the same way, on a click.
-// Phones: barKeys in a bar at the bottom, then Search and More (every other
-// screen, directly; screens: data/screens.js). The section's sub-categories
+// Phones: barKeys in a bar at the bottom, then More (every other screen,
+// directly; screens: data/screens.js), with search floating above the bar. The section's sub-categories
 // float above the bar.
 // onSettings: School settings (owners and admins), from the account menu.
 // session: the session picker, shown beside the logo.
 // onAsk: opens the assistant (Premium leads), her portrait beside the account.
 export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, subNav = true, onSettings, onProfile, session, search, onAsk }) {
   const [more, setMore] = useState(false);
-  const [finding, setFinding] = useState(false);
   const wide = useMedia("(min-width: 761px)");
   const canHover = useMedia("(hover: hover) and (min-width: 761px)");
   const [open, setOpen] = useState(null); // a section, "search" or nothing
@@ -98,11 +96,11 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
   const bar = sections.filter(([v]) => barKeys.includes(v));
   const rest = sections.filter(([v]) => !barKeys.includes(v));
   const inMore = rest.some(([v]) => v === mode);
-  const at = inMore ? bar.length + 1 : bar.findIndex(([v]) => v === mode);
+  const at = inMore ? bar.length : bar.findIndex(([v]) => v === mode);
   const waiting = rest.reduce((n, [, , count]) => n + (count || 0), 0);
   const tab = ([value, label, count]) => (
     <button key={value} className={mode === value ? "active" : ""} aria-current={mode === value ? "page" : undefined} aria-label={label} onClick={() => onMode(value)}>
-      <TabIcon value={value} on={mode === value} size={22} />
+      <Icon name={ICONS[value] ?? "file"} size={23} className="tab-icon" weight={mode === value ? "fill" : "regular"} />
       <span className="tab-label">{label}</span>
       {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
     </button>
@@ -201,26 +199,18 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
       {wide && <div className={`nav-scrim${open ? " is-open" : ""}`} onClick={close} aria-hidden="true" />}
       {sections.length > 1 && (
         <nav className="tabbar" aria-label="Section">
-          <GlassPill index={at} count={bar.length + 2} />
+          <GlassPill index={at} count={bar.length + 1} />
           {bar.map(tab)}
-          <button aria-haspopup="dialog" onClick={() => setFinding(true)}>
-            <PicIcon pic="magnifier" icon="search" size={22} />
-            <span className="tab-label">Search</span>
-          </button>
-          <button className={inMore ? "active" : ""} aria-haspopup="dialog" onClick={() => setMore(true)}>
-            <PicIcon pic="more-grid" icon="grid" on={inMore} size={22} />
+          <button className={inMore ? "active" : ""} aria-haspopup="dialog" aria-label="More" onClick={() => setMore(true)}>
+            <Icon name="grid" size={23} className="tab-icon" weight={inMore ? "fill" : "regular"} />
             <span className="tab-label">More</span>
             {waiting > 0 && <span className="seg-count">{waiting > 99 ? "99+" : waiting}</span>}
           </button>
         </nav>
       )}
       {!wide && subNav && mode !== "home" && menus[mode]?.big.length > 1 && <SubNav links={menus[mode].big} />}
-      {finding && !wide && (
-        <SearchSheet
-          search={search}
-          onClose={() => setFinding(false)}
-        />
-      )}
+      {/* Phones: search floats above the bar, results opening upwards */}
+      {!wide && sections.length > 1 && search}
       {more && (
         <MoreSheet
           screens={screens.filter((s) => s.section && !barKeys.includes(s.section))}
@@ -286,26 +276,6 @@ function SubNav({ links }) {
         </div>
       </div>
     </nav>
-  );
-}
-
-// Phones: search as a page of its own, with the keyboard up straight away.
-function SearchSheet({ search, onClose }) {
-  const sheet = useRef(null);
-  useBackToClose(true, onClose);
-  useLayoutEffect(() => {
-    sheet.current?.querySelector(".gsearch input")?.focus();
-  }, []);
-  return createPortal(
-    <section className="search-sheet" role="dialog" aria-modal="true" aria-label="Search" ref={sheet} onClick={(e) => e.target.closest(".gsearch-row") && onClose()}>
-      <div className="search-sheet-head">
-        {search}
-        <button type="button" className="link-btn" onClick={onClose}>
-          Cancel
-        </button>
-      </div>
-    </section>,
-    document.body
   );
 }
 

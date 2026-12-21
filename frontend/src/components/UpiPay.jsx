@@ -5,13 +5,54 @@ import { rupees } from "../data/money.js";
 import { today } from "../data/dates.js";
 import Icon from "./Icon.jsx";
 
-const phone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const apps = [
+  ["Google Pay", "com.google.android.apps.nbu.paisa.user", "tez://upi/pay"],
+  ["PhonePe", "com.phonepe.app", "phonepe://pay"],
+  ["Paytm", "net.one97.paytm", "paytmmp://upi/pay"],
+];
+
+function UpiApps({ link }) {
+  const android = /Android/i.test(navigator.userAgent);
+  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!android && !ios) return <>
+    <Qr text={link} />
+    <p className="row-sub">Scan with any UPI app on your phone.</p>
+  </>;
+
+  const query = link.slice(link.indexOf("?"));
+  return (
+    <div className="upi-apps" role="group" aria-label="Choose a UPI app">
+      <strong>Choose a UPI app</strong>
+      <div className="upi-app-grid">
+        {apps.map(([name, packageId, scheme]) => (
+          <a key={name} className="btn btn-secondary"
+            href={android ? `intent://pay${query}#Intent;scheme=upi;package=${packageId};end` : scheme + query}>
+            {name}
+          </a>
+        ))}
+        <a className="btn btn-secondary" href={link}>Other UPI app</a>
+      </div>
+      <p className="row-sub">Choose an app installed on your phone. After payment, return here and tap “I’ve paid”.</p>
+      <details>
+        <summary>Show QR code</summary>
+        <Qr text={link} />
+      </details>
+    </div>
+  );
+}
+
 const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
 // A parent pays the school's UPI ID from their UPI app (on a phone it opens
 // with everything filled in; on a computer, a QR to scan), then gives the
 // 12-digit UTR so the school can find it and send the receipt.
-export function UpiPay({ child, due }) {
+export function UpiPay({ child, due: balance }) {
+  const [checking,setChecking]=useState(true);
+  const [unavailable,setUnavailable]=useState(false);
+  const [claims, setClaims] = useState([]);
+  const pending = claims.filter((c)=>c.status==="pending").reduce((s,c)=>s+Number(c.amount),0);
+  const due = Math.max(0, balance - pending);
   const school = child.school;
   const [step, setStep] = useState("idle"); // idle | pay | utr | sent
   const [amount, setAmount] = useState(() => String(Math.round(due)));
@@ -19,9 +60,10 @@ export function UpiPay({ child, due }) {
   const [paidOn, setPaidOn] = useState(today());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [claims, setClaims] = useState([]);
-
-  const load = useCallback(() => parentUpiClaims(child.id).then(setClaims, () => {}), [child.id]);
+  const load = useCallback(() => {
+    setChecking(true);
+    return parentUpiClaims(child.id).then((rows)=>{setClaims(rows);setUnavailable(false);},()=>setUnavailable(true)).finally(()=>setChecking(false));
+  },[child.id]);
   useEffect(() => {
     load();
   }, [load]);
@@ -57,9 +99,12 @@ export function UpiPay({ child, due }) {
     setBusy(false);
   }
 
+  if(checking) return <p role="status">Checking UPI payments…</p>;
+  if(unavailable) return <p role="alert">Couldn’t check pending payments. <button className="link-btn" onClick={load}>Retry</button></p>;
   if (due <= 0 && !recent.length) return null;
   return (
     <section className="pa-card">
+      {pending>0 && <p>Awaiting school verification. Avoid paying the pending amount again.</p>}
       {recent.length > 0 && (
         <ul className="upi-status">
           {recent.map((c) => (
@@ -82,7 +127,7 @@ export function UpiPay({ child, due }) {
           </button>
         </div>
       ) : (
-        <form className="upi-pay" onSubmit={send}>
+        <form className="upi-pay" onSubmit={step === "utr" ? send : (e) => e.preventDefault()}>
           {step === "pay" ? (
             <>
               <label className="upi-amount">
@@ -92,20 +137,13 @@ export function UpiPay({ child, due }) {
                 </span>
               </label>
               <p className="row-sub">To {school.upi_name || school.name} · {school.upi_id}</p>
-              {phone() ? (
-                <a className={`btn btn-primary${n > 0 ? "" : " is-disabled"}`} href={n > 0 ? link : undefined} onClick={() => n > 0 && setTimeout(() => setStep("utr"), 800)}>
-                  Open UPI app to pay {n > 0 ? rupees(n) : ""}
-                </a>
-              ) : (
-                n > 0 && <Qr text={link} />
-              )}
-              {!phone() && <p className="row-sub">Scan with any UPI app on your phone.</p>}
+              {n > 0 && <UpiApps link={link} />}
               <div className="upi-foot">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStep("idle")}>
                   Cancel
                 </button>
                 <button type="button" className="btn btn-secondary btn-sm" disabled={!(n > 0)} onClick={() => setStep("utr")}>
-                  I've paid <Icon name="arrowRight" />
+                  I’ve paid <Icon name="arrowRight" />
                 </button>
               </div>
             </>

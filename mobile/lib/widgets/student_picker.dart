@@ -35,7 +35,7 @@ class StudentPickerState extends State<StudentPicker> {
     final matches = q.isEmpty
         ? const <Student>[]
         : (widget.app.students ?? const <Student>[])
-            .where((s) => s.status != 'left' && '${s.name} ${s.fatherName ?? ''} ${s.admissionNo ?? ''}'.toLowerCase().contains(q))
+            .where((s) => s.status != 'left' && s.matchesQuery(q))
             .take(30)
             .toList();
     return Padding(

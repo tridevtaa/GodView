@@ -25,6 +25,20 @@ class AppState extends ChangeNotifier {
   List<Student>? students; // null until the first load
   Map<String, int> perms = {};
   List<DbRow> classTeacherOf = []; // teachers: classes they mark attendance for
+  // Keep IDs only for the signed-in school and current session.
+  final _recent = <String>[];
+  void rememberStudent(String id) {
+    _recent.remove(id);
+    _recent.insert(0, id);
+    if (_recent.length > 8) _recent.removeLast();
+    notifyListeners();
+  }
+
+  List<Student> get recentStudents {
+    final byId = {for (final s in students ?? const <Student>[]) if (s.status != 'left' && _recent.contains(s.id)) s.id: s};
+    return _recent.map((id) => byId[id]).whereType<Student>().toList();
+  }
+
   int inboxCount = 0; // conversations with unread messages or open requests
   String? error;
   bool loading = false;
@@ -76,6 +90,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> switchSchool(Membership m) async {
     ++_inboxId;
+    _recent.clear();
     membership = m;
     useAccent(m.school.raw['theme_color'] as String?);
     sessions = [];
@@ -107,7 +122,9 @@ class AppState extends ChangeNotifier {
       sessions = results[0] as List<AcademicSession>;
       grades = {for (final g in results[1] as List<Grade>) g.code: g};
       perms = results[2] as Map<String, int>;
-      session = currentSession(sessions);
+      final next = currentSession(sessions);
+      if (session?.id != next?.id) _recent.clear();
+      session = next;
       if (!leads && session != null) {
         final classes = await myClassTeacherOf(schoolId, session!.id, user.email ?? '').catchError((_) => <DbRow>[]);
         if (request != _loadId) return;

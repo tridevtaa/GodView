@@ -105,6 +105,17 @@ class Student {
 
   String get id => raw['id'] as String;
   String get name => _s(raw['name']) ?? '';
+  bool matchesQuery(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    final fields = [name, fatherName, motherName, admissionNo, rollNo, text('srn')];
+    if (fields.any((v) => v?.toLowerCase().contains(q) ?? false)) return true;
+    if (!RegExp(r'^[+\d ()-]+$').hasMatch(q)) return false;
+    final digits = q.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 4) return false;
+    return [parentPhone, fatherPhone, motherPhone, admissionNo].any((v) => v?.replaceAll(RegExp(r'\D'), '').contains(digits) ?? false);
+  }
+
   String? get admissionNo => _s(raw['admission_no']);
   String? get gender => _s(raw['gender']);
   String? get dob => _s(raw['dob']);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { studentLedger } from "../data/api.js";
 import { savePhoto } from "../data/photos.js";
 import { addMember, attendanceMonth, listAssignments, memberRoleFor, listResults, staffDocumentsFor, staffDocumentUrl, studentDocumentUrl, updateStudent, uploadStudentDocument } from "../data/api.js";
 import { idText, roleFor } from "./Designation.jsx";
@@ -345,33 +346,55 @@ function StaffDocuments({ schoolId, email }) {
   );
 }
 
-// This month's attendance: a dot per marked day and the totals.
-export function MonthAttendance({ studentId, title = "This month" }) {
-  const [days, setDays] = useState(null);
+// Use local calendar months so midnight UTC cannot shift the selected month.
+export function MonthAttendance({ studentId, title = "Attendance" }) {
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState(null);
+  const now = new Date();
+  const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const date = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-01`;
+  const key = `${studentId}:${date}:${retry}`;
   useEffect(() => {
-    const d = new Date();
-    const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    attendanceMonth(studentId, local).then(setDays, () => setDays([]));
-  }, [studentId]);
-  if (!days?.length) return null;
-  const n = (s) => days.filter((d) => d.status === s).length;
-  const present = n("present") + n("late");
+    let live = true;
+    attendanceMonth(studentId, date).then(
+      (days) => live && setResult({ key, days }),
+      () => live && setResult({ key, error: true })
+    );
+    return () => { live = false; };
+  }, [studentId, date, key]);
+  const days = result?.key === key ? result.days : null;
+  const present = days?.filter((d) => ["present", "late"].includes(d.status)).length;
   return (
     <section className="profile-group month-att">
       <h3>{title}</h3>
-      <div className="month-att-dots" aria-hidden="true">
-        {days.map((d) => (
-          <i key={d.day} className={`att-dot att-${d.status}`} title={`${d.day}: ${d.status}`} />
-        ))}
+      <div className="student-month">
+        <button type="button" className="btn-icon" aria-label="Previous month" onClick={() => setOffset(offset - 1)}>‹</button>
+        <strong>{month.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</strong>
+        <button type="button" className="btn-icon" aria-label="Next month" disabled={offset === 0} onClick={() => setOffset(offset + 1)}>›</button>
       </div>
-      <p className="month-att-sum">
-        <strong>
-          {present} of {days.length} days
-        </strong>{" "}
-        {n("absent") > 0 && ` · ${n("absent")} absent`}
-        {n("late") > 0 && ` · ${n("late")} late`}
-        {n("leave") > 0 && ` · ${n("leave")} on leave`}
-      </p>
+      <div aria-live="polite">
+        {result?.key !== key ? "Loading attendance…" : result.error ? (
+          <p>Couldn’t load attendance. <button className="link-btn" onClick={() => setRetry(retry + 1)}>Retry</button></p>
+        ) : !days.length ? "No attendance recorded this month." : (
+          <>
+            <div className="month-att-dots" aria-hidden="true">
+              {days.map((d) => <i key={d.day} className={`att-dot att-${d.status}`} title={`${d.day}: ${d.status}`} />)}
+            </div>
+            <p className="month-att-sum">
+              <strong>{present} of {days.length} days present · {Math.round(100 * present / days.length)}%</strong>
+              {["absent", "late", "leave"].map((status) => {
+                const n = days.filter((d) => d.status === status).length;
+                return n ? ` · ${n} ${status === "leave" ? "on leave" : status}` : null;
+              })}
+            </p>
+            <details className="student-days" key={date}>
+              <summary>Daily records</summary>
+              {[...days].reverse().map((d) => <div key={d.day}><time dateTime={d.day}>{d.day}</time><span>{d.status}</span></div>)}
+            </details>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -729,6 +752,13 @@ function GenderMark({ gender }) {
 // the parents panel (those stay with the office and teachers).
 export default function ProfileModal({ person, mode, initialTab = "details", school, schoolId, sessionId, me, isAdmin, accountant = false, noChats = accountant, isOwner = false, canEdit, canWrite, onUpdate, onDeleted, onFeesChanged, onClose, routes = [], asPage = false, students = [], onOpenStudent }) {
   const [editing, setEditing] = useState(false);
+  const editGuard = useRef(null);
+  const cancelEdit = () => {
+    if (editGuard.current?.() !== false) setEditing(false);
+  };
+  const closeProfile = () => {
+    if (editGuard.current?.() !== false) onClose();
+  };
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState(initialTab);
   // Phones: Messages opens as a screen of its own; Back returns to Details.
@@ -738,7 +768,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
-      if (editing) setEditing(false);
+      if (editing) cancelEdit();
       else onClose();
     };
     window.addEventListener("keydown", onKey);
@@ -847,7 +877,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
               )}
             </div>
           </div>
-          <button className="btn-icon profile-close staff-close" onClick={onClose} aria-label="Close">
+          <button className="btn-icon profile-close staff-close" onClick={closeProfile} aria-label="Close">
             <Icon name="x" size={18} />
           </button>
         </header>
@@ -910,7 +940,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
               kind={mode}
               sessionId={sessionId}
               routes={routes}
-              onCancel={() => setEditing(false)}
+              editGuard={editGuard}
+              onCancel={cancelEdit}
               onDelete={isOwner && onDeleted ? () => setDeleting(true) : undefined}
               onSaved={(changes) => {
                 onUpdate(person.id, changes);
@@ -922,7 +953,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
             />
           ) : (
             <div className="profile-groups">
-              {isStudent && <MonthAttendance studentId={person.id} />}
+              {isStudent && <StudentActivity person={person} sessionId={sessionId} fees={isAdmin && perms.fees >= 1} results={perms.results >= 1} attendance={perms.attendance >= 1}/>}
+              {isStudent && perms.attendance >= 1 && <MonthAttendance studentId={person.id} />}
               {groups.length === 0 && <p className="row-sub">No details recorded yet.</p>}
               {/* One card per group (Family, Personal, School…): each fact
                   with its icon, its value, and what it is underneath */}
@@ -993,7 +1025,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
     <div className="profile-page">
       {del}
       <nav className="profile-page-bar" aria-label="Student">
-        <button className="back-btn" onClick={onClose} aria-label="Back to students" title="Back">
+        <button className="back-btn" onClick={closeProfile} aria-label="Back to students" title="Back">
           <Icon name="chevronLeft" size={22} />
         </button>
       </nav>
@@ -1021,3 +1053,37 @@ function StudentClass({ person, sessionId, students, onOpenStudent }) {
   );
 }
 
+
+function StudentActivity({person, sessionId, fees, results, attendance}) {
+  const [open,setOpen]=useState(false);
+  const [events,setEvents]=useState(null);
+  useEffect(()=>{
+    if(!open) return;
+    let live=true;
+    setEvents(null);
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
+    Promise.all([
+      fees ? studentLedger(person.id) : null,
+      results && sessionId ? listResults(person.id,sessionId) : [],
+      attendance ? attendanceMonth(person.id,month) : [],
+    ]).then(([ledger,marks,days])=>{
+      if(!live)return;
+      const items=[];
+      if(person.admission_date) items.push([person.admission_date,"Admitted"]);
+      for(const p of ledger?.payments ?? []) {
+        items.push([p.paid_on,`Receipt ${p.receipt_no} · ${rupees(p.amount)}`]);
+        if(p.status==="cancelled") items.push([p.cancelled_at ?? p.paid_on,`Receipt ${p.receipt_no} cancelled`]);
+      }
+      for(const r of marks) if(r.marks!=null) items.push([r.updated_at,`${r.exam} · ${r.subject} · ${r.marks}/${r.max_marks}`]);
+      for(const d of days) if(d.status!=="present") items.push([d.day,"Attendance · "+d.status]);
+      setEvents(items.sort((a,b)=>String(b[0]??"").localeCompare(String(a[0]??""))).slice(0,20));
+    }).catch(()=>live && setEvents(false));
+    return ()=>{live=false;};
+  },[open,person.id,person.admission_date,sessionId,fees,results,attendance]);
+  return <details className="profile-group phase3-stack" onToggle={(e)=>setOpen(e.currentTarget.open)}>
+    <summary>Student activity</summary>
+    {events===null?"Loading…":events===false?"Couldn’t load activity. Reopen to retry.":!events.length?"No activity recorded.":
+      events.map(([date,label],i)=><div className="phase3-line" key={i}><time>{String(date??"").slice(0,10)}</time><span>{label}</span></div>)}
+  </details>;
+}

@@ -287,15 +287,18 @@ Future<void> saveAttendance(String schoolId, String sessionId, String day, Map<S
 
 // Students with an approved leave covering the day.
 Future<Set<String>> _leaveOn(String sessionId, String day) async {
-  try {
-    final rows = await db.rpc('leave_on', params: {'session': sessionId, 'p_day': day});
-    return {for (final r in (rows as List? ?? const [])) '${(r as Map)['student_id']}'};
-  } catch (_) {
-    return {};
-  }
+  final rows = await db.rpc('leave_on', params: {'session': sessionId, 'p_day': day});
+  return {for (final r in (rows as List? ?? const [])) '${(r as Map)['student_id']}'};
 }
 
 // Leads: each class's marks for the day.
+Future<List<DbRow>> monthlyRegister(String sessionId,String day) {
+  final d=DateTime.parse(day);
+  String first(int add)=>DateTime(d.year,d.month+add).toIso8601String().substring(0,10);
+  return _all(()=>db.from('attendance').select('student_id, day, status').eq('session_id',sessionId)
+      .gte('day',first(0)).lt('day',first(1)).order('day').order('student_id'));
+}
+
 Future<List<DbRow>> _attendanceOverview(String sessionId, String day) async {
   final rows = await db.rpc('attendance_overview', params: {'session': sessionId, 'p_day': day});
   return [for (final r in (rows as List? ?? const [])) Map<String, dynamic>.from(r as Map)];
@@ -312,7 +315,7 @@ Future<DbRow?> _feeSessionSummary(String sessionId) async {
 // Payments received between two days, newest first.
 Future<List<DbRow>> _feeCollection(String schoolId, String from, String to) => _all(() => db
     .from('fee_payments')
-    .select('id, student_id, amount, method, reference, paid_on, receipt_no, received_by, student:students(name, admission_no)')
+    .select('id, student_id, amount, method, reference, paid_on, receipt_no, collected_by, received_by, student:students(name, admission_no)')
     .eq('school_id', schoolId)
     .eq('status', 'success')
     .gte('paid_on', from)
@@ -344,7 +347,7 @@ Future<(List<Due>, List<Payment>)> _studentLedger(String schoolId, String studen
 // Records a payment; returns the receipt number. dues: the dues being paid
 // for, paid first (else the oldest first). The device details go to the
 // owner's payment log, as from the web app.
-Future<String?> recordPayment(
+Future<List<String>> recordPayment(
   String studentId, {
   required num amount,
   required String method,
@@ -353,9 +356,13 @@ Future<String?> recordPayment(
   String? note,
   required String collectedBy,
   required String requestId,
+  ({String method, num amount, String? reference})? second,
   List<String> dues = const [],
 }) async {
-  final rows = await db.rpc('record_payment', params: {
+  final rows = await db.rpc(second == null ? 'record_payment' : 'record_split_payment', params: {
+    if (second != null) ...{
+      'p_second_method': second.method, 'p_second_amount': second.amount, 'p_second_reference': second.reference,
+    },
     'p_student': studentId,
     'p_amount': amount,
     'p_method': method,
@@ -367,7 +374,8 @@ Future<String?> recordPayment(
     if (dues.isNotEmpty) 'p_dues': dues,
   });
   final list = rows as List? ?? const [];
-  return list.isEmpty ? null : '${(list.first as Map)['receipt_no']}';
+  if (list.length != (second == null ? 1 : 2) || list.any((r)=>r['receipt_no']==null)) throw StateError('Missing confirmation');
+  return [for (final r in list) '${r['receipt_no']}'];
 }
 
 Map<String, Object?> deviceInfo() {

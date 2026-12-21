@@ -73,7 +73,7 @@ const optionLabel = (key, opt) =>
 
 // editsFees: this person can change fees, so the Admission step also has the
 // student's payment plan (onFeesChanged: their dues were regrouped).
-export default function ProfileEdit({ person, kind, sessionId, schoolId, onSaved, onCancel, onDelete, routes = [], editsFees = false, onFeesChanged }) {
+export default function ProfileEdit({ editGuard, person, kind, sessionId, schoolId, onSaved, onCancel, onDelete, routes = [], editsFees = false, onFeesChanged }) {
   const fields = FIELDS[kind].flatMap(([, list]) => list);
   const initial = Object.fromEntries(
     fields.map(([key]) => [key, String(person[key] ?? (key === "status" ? "active" : ""))])
@@ -152,6 +152,18 @@ export default function ProfileEdit({ person, kind, sessionId, schoolId, onSaved
     }
   }
   const dirty = Object.keys(changes).length > 0 || planChanged;
+  useEffect(() => {
+    if (editGuard) editGuard.current = () => !saving && (!dirty || window.confirm("Discard unsaved profile changes?"));
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    if (dirty) window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      if (editGuard) editGuard.current = null;
+    };
+  }, [dirty, saving, editGuard]);
   const HOME_KEYS = ["address", "home_lat", "uses_bus", "bus_stop_id"];
   const stepChanged = (i) =>
     steps[i].keys.some((k) => k in changes) ||

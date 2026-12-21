@@ -56,10 +56,9 @@ class _HeroHomeState extends State<HeroHome> {
     final school = widget.school;
     final top = MediaQuery.paddingOf(context).top;
     final width = MediaQuery.sizeOf(context).width;
-    // The film at its own 16:9 shape, so the whole school shows; above it,
-    // the film's top-edge colour carries up behind the name and status bar.
+    // Trim the sky and foreground on phones while keeping the school centered.
     final videoTop = top + 22;
-    final videoHeight = width * 9 / 16;
+    final videoHeight = width < 600 ? width * 0.50 : width * 9 / 16;
     final heroHeight = videoTop + videoHeight;
     // Where the cards start: over the film's faded bottom edge, or, with a
     // strip of alerts, below the film so the strip doesn't cover the school.
@@ -118,7 +117,7 @@ class _HeroHomeState extends State<HeroHome> {
             edgeOffset: top,
             child: ListView(
               controller: scroll,
-              padding: const EdgeInsets.only(bottom: 180),
+              padding: EdgeInsets.only(bottom: 148 + MediaQuery.viewPaddingOf(context).bottom),
               children: [
                 // The strip sits just under the film; the cards move down for it.
                 AnimatedContainer(
@@ -133,7 +132,7 @@ class _HeroHomeState extends State<HeroHome> {
                   ),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: widget.card),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, c) in widget.children.indexed) Rise(delay: Duration(milliseconds: 200 + 70 * i), child: c)]),
                 ),
               ],

@@ -20614,149 +20614,49 @@ button.hc-card:hover .hc-value {
   transform: translateX(2px);
 }
 
-/* The tasks themselves: red with a gradient, white words, and a soft shine
-   sweeping across now and then (each card a beat after the last) */
+/* The to-dos, like the app's alerts: white cards, each with its picture on
+   a soft tile (red when urgent), the count in bold */
 .hc-checks .hc-line {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  border: 1px solid #a3172f;
-  /* One deep red, a touch lighter at the top easing into a darker crimson */
-  background: linear-gradient(180deg, #d63a50 0%, #c42840 55%, #b3203a 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 1px 2px rgba(120, 10, 30, 0.2),
-    0 8px 18px -10px rgba(170, 25, 50, 0.6);
-  color: #fff;
-}
-
-.hc-checks .hc-line:hover {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 2px 4px rgba(120, 10, 30, 0.22),
-    0 14px 26px -12px rgba(170, 25, 50, 0.7);
-}
-
-/* Light running round the edge: a conic gradient spun by animating its
-   angle, masked so only the 1.5px border shows. Each card starts at a
-   different point of the loop. */
-@property --hc-a {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-
-.hc-checks .hc-line::before {
-  position: absolute;
-  inset: -1px;
-  z-index: -1;
-  padding: 1.5px;
-  border-radius: inherit;
-  background: conic-gradient(
-    from var(--hc-a),
-    transparent 0deg,
-    transparent 250deg,
-    rgba(255, 220, 228, 0.35) 300deg,
-    rgba(255, 255, 255, 0.95) 340deg,
-    rgba(255, 255, 255, 0) 360deg
-  );
-  content: "";
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  animation: hc-beam 7s linear infinite;
-  animation-delay: calc(var(--i, 0) * -1.6s);
-}
-
-@keyframes hc-beam {
-  to {
-    --hc-a: 360deg;
-  }
-}
-
-/* A wide, soft glass sheen gliding across now and then */
-.hc-checks .hc-line::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.06) 38%,
-    rgba(255, 255, 255, 0.2) 48%,
-    rgba(255, 255, 255, 0.26) 50%,
-    rgba(255, 255, 255, 0.2) 52%,
-    rgba(255, 255, 255, 0.06) 62%,
-    transparent 80%
-  );
-  content: "";
-  filter: blur(1px);
-  pointer-events: none;
-  transform: translateX(-130%);
-  animation: hc-sheen 8s cubic-bezier(0.45, 0, 0.2, 1) infinite;
-  animation-delay: calc(var(--i, 0) * 0.6s + 1s);
-}
-
-/* An open card is being read: no light moving on it */
-.hc-checks .hc-line.is-open::before,
-.hc-checks .hc-line.is-open::after {
-  animation: none;
-  opacity: 0;
-}
-
-@keyframes hc-sheen {
-  0% {
-    transform: translateX(-130%);
-  }
-
-  30%,
-  100% {
-    transform: translateX(130%);
-  }
+  padding: 0 12px;
+  border: 1px solid #fff;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 24px -12px rgba(15, 23, 42, 0.28), 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .hc-checks .hc-task {
-  color: #fff;
-  font-weight: 500;
+  gap: 12px;
+  padding: 10px 0;
+  color: var(--text-2);
+  font-size: 14px;
 }
 
-.hc-checks .hc-task .icon,
-.hc-checks .hc-task:hover span,
-.hc-checks .hc-task:hover .icon,
-.hc-checks .hc-line.is-open .hc-task .icon {
-  color: #fff;
+.hc-checks .hc-task strong {
+  color: var(--text);
+  font-weight: 700;
 }
 
-.hc-checks .hc-info,
-.hc-checks .hc-rows em.is-quiet {
-  color: rgba(255, 255, 255, 0.86);
+.hc-task-pic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--brand-soft);
 }
 
-.hc-checks .hc-rows span,
-.hc-checks .hc-rows em {
-  color: #fff;
+.hc-task-pic.is-urgent {
+  background: var(--danger-soft);
 }
 
-.hc-checks .hc-rows li + li {
-  border-top-color: rgba(255, 255, 255, 0.2);
+.hc-task-pic img {
+  width: 26px;
+  height: 26px;
 }
 
-.hc-checks .hc-mini {
-  border-color: transparent;
-  background: rgba(255, 255, 255, 0.95);
-  color: #b3203a;
-}
-
-.hc-checks .hc-mini:hover {
-  background: #fff;
-  color: #a81f42;
-}
-
-.hc-checks .hc-act {
-  border-color: rgba(255, 255, 255, 0.55);
-  background: transparent;
-  color: #fff;
+.hc-checks .hc-task .icon {
+  color: var(--brand);
 }
 
 .hc-checks .hc-act:hover {
@@ -21929,13 +21829,28 @@ button.hc-card:hover .hc-value {
   letter-spacing: 6px;
 }
 
-/* Home's film: the school's own, rounded, across the top */
+/* Home's top: the school's film (16:9, so the whole frame shows) with the
+   main card beside it at the same height; on phones the card slides over
+   the film's foot, as in the app */
+.hc-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(340px, 1fr);
+  grid-template-areas: "film main" "todo todo";
+  align-items: stretch;
+  gap: 20px;
+}
+
+.hc-lead .hc-film { grid-area: film; }
+.hc-lead .hc-main { grid-area: main; }
+.hc-lead .hc-todo { grid-area: todo; }
+
 .hc-film {
   position: relative;
-  height: clamp(220px, 34vw, 380px);
+  aspect-ratio: 16 / 9;
   overflow: hidden;
+  border: 1px solid var(--border);
   border-radius: 28px;
-  background: #eceae6;
+  background: #fff;
 }
 
 .hc-film video,
@@ -21944,41 +21859,60 @@ button.hc-card:hover .hc-value {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 55%;
 }
 
-/* The main card over the film's foot; beside it on computers, what needs
-   doing, starting under the film */
-.hc-lead {
-  display: grid;
-  grid-template-columns: min(620px, 52%) minmax(0, 1fr);
-  align-items: start;
-  gap: 20px;
-  margin-top: -112px;
-  padding-left: 24px;
+.hc-lead .hc-main-tiles {
+  margin-top: auto;
 }
 
-.hc-lead-side {
-  padding-top: 128px;
+@media (min-width: 961px) {
+  .hc-lead .hc-main-figure strong {
+    font-size: 52px;
+  }
 }
 
-.hc-lead-side .hc-checks {
-  grid-template-columns: minmax(0, 1fr);
+/* An odd last task takes the whole row */
+.hc-todo .hc-checks > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 @media (max-width: 960px) {
   .hc-lead {
-    margin-top: -96px;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
-    padding-left: 0;
+    gap: 0;
   }
 
-  .hc-lead-side {
-    width: 100%;
-    padding-top: 0;
+  .hc-film {
+    aspect-ratio: auto;
+    height: clamp(220px, 46vw, 380px);
+  }
+
+  .hc-film video,
+  .hc-film img {
+    object-position: center 45%;
+  }
+
+  .hc-lead .hc-main {
+    margin: -96px 16px 0;
+  }
+
+  /* Phones and tablets, like the app: the alerts come first, over the
+     film's foot, then the main card */
+  .hc-lead .hc-todo {
+    position: relative;
+    z-index: 2;
+    margin: -40px 12px 0;
+  }
+
+  .hc-lead .hc-todo .hc-checks {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .hc-lead .hc-todo + .hc-main {
+    margin-top: 12px;
   }
 }
 
@@ -22130,14 +22064,49 @@ button.hc-card:hover .hc-value {
     border-radius: 22px;
   }
 
-  .hc-lead {
-    margin-top: -64px;
+  .hc-lead .hc-main {
+    margin: -64px 8px 0;
+    padding: 18px;
   }
 
-  .hc-main {
-    width: auto;
-    margin: 0 8px;
-    padding: 18px;
+  .hc-lead .hc-todo {
+    margin: -36px 0 0;
+  }
+
+  .hc-lead .hc-todo + .hc-main {
+    margin: 12px 0 0;
+  }
+
+  /* Home on a phone, like the app: the film fills the top, under the school
+     name and the account (the header goes see-through and scrolls away) */
+  .app.is-home .topbar {
+    position: absolute;
+    right: 0;
+    left: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .app.is-home .page {
+    padding-top: 0;
+  }
+
+  .app.is-home .hc {
+    padding-top: 0;
+  }
+
+  .app.is-home .hc-film {
+    height: calc(clamp(210px, 62vw, 300px) + env(safe-area-inset-top));
+    margin: 0 calc(-1 * var(--gutter));
+    border: 0;
+    border-radius: 0;
+    -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent);
+    mask-image: linear-gradient(180deg, #000 72%, transparent);
+  }
+
+  .app.is-home .hc-film video,
+  .app.is-home .hc-film img {
+    object-position: center 70%;
   }
 
   .hc-main-figure strong {
@@ -22406,3 +22375,180 @@ a.btn.is-disabled {
   opacity: 0.5;
   pointer-events: none;
 }
+
+/* Phones, like the app: the bar's icons alone, line icons filling in when
+   open */
+@media (max-width: 760px) {
+  .tabbar .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .tabbar button {
+    justify-content: center;
+    color: var(--text-2);
+  }
+
+  .tabbar button.active {
+    color: var(--brand);
+  }
+}
+
+@media (max-width: 760px) {
+  /* The floating search's suggestions show only once it's tapped */
+  html:not(.is-typing) .app > .gsearch .gsearch-panel {
+    display: none;
+  }
+
+  /* Home's alerts: the picture's tile keeps its size; the words wrap to
+     two lines at most, as in the app */
+  .hc-checks .hc-task .hc-task-pic {
+    flex: none;
+  }
+
+  .hc-checks .hc-task > span:not(.hc-task-pic) {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.3;
+  }
+}
+
+.hc-checks .hc-task .hc-task-pic {
+  flex: none;
+}
+
+/* Home cards' tops, as in the app (HomePage.jsx CardHead) */
+.hc-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+
+.hc-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgb(var(--brand-rgb) / 0.2);
+  border-radius: 13px;
+  background: linear-gradient(135deg, rgb(var(--brand-rgb) / 0.14), rgb(var(--brand-rgb) / 0.05));
+}
+
+.hc-badge img {
+  width: 28px;
+  height: 28px;
+}
+
+.hc-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hc-pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 6px 5px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hc-card.is-center .hc-head {
+  align-self: stretch;
+}
+
+/* A narrow card: the title on its own line under the picture and the pill */
+.hc-bento .hc-card {
+  container-type: inline-size;
+}
+
+@container (max-width: 300px) {
+  .hc-head {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .hc-head .hc-pill {
+    margin-left: auto;
+  }
+
+  .hc-head .hc-title {
+    order: 3;
+    flex-basis: 100%;
+    font-size: 14.5px;
+    white-space: normal;
+  }
+}
+
+@container (max-width: 210px) {
+  .hc-head .hc-pill {
+    display: none;
+  }
+}
+
+.student-month, .student-days > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.student-month .btn-icon { width: 42px; height: 42px; font-size: 24px; }
+.student-month .btn-icon:disabled { opacity: .3; }
+.student-days { margin-top: 12px; font-size: 13px; }
+.student-days summary { cursor: pointer; color: var(--brand); font-weight: 600; }
+.student-days > div { padding-block: 7px; border-bottom: 1px solid var(--border); text-transform: capitalize; }
+
+.phase3-line { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:8px 0; }
+label.phase3-line {justify-content:flex-start; cursor:pointer;}
+.phase3-stack { margin-block:12px; }
+.phase3-stack > * + * { margin-top:10px; }
+.phase3-stack summary { font-weight:650; cursor:pointer; padding-block:8px; }
+.phase3-scroll { max-height:50vh; overflow:auto; }
+.phase3-month { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; }
+.phase3-month span { background:var(--surface-2); text-align:center; border-radius:7px; padding:6px 0; font-size:12px; }
+@media(max-width:420px){
+ .att-register .att-marks { gap:3px; }
+ .att-register .att-mark { width:34px; height:38px; }
+ .att-register .att-photo { display:none; }
+ .att-register-head { flex-wrap:wrap; }
+}
+
+.directory-person { position: relative; min-width: 0; }
+.directory-more {
+  position: absolute; top: 5px; left: 5px; width: 40px; height: 40px; border: 0;
+  color: white; background: rgb(0 0 0 / 48%); border-radius: 50%; cursor: pointer;
+}
+.directory-person .pc-flag { top: 48px; }
+.directory-actions { border: 0; border-radius: 20px; margin: auto; padding: 0; width: min(340px, 92vw); }
+.directory-actions::backdrop { background: rgb(0 0 0 / 40%); }
+.directory-actions > div { display: grid; gap: 10px; padding: 20px; text-align: center; }
+
+.upi-apps { display: grid; gap: 12px; }
+.upi-app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 8px; }
+.upi-app-grid .btn { min-height: 46px; padding-inline: 8px; text-decoration: none; }
+.upi-apps summary { cursor: pointer; font-weight: 600; }
+.upi-apps .upi-qr { margin-top: 12px; }

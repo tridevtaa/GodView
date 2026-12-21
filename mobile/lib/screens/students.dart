@@ -11,6 +11,9 @@ import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/list_page.dart';
 import 'student_profile.dart';
+import 'student_fees.dart';
+import 'messages.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // Students: a card with the numbers that matter (active, fees due,
 // inactive, birthdays), then the classes as tiles, each opening its
@@ -23,10 +26,11 @@ class StudentsScreen extends StatefulWidget {
   State<StudentsScreen> createState() => _StudentsScreenState();
 }
 
-const _views = {'classes': 'Classes', 'due': 'Fees due', 'inactive': 'Inactive', 'birthdays': 'Birthdays'};
+const _views = {'classes': 'Classes', 'all': 'All', 'recent': 'Recent', 'due': 'Fees due', 'inactive': 'Inactive', 'birthdays': 'Birthdays'};
 
 class _StudentsScreenState extends State<StudentsScreen> {
   String view = 'classes';
+  String sort = 'Class';
   String? open; // a class ('klass|section') opened from the tiles
   int wave = 0; // bumps when the list changes, so its cards rise in again
   bool rising = true;
@@ -85,22 +89,22 @@ class _StudentsScreenState extends State<StudentsScreen> {
 
     final views = [
       for (final v in _views.keys)
-        if (v != 'birthdays' || birthdays.isNotEmpty) v,
+        if ((v != 'birthdays' || birthdays.isNotEmpty) && (v != 'due' || app.seesFees) && (v != 'recent' || app.recentStudents.isNotEmpty)) v,
     ];
-    final sizes = {'classes': classes.length, 'due': due.length, 'inactive': inactive.length, 'birthdays': birthdays.length};
+    final sizes = {'all': active.length, 'classes': classes.length, 'due': due.length, 'inactive': inactive.length, 'birthdays': birthdays.length};
 
     // What's listed below the chips.
     final List<Student> listed = switch (view) {
+      'all' => active,
+      'recent' => app.recentStudents,
       'due' => due,
       'inactive' => inactive,
       'birthdays' => birthdays,
       _ => open == null ? const [] : (classes[open] ?? const []),
     };
-    final groups = <(String, List<Student>)>[];
-    for (final s in listed) {
-      final key = app.classText(s.klass, s.section);
-      if (groups.isEmpty || groups.last.$1 != key) groups.add((key, []));
-      groups.last.$2.add(s);
+    final order = view == 'recent' ? 'Recent' : sort == 'Fees due' && !app.seesFees ? 'Class' : sort;
+    if (order != 'Class' && order != 'Recent' && listed.length > 1) {
+      listed.sort((a, b) => compareStudents(a, b, order));
     }
     Widget rise(int i, Widget child) => rising && i < 8
         ? Rise(
@@ -137,15 +141,15 @@ class _StudentsScreenState extends State<StudentsScreen> {
                               value: app.students == null ? null : active.length,
                               format: count,
                               sub: app.students == null ? '' : plural(classes.length, 'class', 'classes'),
-                              onTap: () => _show('classes'),
+                              onTap: () => _show('all'),
                             ),
                             const SizedBox(height: 16),
                             Row(
                               children: [
-                                Expanded(
+                                if (app.seesFees) Expanded(
                                   child: MiniStat(label: 'Fees due', value: app.students == null ? null : due.length, format: count, alert: overdue > 0, onTap: () => _show('due')),
                                 ),
-                                const SizedBox(width: 8),
+                                if (app.seesFees) const SizedBox(width: 8),
                                 Expanded(
                                   child: MiniStat(label: 'Inactive', value: app.students == null ? null : inactive.length, format: count, onTap: () => _show('inactive')),
                                 ),
@@ -163,7 +167,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: PinnedChips(
-                      chips: [for (final v in views) FilterPill(label: v == 'classes' || sizes[v] == 0 ? _views[v]! : '${_views[v]} ${count(sizes[v]!)}', on: view == v, onTap: () => _show(v))],
+                      chips: [for (final v in views) FilterPill(label: v == 'classes' || (sizes[v] ?? 0) == 0 ? _views[v]! : '${_views[v]} ${count(sizes[v]!)}', on: view == v, onTap: () => _show(v))],
                     ),
                   ),
                   if (app.students == null)
@@ -188,29 +192,35 @@ class _StudentsScreenState extends State<StudentsScreen> {
                               itemCount: classes.length,
                               itemBuilder: (context, i) {
                                 final key = classes.keys.elementAt(i);
-                                return rise(i, _classTile(label(key), classes[key]!, () => _show('classes', key)));
+                                return rise(i, _classTile(label(key), classes[key]!, app.seesFees, () => _show('classes', key)));
                               },
                             ),
                           )
                   else ...[
-                    if (open != null)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
-                          child: Row(
-                            children: [
-                              TextButton.icon(
-                                onPressed: () => _show('classes'),
-                                icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                                label: Text(label(open!), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                              ),
-                              const Spacer(),
-                              Text(plural(listed.length, 'student'), style: const TextStyle(color: C.text3, fontSize: 12.5)),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+                        child: Row(children: [
+                          if (open != null)
+                            IconButton(tooltip: 'All classes', onPressed: () => _show('classes'), icon: const Icon(Icons.arrow_back_rounded)),
+                          Expanded(child: Text(open == null ? plural(listed.length, 'student') : '${label(open!)} · ${listed.length}',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+                          if (view != 'recent') PopupMenuButton<String>(
+                            tooltip: 'Sort students',
+                            initialValue: order,
+                            onSelected: (v) => setState(() => sort = v),
+                            itemBuilder: (_) => [
+                              for (final option in ['Class', 'Name', 'Roll no.', 'Newest', if (app.seesFees) 'Fees due'])
+                                PopupMenuItem(value: option, child: Text(option)),
                             ],
+                            child: Padding(padding: const EdgeInsets.all(12), child: Row(children: [
+                              const Icon(Icons.sort_rounded, size: 20), const SizedBox(width: 6), Text(order),
+                            ])),
                           ),
-                        ),
+                        ]),
                       ),
-                    if (groups.isEmpty)
+                    ),
+                    if (listed.isEmpty)
                       SliverToBoxAdapter(
                         child: EmptyState(
                           text: switch (view) {
@@ -224,8 +234,11 @@ class _StudentsScreenState extends State<StudentsScreen> {
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 180),
                         sliver: SliverList.builder(
-                          itemCount: groups.length,
-                          itemBuilder: (context, i) => rise(i, _ClassCard(title: open == null ? groups[i].$1 : null, students: groups[i].$2, showDue: view == 'due')),
+                          itemCount: listed.length,
+                          itemBuilder: (context, i) => Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Tile(padding: EdgeInsets.zero, child: _StudentRow(student: listed[i], showDue: view == 'due' || order == 'Fees due')),
+                          ),
                         ),
                       ),
                   ],
@@ -239,45 +252,22 @@ class _StudentsScreenState extends State<StudentsScreen> {
   }
 }
 
-// A class and section: its name and size, then its students in one card.
-class _ClassCard extends StatelessWidget {
-  const _ClassCard({required this.title, required this.students, this.showDue = false});
-  final String? title; // none inside an opened class
-  final List<Student> students;
-  final bool showDue; // the amount due on each row, not just Due
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 14, bottom: 4),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (title != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(title!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-                ),
-                Text(plural(students.length, 'student'), style: const TextStyle(color: C.text3, fontSize: 12.5)),
-              ],
-            ),
-          ),
-        Tile(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (var i = 0; i < students.length; i++) ...[
-                if (i > 0) const Divider(height: 1, thickness: 1, indent: 72, color: Color(0xFFF0F0F3)),
-                _StudentRow(student: students[i], showDue: showDue),
-              ],
-            ],
-          ),
-        ),
-      ],
-    ),
-  );
+int compareStudents(Student a, Student b, String order) {
+  int numbered(String? a, String? b) {
+    if (a == null || b == null) return a == b ? 0 : a == null ? 1 : -1;
+    final x = int.tryParse(a), y = int.tryParse(b);
+    if (x == null || y == null) return x == y ? a.compareTo(b) : x == null ? 1 : -1;
+    return x.compareTo(y);
+  }
+  final result = switch (order) {
+    'Roll no.' => numbered(a.rollNo, b.rollNo),
+    'Newest' => (b.admissionDate ?? '').compareTo(a.admissionDate ?? ''),
+    'Fees due' => (b.fees?.dueNow ?? 0).compareTo(a.fees?.dueNow ?? 0),
+    _ => 0,
+  };
+  if (result != 0) return result;
+  final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+  return byName != 0 ? byName : a.id.compareTo(b.id);
 }
 
 class _StudentRow extends StatelessWidget {
@@ -288,12 +278,19 @@ class _StudentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = student;
-    final sub = [if (s.rollNo != null) 'Roll ${s.rollNo}', if (s.fatherName != null) s.fatherName!].join(' · ');
+    final app = AppScope.of(context);
+    final sub = [app.classText(s.klass, s.section), if (s.rollNo != null) 'Roll ${s.rollNo}', if (s.admissionNo != null) '#${s.admissionNo}'].join(' · ');
     final owed = showDue ? rupees(s.fees?.dueNow ?? 0) : null;
-    final fee = switch (s.fees?.status) {
+    final fee = switch (app.seesFees ? s.fees?.status : null) {
       'overdue' => (owed ?? 'Overdue', C.danger, C.dangerSoft),
       'due' => (owed ?? 'Due', C.warning, C.warningSoft),
       _ => null,
+    };
+    final phone = parentNumber(s);
+    final actions = <String, VoidCallback>{
+      if (phone != null) 'Call parent': () => launchUrl(Uri.parse('tel:+91$phone')),
+      if (app.writesMessages) 'Message parents': () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChatScreen(app: app, studentId: s.id))),
+      if (app.collectsFees && app.session != null) 'Collect fee': () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => StudentFees(student: s, app: app, collectNow: true))),
     };
     return InkWell(
       onTap: () => Navigator.of(context).push(
@@ -333,6 +330,11 @@ class _StudentRow extends StatelessWidget {
               ),
             ),
             if (s.status == 'inactive') const StatusTag('Inactive', C.text3, C.surface2) else if (fee != null) StatusTag(fee.$1, fee.$2, fee.$3),
+            if (actions.isNotEmpty) PopupMenuButton<String>(
+              tooltip: 'Actions for ${s.name}',
+              onSelected: (key) => actions[key]?.call(),
+              itemBuilder: (_) => [for (final key in actions.keys) PopupMenuItem(value: key, child: Text(key))],
+            ),
           ],
         ),
       ),
@@ -340,14 +342,14 @@ class _StudentRow extends StatelessWidget {
   }
 }
 
-Widget _classTile(String title, List<Student> students, VoidCallback onTap) {
+Widget _classTile(String title, List<Student> students, bool seesFees, VoidCallback onTap) {
   final due = students.where((s) => (s.fees?.dueNow ?? 0) > 0).length;
   final overdue = students.any((s) => s.fees?.status == 'overdue');
   return ClassTile(
     title: title,
     sub: plural(students.length, 'student'),
     faces: students,
-    tag: due == 0 ? null : StatusTag('$due due', overdue ? C.danger : C.warning, overdue ? C.dangerSoft : C.warningSoft),
+    tag: !seesFees || due == 0 ? null : StatusTag('$due due', overdue ? C.danger : C.warning, overdue ? C.dangerSoft : C.warningSoft),
     onTap: onTap,
   );
 }

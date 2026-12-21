@@ -9,7 +9,7 @@ import { useWide } from "./HomeTrend.jsx";
 const norm = (v) => String(v ?? "").toLowerCase();
 const digits = (v) => String(v ?? "").replace(/\D/g, "");
 
-// Phones: the search is a page of its own. Before typing, what was opened
+// Phones: the search floats above the tab bar. Once tapped, what was opened
 // lately and the everyday screens; while typing, filters by kind.
 const SHORTCUTS = [
   ["attendance", "green"],
@@ -113,7 +113,7 @@ export default function GlobalSearch({ school, students, seesStaff, screens, onS
           : screens
               .filter((s) => startsWord(`${s.label} ${SECTION_LABEL[s.section] ?? ""} ${s.words ?? ""}`))
               .sort((a, b) => startsWord(b.label) - startsWord(a.label)),
-      students: students.filter((s) => s.status !== "left" && hit([s.name, s.parent_name, s.mother_name, s.admission_no, s.parent_phone, s.srn])),
+      students: students.filter((s) => s.status !== "left" && hit([s.name, s.parent_name, s.mother_name, s.admission_no, s.roll_no, s.parent_phone, s.father_phone, s.mother_phone, s.srn])),
       staff: (staff ?? []).filter((p) => hit([p.name, p.designation, p.department, p.employee_no, p.phone])),
       threads: (threads ?? [])
         .filter((t) => {

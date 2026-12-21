@@ -432,32 +432,32 @@ class _RingCell extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
         child: Column(
           children: [
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: r.share),
-              duration: _still ? Duration.zero : const Duration(milliseconds: 1100),
-              curve: Curves.easeOutCubic,
-              builder: (context, v, _) => SizedBox(
-                width: 76,
-                height: 76,
-                child: CustomPaint(
-                  painter: _RingPainter(v, C.brand, accent.value.light),
-                  child: Center(
-                    child: Text(
-                      r.center ?? '${(v * 100).round()}%',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: C.text),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
             Text(
               r.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.text),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 8),
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: r.share),
+              duration: _still ? Duration.zero : const Duration(milliseconds: 1100),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => SizedBox(
+                width: 68,
+                height: 68,
+                child: CustomPaint(
+                  painter: _RingPainter(v, C.brand, accent.value.light),
+                  child: Center(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(
+                      r.center ?? '${(v * 100).round()}%',
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: C.text),
+                    )),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
             Text(
               r.sub,
               maxLines: 2,

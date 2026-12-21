@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../data/format.dart';
+import '../data/api.dart';
 import '../data/models.dart';
 import '../theme.dart';
 
@@ -14,7 +15,17 @@ import '../theme.dart';
 // date, the student, what the money went towards, and the amount in words.
 // Share sends it as a picture (WhatsApp, email…).
 class ReceiptScreen extends StatefulWidget {
-  const ReceiptScreen({super.key, required this.school, required this.studentName, this.admissionNo, required this.classText, required this.payment, required this.dues});
+  const ReceiptScreen({
+    super.key,
+    required this.school,
+    required this.studentName,
+    this.admissionNo,
+    required this.classText,
+    required this.payment,
+    required this.dues,
+    this.canCancel = false,
+  });
+  final bool canCancel;
   final DbRow school;
   final String studentName;
   final String? admissionNo;
@@ -29,6 +40,44 @@ class ReceiptScreen extends StatefulWidget {
 class _ReceiptScreenState extends State<ReceiptScreen> {
   final _paper = GlobalKey();
   bool busy = false;
+
+  Future<void> _cancel() async {
+    final p = widget.payment;
+    String reason = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => AlertDialog(
+          title: Text('Cancel receipt ${p.receiptNo}?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('This reverses ${rupees(p.amount)} for ${widget.studentName}. For a correction, record the replacement separately.'),
+              TextField(
+                maxLength: 200,
+                decoration: const InputDecoration(labelText: 'Reason for cancellation'),
+                onChanged: (text) => update(() => reason = text.trim()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep receipt')),
+            TextButton(onPressed: reason.isEmpty ? null : () => Navigator.pop(ctx, true), child: const Text('Cancel receipt')),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() => busy = true);
+    try {
+      await db.rpc('cancel_payment', params: {'payment': p.id, 'p_reason': reason, 'p_device': deviceInfo()});
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cancellation not confirmed. Check the refreshed payment history.')));
+      Navigator.pop(context, true);
+    }
+  }
 
   Future<void> _share() async {
     setState(() => busy = true);
@@ -88,92 +137,103 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       appBar: AppBar(
         title: const Text('Fee receipt'),
         actions: [
+          if (widget.canCancel && p.status == 'success') IconButton(tooltip: 'Cancel receipt', onPressed: busy ? null : _cancel, icon: const Icon(Icons.undo_rounded)),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton.icon(onPressed: busy ? null : _share, icon: const Icon(Icons.ios_share_rounded, size: 19), label: const Text('Share')),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          RepaintBoundary(
-            key: _paper,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: C.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${s['name'] ?? ''}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                  if (address.isNotEmpty) Text(address, textAlign: TextAlign.center, style: label),
-                  if (contact.isNotEmpty) Text(contact, textAlign: TextAlign.center, style: label),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'FEE RECEIPT',
-                          style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 13, color: C.brand),
+      body: PopScope(
+        canPop: !busy,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (widget.canCancel && p.status == 'cancelled') Text('Cancelled by ${p.raw['cancelled_by'] ?? 'staff'} · ${p.raw['cancel_reason'] ?? ''}'),
+            RepaintBoundary(
+              key: _paper,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: C.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      '${s['name'] ?? ''}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    if (address.isNotEmpty) Text(address, textAlign: TextAlign.center, style: label),
+                    if (contact.isNotEmpty) Text(contact, textAlign: TextAlign.center, style: label),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'FEE RECEIPT',
+                            style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 13, color: C.brand),
+                          ),
                         ),
-                      ),
-                      if (p.status == 'cancelled')
-                        const Text(
-                          'CANCELLED',
-                          style: TextStyle(fontWeight: FontWeight.w700, color: C.danger, fontSize: 13),
+                        if (p.status == 'cancelled')
+                          const Text(
+                            'CANCELLED',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: C.danger, fontSize: 13),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [fact('Receipt no.', p.receiptNo), fact('Student', widget.studentName), fact('Class', widget.classText)],
+                          ),
                         ),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [fact('Receipt no.', p.receiptNo), fact('Student', widget.studentName), fact('Class', widget.classText)]),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            fact('Date', longDate(p.paidOn)),
-                            fact('Admission no.', widget.admissionNo ?? ''),
-                            fact('Paid by', '${methodLabel[p.method] ?? p.method}${p.reference == null ? '' : ' (${p.reference})'}'),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              fact('Date', longDate(p.paidOn)),
+                              fact('Admission no.', widget.admissionNo ?? ''),
+                              fact('Paid by', '${methodLabel[p.method] ?? p.method}${p.reference == null ? '' : ' (${p.reference})'}'),
+                            ],
+                          ),
                         ),
+                      ],
+                    ),
+                    const Divider(height: 12),
+                    for (final a in lines)
+                      line(
+                        byId[a['invoice_id']] == null ? 'Fee' : [byId[a['invoice_id']]!.headName, byId[a['invoice_id']]!.label].where((x) => x.isNotEmpty).join(' · '),
+                        (a['amount'] as num?) ?? 0,
                       ),
-                    ],
-                  ),
-                  const Divider(height: 12),
-                  for (final a in lines)
-                    line(byId[a['invoice_id']] == null ? 'Fee' : [byId[a['invoice_id']]!.headName, byId[a['invoice_id']]!.label].where((x) => x.isNotEmpty).join(' · '), (a['amount'] as num?) ?? 0),
-                  if (credit > 0.009) line('Advance (kept as credit)', credit),
-                  const Divider(height: 12),
-                  line('Total received', p.amount, bold: true),
-                  const SizedBox(height: 4),
-                  Text(
-                    amountInWords(p.amount),
-                    style: const TextStyle(fontStyle: FontStyle.italic, color: C.text2, fontSize: 13),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(child: Text('Received by ${p.collectedBy ?? 'school office'}', style: label)),
-                      const Text('Generated by Godview', style: label),
-                    ],
-                  ),
-                ],
+                    if (credit > 0.009) line('Advance (kept as credit)', credit),
+                    const Divider(height: 12),
+                    line('Total received', p.amount, bold: true),
+                    const SizedBox(height: 4),
+                    Text(
+                      amountInWords(p.amount),
+                      style: const TextStyle(fontStyle: FontStyle.italic, color: C.text2, fontSize: 13),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(child: Text('Received by ${p.collectedBy ?? 'school office'}', style: label)),
+                        const Text('Generated by Godview', style: label),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

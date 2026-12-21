@@ -52,6 +52,9 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
   const [chosen, setChosen] = useState(() => new Set(startPicked));
   const [typed, setTyped] = useState(null); // an amount typed over the suggestion
   const [method, setMethod] = useState("cash");
+  const [other, setOther] = useState("");
+  const [part, setPart] = useState("");
+  const [otherRef, setOtherRef] = useState("");
   const [reference, setReference] = useState("");
   const [recent] = useState(recentCollectors);
   const [collector, setCollector] = useState(() => recent[0] ?? "");
@@ -104,7 +107,8 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
   })();
 
   const needsRef = method !== "cash";
-  const ready = n(amount) > 0 && collector.trim() && (!needsRef || reference.trim()) && (eff !== "pick" || fee === "earlier" || scope.length > 0 || typed);
+  const validSplit = !other || (method !== other && n(part) > 0 && n(part) < n(amount) && (other === "cash" || otherRef.trim()));
+  const ready = validSplit && n(amount) > 0 && collector.trim() && (!needsRef || reference.trim()) && (eff !== "pick" || fee === "earlier" || scope.length > 0 || typed);
 
   async function submit(e) {
     e.preventDefault();
@@ -114,9 +118,17 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
     setError("");
     const who = collector.trim();
     try {
-      await onSave({ requestId: crypto.randomUUID(), amount, method, reference: needsRef ? reference : "", paid_on: paidOn, note, collected_by: who, dues: scope.map((d) => d.id) });
+      await onSave({
+        second: other ? { method: other, amount: n(part), reference: other === "cash" ? null : otherRef.trim() } : null,
+        requestId: crypto.randomUUID(), amount, method, reference: needsRef ? reference : "", paid_on: paidOn, note, collected_by: who, dues: scope.map((d) => d.id) });
       rememberCollector(who);
     } catch (err) {
+      if (err?.code === "PGRST202" && other) {
+        submitted.current = false;
+        setBusy(false);
+        setError("Split payments are not enabled on this server. Nothing was recorded.");
+        return;
+      }
       setError(err?.message === "not allowed" ? "You can’t collect fees. The owner can change this in App access." : "Payment not confirmed. Check payment history before collecting again.");
       setBusy(false);
     }
@@ -175,13 +187,16 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
             </button>
           )}
         </label>
+        {suggested > 0 && <div className="cf2-chips">
+          {[25, 50, 100].map((pct) => <button type="button" key={pct} className="chip-btn" disabled={busy} onClick={() => setTyped(String(Math.round(suggested * pct) / 100))}>{pct}%</button>)}
+        </div>}
         {covers && <p className="cf2-covers">{covers}</p>}
       </section>
 
       <section className="cf2-step">
         <div className="cf2-chips cf2-methods" role="radiogroup" aria-label="Paid by">
           {PAY_METHODS.map((m) => (
-            <button type="button" key={m} role="radio" aria-checked={method === m} className={`cf2-chip is-small${method === m ? " on" : ""}`} onClick={() => setMethod(m)}>
+            <button type="button" key={m} role="radio" aria-checked={method === m} className={`cf2-chip is-small${method === m ? " on" : ""}`} onClick={() => { setMethod(m); setReference(""); if (m === other) setOther(""); }}>
               <span>{METHODS[m]}</span>
             </button>
           ))}
@@ -189,6 +204,22 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
         {needsRef && (
           <input className="input" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} placeholder={method === "cheque" ? "Cheque no. (required)" : "Reference or UTR (required)"} aria-label="Reference" />
         )}
+        <label className="phase3-line">
+          <input type="checkbox" checked={!!other} disabled={busy} onChange={(e) => {
+            setOther(e.target.checked ? (method === "cash" ? "upi" : "cash") : "");
+            setPart(""); setOtherRef("");
+          }}/> Split across two methods
+        </label>
+        {other && <div className="phase3-stack">
+          <select className="input" aria-label="Second method" value={other} onChange={(e) => {setOther(e.target.value);setOtherRef("");}}>
+            {PAY_METHODS.filter((m) => m !== method).map((m) => <option key={m} value={m}>{METHODS[m]}</option>)}
+          </select>
+          <input className="input" aria-label="Second amount" type="number" min="0.01" step="0.01" inputMode="decimal" value={part} placeholder={METHODS[other] + " amount"} onChange={(e) => setPart(e.target.value)}/>
+          {other !== "cash" && <input className="input" maxLength={80} aria-label="Second reference" value={otherRef} placeholder={METHODS[other] + " reference"} onChange={(e) => setOtherRef(e.target.value)}/>}
+          <p className="row-sub">{n(part) > 0 && n(part) < n(amount) ?
+            `Two receipts · ${METHODS[method]} ₹${(n(amount) - n(part)).toFixed(2)} + ${METHODS[other]} ₹${n(part).toFixed(2)}` :
+            "Enter a second amount below the total."}</p>
+        </div>}
         <div className="cf2-who">
           <input className="input" value={collector} onChange={(e) => setCollector(e.target.value)} maxLength={80} placeholder="Collected by (required), e.g. Ramesh" aria-label="Collected by" autoComplete="off" />
           {recent.length > 1 && (
@@ -218,7 +249,7 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
         <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>
           Cancel
         </button>
-        <button className="btn btn-primary" disabled={busy || !!error || !ready}>
+        <button className="btn btn-primary" disabled={busy || submitted.current || !ready}>
           {busy ? "Saving…" : n(amount) > 0 ? `Collect ${rupees(amount)}` : "Collect"}
         </button>
       </div>

@@ -56,10 +56,11 @@ export default function CollectFee({ school, students, student: given = null, on
     try {
       const [{ dues, payments }, feeHeads] = await Promise.all([studentLedger(student.id), listFeeHeads(school.id)]);
       const payment = payments.find((p) => p.id === saved.payment_id);
-      if (!payment) return;
+      if (!payment) throw new Error("Receipt not loaded");
       const heads = new Map(feeHeads.map((h) => [h.id, h.name]));
       setReceipt({ payment, dues: dues.map((d) => ({ ...d, head_name: heads.get(d.head_id) })) });
     } catch {
+      setError("Receipt unavailable. Retry opening the receipt.");
       // Keep the confirmation visible. Only the receipt lookup can be retried.
     } finally {
       setFetching(false);
@@ -78,10 +79,10 @@ export default function CollectFee({ school, students, student: given = null, on
     }
     Promise.resolve().then(() => onPaid?.()).catch(() => {});
     haptic("success");
-    await loadReceipt(saved);
+    if (!form.second) await loadReceipt(saved);
   }
 
-  if (receipt) return <Receipt school={school} person={student} payment={receipt.payment} dues={receipt.dues} onClose={onClose} />;
+  if (receipt) return <Receipt school={school} person={student} payment={receipt.payment} dues={receipt.dues} onClose={confirmed?.receipts?.length > 1 ? () => setReceipt(null) : onClose} />;
 
   return (
     <div className="modal-backdrop" onClick={saving ? undefined : onClose}>
@@ -102,13 +103,19 @@ export default function CollectFee({ school, students, student: given = null, on
         <div className="modal-body">
           {confirmed ? (
             <div role="status">
-              <p>Payment recorded for {student.name}. Receipt {confirmed.receipt_no}.</p>
+              <p>Payment recorded for {student.name}.</p>
+              {confirmed.receipts?.length > 1 ? <div className="phase3-stack">
+                {confirmed.receipts.map((row) => <button className="btn btn-secondary" key={row.payment_id} disabled={fetching} onClick={() => loadReceipt(row)}>Open receipt {row.receipt_no}</button>)}
+                {error && <p className="field-error">{error}</p>}
+              </div> : <>
+              <p>Receipt {confirmed.receipt_no}</p>
               {fetching ? <p>Loading receipt…</p> : (
                 <>
                   <p>Couldn’t load the receipt. You can retry without collecting again.</p>
                   <button className="btn btn-primary" onClick={() => loadReceipt(confirmed)}>Retry receipt</button>
                 </>
               )}
+              </>}
             </div>
           ) : !student ? (
             <StudentPicker students={students} onPick={setStudent} />

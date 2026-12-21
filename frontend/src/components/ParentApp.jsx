@@ -306,7 +306,7 @@ export default function ParentApp({ phone }) {
             {tab === "home" && <NotifyPrompt text="Get notified about school messages and notices." />}
             {tab === "home" && <ParentHome key={child.id} child={child} news={(v) => count(child.id, v)} onGo={setTab} />}
             {tab === "home" && <SchoolContactCard school={child.school} />}
-            {tab === "fees" && <FeesTab key={child.id} child={child} since={since} />}
+            {tab === "fees" && <FeesTab key={child.id} child={child} family={children} onPick={setChildId} since={since} />}
             {tab === "results" && <ResultsTab key={child.id} child={child} since={since} />}
             {tab === "homework" && <HomeworkTab key={child.id} child={child} since={since} />}
             {tab === "datesheet" && <DatesheetTab key={child.id} child={child} since={since} />}
@@ -904,7 +904,35 @@ function useLoad(load) {
 
 // ----------------------------------------------------------------- fees ---
 
-function FeesTab({ child, since }) {
+function FamilyFees({family, onPick, child, current}) {
+  const [open, setOpen] = useState(false);
+  const [totals, setTotals] = useState(null);
+  useEffect(()=>{
+    if (!open) return;
+    let live = true;
+    setTotals(null);
+    Promise.all(family.map(async (kid)=>{
+      if(kid.id===child.id) return current;
+      try {
+        const {dues}=await parentFees(kid.id,kid.school_id);
+        return dues.reduce((sum,d)=>sum+((!d.due_date || d.due_date<=today()) && Number(d.balance)>0 ? Number(d.balance) : 0),0);
+      } catch { return null; }
+    })).then((values)=>live && setTotals(values));
+    return ()=>{live=false;};
+  },[child.id,current,family,open]);
+  return <details className="pa-card phase3-stack" onToggle={(e)=>setOpen(e.currentTarget.open)}>
+    <summary>Family fees</summary>
+    {totals ? <>
+      <strong>{totals.includes(null) ? "Some balances are unavailable. Reopen to retry." : "Due now · "+ rupees(totals.reduce((a,b)=>a+b,0))}</strong>
+      <p className="row-sub">Choose a child to view or pay their fees separately.</p>
+      {family.map((k,i)=><button className="btn btn-secondary phase3-line" key={k.id} onClick={()=>onPick(k.id)}>
+        <span>{k.name} · {k.school?.name}</span><strong>{totals[i] === null ? "Unavailable" : rupees(totals[i])}</strong>
+      </button>)}
+    </> : <p>Loading…</p>}
+  </details>;
+}
+
+function FeesTab({ child, family, onPick, since }) {
   const load = useCallback(() => parentFees(child.id, child.school_id), [child.id, child.school_id]);
   const { data, error } = useLoad(load);
   const [receipt, setReceipt] = useState(null);
@@ -931,6 +959,7 @@ function FeesTab({ child, since }) {
   return (
     <>
       {/* Each card carries its own total, so there's no separate summary. */}
+      {family?.length > 1 && <FamilyFees family={family} child={child} current={view.dueTotal} onPick={onPick}/>}
       {view.dueNow.length > 0 ? (
         <>
           {/* The total in the school's navy, then what it's made of */}

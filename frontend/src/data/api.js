@@ -1001,9 +1001,10 @@ export async function studentLedger(studentId) {
 // owner's payment log.
 // dues: ids of the dues being paid for (ticked on the student's Fees tab);
 // they're paid first. Left out, the oldest dues are paid first.
-export async function recordPayment(studentId, { amount, method, reference, paid_on, note, collected_by, dues, requestId }) {
+export async function recordPayment(studentId, { amount, method, reference, paid_on, note, collected_by, dues, requestId, second }) {
   const rows = must(
-    await supabase.rpc("record_payment", {
+    await supabase.rpc(second ? "record_split_payment" : "record_payment", {
+      ...(second ? { p_second_amount: second.amount, p_second_method: second.method, p_second_reference: second.reference } : {}),
       p_student: studentId,
       p_amount: Number(amount),
       p_method: method,
@@ -1015,7 +1016,8 @@ export async function recordPayment(studentId, { amount, method, reference, paid
       ...(dues?.length ? { p_dues: dues } : {}),
     })
   );
-  return rows?.[0];
+  if (rows?.length !== (second ? 2 : 1) || rows.some((r) => !r.payment_id || !r.receipt_no)) throw new Error("Missing payment confirmation");
+  return { ...rows[0], receipts: rows };
 }
 
 // Owners/admins: payments received since a day (for Home's chart).
@@ -1042,7 +1044,7 @@ export async function feeCollection(schoolId, from, to) {
   return all(() =>
     supabase
       .from("fee_payments")
-      .select("id, student_id, amount, method, reference, paid_on, receipt_no, received_by, student:students(name, admission_no)")
+      .select("id, student_id, amount, method, reference, paid_on, receipt_no, collected_by, received_by, student:students(name, admission_no)")
       .eq("school_id", schoolId)
       .eq("status", "success")
       .gte("paid_on", from)
@@ -1933,6 +1935,13 @@ export async function childSyllabus(studentId) {
 // ----------------------------------------------------------- attendance ---
 
 // Marks already saved for a day (the caller's students only).
+export async function monthlyAttendance(sessionId, month) {
+  const [year, m] = month.split("-").map(Number);
+  const next = new Date(Date.UTC(year, m, 1)).toISOString().slice(0, 10);
+  return all(() => supabase.from("attendance").select("student_id,day,status").eq("session_id", sessionId)
+    .gte("day", month + "-01").lt("day", next).order("day").order("student_id"));
+}
+
 export async function loadAttendance(sessionId, day) {
   return all(() => supabase.from("attendance").select("student_id, status, marked_by, marked_at").eq("session_id", sessionId).eq("day", day));
 }

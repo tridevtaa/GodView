@@ -22,6 +22,7 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
   const [ledger, setLedger] = useState(null);
   const [error, setError] = useState("");
   const [paying, setPaying] = useState(false); // true: due now; "picked": the ticked dues
+  const [splitReceipts, setSplitReceipts] = useState([]);
   const [receipt, setReceipt] = useState(null);
   const [picked, setPicked] = useState(() => new Set());
   const pick = (id) =>
@@ -53,6 +54,7 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
 
   if (error) return (
     <div role="alert">
+      {splitReceipts.length > 0 && <p>Payment recorded. Receipts {splitReceipts.map((r) => r.receipt_no).join(", ")}.</p>}
       {receipt && <p>Payment recorded. Receipt {receipt}.</p>}
       <p className="field-error">{error}</p>
       <button className="btn btn-secondary" onClick={load}>Reload fees</button>
@@ -86,6 +88,9 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
 
   return (
     <div className="ledger-view fees2">
+      {splitReceipts.length > 0 && <div className="phase3-stack" role="status">Split payment recorded.
+        {splitReceipts.map((r) => <button key={r.payment_id} className="btn btn-secondary" onClick={() => setReceipt(r.receipt_no)}>Receipt {r.receipt_no}</button>)}
+      </div>}
       {receipt && !payments.some((p) => p.receipt_no === receipt) && (
         <p role="status">Payment recorded. Receipt {receipt}. <button className="btn btn-secondary" onClick={load}>Reload receipt</button></p>
       )}
@@ -114,7 +119,8 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
             haptic("success");
             setPaying(false);
             setPicked(new Set());
-            setReceipt(saved?.receipt_no);
+            setSplitReceipts(form.second ? saved.receipts : []);
+            setReceipt(form.second ? null : saved.receipt_no);
             await load();
             Promise.resolve().then(() => onChanged?.()).catch(() => {});
           }}

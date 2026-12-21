@@ -256,39 +256,22 @@ export default function HomePage({ school, role, students, loading, session, tod
   const areas = bentoAreas({ office: seesFees, focus: focus.length, present: seesFees && seesAtt, today: unreadCard, notices: latest.length > 0 });
   return (
     <div className="hc">
-      <HeroFilm school={school} />
-      {/* Computers: what needs doing beside the main card, under the film */}
+      {/* The film with the main card beside it (computers) or over its foot
+          (phones); what needs doing underneath */}
       <div className="hc-lead">
-        <MainCard
-          figure={
-            seesFees
-              ? { label: "Collected today", value: todayIn === undefined ? undefined : rupeesShort(todayIn), sub: dayOff ? "School's closed" : "so far today", onClick: go("collection") }
-              : { label: leads ? "Students" : "My students", value: loading ? undefined : n(active.length), sub: loading ? "" : pl(classes, "class", "classes"), onClick: go("students") }
-          }
-          tiles={
-            seesFees
-              ? [
-                  { key: "due", label: "Due now", value: loading ? undefined : rupeesShort(due), onClick: go("fees") },
-                  { key: "overdue", label: "Overdue", value: loading ? undefined : n(overdue), alert: overdue > 0, onClick: go("fees") },
-                  { key: "students", label: "Students", value: loading ? undefined : n(active.length), onClick: go("students") },
-                ]
-              : []
-          }
-        />
-        <div className="hc-lead-side">
-          {tasks.length === 0 ? (
-            <p className="hc-line hc-caught">
-              <Icon name="check" size={14} weight="bold" />
-              You're all caught up.
-            </p>
-          ) : (
+        <HeroFilm school={school} />
+        {tasks.length > 0 && (
+          <div className="hc-todo">
             <ul className="hc-checks" aria-label="To do">
               {tasks.map((t, i) => {
                 return (
                   <li key={t.id} className={`hc-line${openTask === t.id ? " is-open" : ""}`} style={{ "--i": i }}>
                     <div className="hc-line-row">
                       <button type="button" className="hc-task" aria-expanded={openTask === t.id} onClick={() => setOpenTask((cur) => (cur === t.id ? null : t.id))}>
-                        <span>{t.text}</span>
+                        <span className={`hc-task-pic${URGENT.has(t.key) ? " is-urgent" : ""}`}>
+                          <img src={picUrl(TASK_PIC[t.key] ?? "memo")} alt="" width={26} height={26} decoding="async" />
+                        </span>
+                        <span>{bolded(t.text)}</span>
                         <Icon name="chevronDown" size={15} />
                       </button>
                     </div>
@@ -325,8 +308,24 @@ export default function HomePage({ school, role, students, loading, session, tod
                 );
               })}
             </ul>
-          )}
-        </div>
+          </div>
+        )}
+        <MainCard
+          figure={
+            seesFees
+              ? { label: "Collected today", value: todayIn === undefined ? undefined : rupeesShort(todayIn), sub: dayOff ? "School's closed" : "so far today", onClick: go("collection") }
+              : { label: leads ? "Students" : "My students", value: loading ? undefined : n(active.length), sub: loading ? "" : pl(classes, "class", "classes"), onClick: go("students") }
+          }
+          tiles={
+            seesFees
+              ? [
+                  { key: "due", label: "Due now", value: loading ? undefined : rupeesShort(due), onClick: go("fees") },
+                  { key: "overdue", label: "Overdue", value: loading ? undefined : n(overdue), alert: overdue > 0, onClick: go("fees") },
+                  { key: "students", label: "Students", value: loading ? undefined : n(active.length), onClick: go("students") },
+                ]
+              : []
+          }
+        />
       </div>
 
       {wide && <QuickActions actions={actions} onAction={onAction} />}
@@ -337,18 +336,14 @@ export default function HomePage({ school, role, students, loading, session, tod
       <div className="hc-bento" style={{ "--areas": areas.wide, "--areas-2": areas.narrow }}>
         {focus.map((f, i) => (
           <button type="button" key={f.key} className={`hc-card hc-pick hc-f${i + 1}${i === 0 ? " is-lead" : ""}`} onClick={f.onClick}>
-            <span className="hc-label">{f.label}</span>
+            <CardHead pic={FOCUS_PIC[f.key]} title={f.label} action={f.action} />
             <strong className="hc-value">{f.value ?? "…"}</strong>
-            <span className="hc-seg-go">
-              {f.action}
-              <Icon name="arrowRight" size={13} />
-            </span>
           </button>
         ))}
 
         {seesFees && (
           <button type="button" className="hc-card hc-month" onClick={go("collection")} aria-label={feeTrend?.note?.text ? `Collected this month, ${feeTrend.note.text}` : "Collected this month"}>
-            <span className="hc-label">Collected in {new Date().toLocaleDateString("en-IN", { month: "long" })}</span>
+            <CardHead pic="rupee" title={`Collected in ${new Date().toLocaleDateString("en-IN", { month: "long" })}`} action="Fees" />
             <strong className="hc-value">{monthIn === undefined ? "…" : rupeesShort(monthIn)}</strong>
             {feeTrend?.chart && cur.length > 0 && <Area chart={feeTrend.chart} />}
           </button>
@@ -356,7 +351,7 @@ export default function HomePage({ school, role, students, loading, session, tod
 
         {seesFees && seesAtt && (
           <button type="button" className="hc-card hc-present is-center" onClick={go("attendance")}>
-            <span className="hc-label">Present today</span>
+            <CardHead pic="attendance" title="Present today" action="Attendance" />
             {dayOff ? (
               <>
                 <Pic name="sun" big />
@@ -376,14 +371,14 @@ export default function HomePage({ school, role, students, loading, session, tod
 
         {unreadCard && (
           <button type="button" className="hc-card hc-today is-center" onClick={go("requests")}>
-            <span className="hc-label">Unread messages</span>
+            <CardHead pic="speech-balloon" title="Unread messages" action="Messages" />
             <Pic name="speech-balloon" big />
             <strong className="hc-value">{threads === null ? "…" : n(unread)}</strong>
           </button>
         )}
 
         <section className={`hc-card hc-coming${coming.length === 1 ? " is-solo" : ""}`}>
-          <span className="hc-label">Coming up</span>
+          <CardHead pic="calendar" title="Coming up" action="Planner" onAction={go("calendar")} />
           {upcoming === null ? (
             <p className="hc-quiet">…</p>
           ) : coming.length === 0 ? (
@@ -418,7 +413,7 @@ export default function HomePage({ school, role, students, loading, session, tod
 
         {latest.length > 0 && (
           <section className="hc-card hc-notices">
-            <span className="hc-label">Notices</span>
+            <CardHead pic="loudspeaker" title="Notices" action="Notices" onAction={go("notices")} />
             <ul className="hc-list">
               {latest.map((x) => (
                 <li key={x.id}>
@@ -433,6 +428,34 @@ export default function HomePage({ school, role, students, loading, session, tod
         )}
       </div>
     </div>
+  );
+}
+
+// A card's top, as in the app: its picture on a soft tile in the school's
+// colour, the title, and where it leads in a pill (a button of its own on
+// cards that hold other buttons).
+const FOCUS_PIC = { docs: "id-card", results: "results", tests: "results", adm: "admission", att: "attendance", hw: "books" };
+
+function CardHead({ pic, title, action, onAction }) {
+  return (
+    <span className="hc-head">
+      <span className="hc-badge">
+        <img src={picUrl(pic ?? "memo")} alt="" width={26} height={26} loading="lazy" decoding="async" />
+      </span>
+      <span className="hc-title">{title}</span>
+      {action &&
+        (onAction ? (
+          <button type="button" className="hc-pill" onClick={onAction}>
+            {action}
+            <Icon name="chevronRight" size={14} />
+          </button>
+        ) : (
+          <span className="hc-pill">
+            {action}
+            <Icon name="chevronRight" size={14} />
+          </span>
+        ))}
+    </span>
   );
 }
 
@@ -566,6 +589,23 @@ function bentoAreas({ office, focus, present, today, notices }) {
     wide: rows([topRow, second]),
     narrow: rows([...narrowF, today && "today today", "coming coming", notices && "notices notices"]),
   };
+}
+
+// Each to-do's picture; the urgent ones on red
+const TASK_PIC = { access: "key", upi: "rupee", att: "attendance", requests: "speech-balloon", hw: "books", remind: "rupee", admissions: "admission", records: "id-card" };
+const URGENT = new Set(["att", "remind"]);
+
+// "14 classes haven't marked attendance": the count and its noun in bold
+function bolded(text) {
+  const m = /^(\d[\d,]*\s+\S+)(.*)$/.exec(text);
+  return m ? (
+    <>
+      <strong>{m[1]}</strong>
+      {m[2]}
+    </>
+  ) : (
+    text
+  );
 }
 
 // The school's own film across the top (its poster first; the still alone

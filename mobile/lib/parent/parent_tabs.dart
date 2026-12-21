@@ -34,10 +34,79 @@ class ParentFees extends StatelessWidget {
   Widget build(BuildContext context) {
     final st = ParentScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: childTitle(st, 'Fees')),
+      appBar: AppBar(
+        title: childTitle(st, 'Fees'),
+        actions: [
+          if ((st.children?.length ?? 0) > 1)
+            TextButton.icon(
+              icon: const Icon(Icons.people_outline),
+              label: const Text('Family'),
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                useSafeArea: true,
+                builder: (ctx) => _FamilyFees(st: st),
+              ),
+            ),
+        ],
+      ),
       body: _FeesBody(key: ValueKey(st.childId), child: st.child!),
     );
   }
+}
+
+class _FamilyFees extends StatefulWidget {
+  const _FamilyFees({required this.st});
+  final ParentState st;
+  @override
+  State<_FamilyFees> createState() => _FamilyFeesState();
+}
+
+class _FamilyFeesState extends State<_FamilyFees> {
+  late final kids = List<Child>.of(widget.st.children!);
+  late Future<List<num?>> totals = load();
+  Future<List<num?>> load() => Future.wait(
+    kids.map((child) async {
+      try {
+        final ledger = await studentLedger(child.schoolId, child.id);
+        return FeeView(ledger.$1, localDay()).dueTotal;
+      } catch (_) {
+        return null;
+      }
+    }),
+  );
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<num?>>(
+    future: totals,
+    builder: (ctx, snapshot) {
+      final values = snapshot.data;
+      if (values == null || snapshot.connectionState != ConnectionState.done) return const SizedBox(height: 170, child: Center(child: CircularProgressIndicator()));
+      return SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text('Family fees', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20)),
+            if (values.contains(null))
+              ErrorNote('Some balances are unavailable.', onRetry: () => setState(() => totals = load()))
+            else
+              Text('Due now · ${rupees(values.whereType<num>().fold<num>(0, (a, b) => a + b))}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const Text('Choose a child to view or pay their fees separately.'),
+            for (final (i, k) in kids.indexed)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(k.name),
+                subtitle: Text(k.schoolName),
+                trailing: Text(values[i] == null ? 'Unavailable' : rupees(values[i]!)),
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.st.pick(k.id);
+                },
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }
 
 class _FeesBody extends StatefulWidget {
@@ -95,12 +164,10 @@ class _FeesBodyState extends State<_FeesBody> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
         children: [
+          if (error != null) ErrorNote('Couldn’t refresh balances. Check before paying.', onRetry: _load),
           _FeesHero(f: f, dues: dues!, upi: widget.child.school['upi_id'] != null),
-          if (widget.child.school['upi_id'] != null) UpiPayCard(child: widget.child, due: f.dueTotal),
-          if (now.isNotEmpty) ...[
-            const SectionLabel('To pay now'),
-            _Dues(dues: now, today: today, isNew: (d) => st.isNew('fees', d.raw['created_at'])),
-          ],
+          if (error == null && widget.child.school['upi_id'] != null) UpiPayCard(child: widget.child, due: f.dueTotal),
+          if (now.isNotEmpty) ...[const SectionLabel('To pay now'), _Dues(dues: now, today: today, isNew: (d) => st.isNew('fees', d.raw['created_at']))],
           if (f.upcoming.isNotEmpty) ...[
             const SectionLabel('Coming up'),
             _Dues(dues: later, today: today, isNew: (d) => st.isNew('fees', d.raw['created_at'])),
@@ -119,16 +186,18 @@ class _FeesBodyState extends State<_FeesBody> {
                   for (var i = 0; i < payments.length; i++) ...[
                     if (i > 0) const Divider(),
                     InkWell(
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => ReceiptScreen(
-                          school: widget.child.school,
-                          studentName: widget.child.name,
-                          admissionNo: widget.child.student.admissionNo,
-                          classText: st.classText(widget.child),
-                          payment: payments[i],
-                          dues: dues!,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ReceiptScreen(
+                            school: widget.child.school,
+                            studentName: widget.child.name,
+                            admissionNo: widget.child.student.admissionNo,
+                            classText: st.classText(widget.child),
+                            payment: payments[i],
+                            dues: dues!,
+                          ),
                         ),
-                      )),
+                      ),
                       child: _paid(payments[i], st.isNew('fees', payments[i].raw['created_at'])),
                     ),
                   ],
@@ -174,7 +243,10 @@ class _FeesBodyState extends State<_FeesBody> {
               ],
             ),
           ),
-          Text('Receipt', style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13)),
+          Text(
+            'Receipt',
+            style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 13),
+          ),
           Icon(Icons.chevron_right_rounded, color: C.brand, size: 20),
         ],
       ),
@@ -205,7 +277,12 @@ class _Dues extends StatelessWidget {
       child: Row(
         children: [
           d.dueDate == null
-              ? Container(width: 46, height: 50, decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.currency_rupee_rounded, color: C.text3))
+              ? Container(
+                  width: 46,
+                  height: 50,
+                  decoration: BoxDecoration(color: C.surface2, borderRadius: BorderRadius.circular(12)),
+                  child: const Icon(Icons.currency_rupee_rounded, color: C.text3),
+                )
               : DateBlock(d.dueDate!, color: overdue ? C.danger : (d.dueDate!.compareTo(today) <= 0 ? C.warning : C.brand)),
           const SizedBox(width: 14),
           Expanded(
@@ -215,7 +292,12 @@ class _Dues extends StatelessWidget {
                 Row(
                   children: [
                     Flexible(
-                      child: Text([d.headName, d.label].where((x) => x.isNotEmpty).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
+                      child: Text(
+                        [d.headName, d.label].where((x) => x.isNotEmpty).join(' · '),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
+                      ),
                     ),
                     if (isNew(d)) ...[const SizedBox(width: 8), const _New()],
                   ],
@@ -250,31 +332,45 @@ class _FeesHero extends StatelessWidget {
     final paid = dues.fold<num>(0, (t, d) => t + d.paid);
     final next = f.next;
     return IndigoCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        BigStat(
-          label: f.dueNow.isEmpty ? (f.open.isEmpty ? 'All paid' : 'Nothing due now') : (f.overdue ? 'Overdue' : 'Due now'),
-          value: f.dueTotal,
-          format: rupees,
-          sub: f.dueNow.isEmpty || upi ? '' : 'Pay at the school office',
-        ),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: MiniStat(label: 'Paid', value: paid, format: rupees)),
-          const SizedBox(width: 8),
-          Expanded(child: MiniStat(label: 'Still to pay', value: f.open.fold<num>(0, (t, d) => t + d.balance), format: rupees)),
-          const SizedBox(width: 8),
-          Expanded(child: MiniStat(label: 'Next due', value: next?.balance ?? 0, format: (v) => next == null ? 'None' : shortDay(next.dueDate))),
-        ]),
-        if (billed > 0) ...[
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(value: (paid / billed).clamp(0, 1).toDouble(), minHeight: 6, backgroundColor: const Color(0x33FFFFFF), color: Colors.white),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BigStat(
+            label: f.dueNow.isEmpty ? (f.open.isEmpty ? 'All paid' : 'Nothing due now') : (f.overdue ? 'Overdue' : 'Due now'),
+            value: f.dueTotal,
+            format: rupees,
+            sub: f.dueNow.isEmpty || upi ? '' : 'Pay at the school office',
           ),
-          const SizedBox(height: 6),
-          Text('${(paid * 100 / billed).round()}% of this year’s fees paid', style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: MiniStat(label: 'Paid', value: paid, format: rupees),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: MiniStat(label: 'Still to pay', value: f.open.fold<num>(0, (t, d) => t + d.balance), format: rupees),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: MiniStat(label: 'Next due', value: next?.balance ?? 0, format: (v) => next == null ? 'None' : shortDay(next.dueDate)),
+              ),
+            ],
+          ),
+          if (billed > 0) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: (paid / billed).clamp(0, 1).toDouble(), minHeight: 6, backgroundColor: const Color(0x33FFFFFF), color: Colors.white),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${(paid * 100 / billed).round()}% of this year’s fees paid',
+              style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -394,14 +490,20 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
                               runSpacing: 4,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Text('${h['subject'] ?? ''}'.trim().isEmpty ? 'Homework' : '${h['subject']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                                Text(
+                                  '${h['subject'] ?? ''}'.trim().isEmpty ? 'Homework' : '${h['subject']}',
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+                                ),
                                 if (st.isNew('homework', h['created_at'])) const _New(),
                                 if (h['just_some'] == true) Pill('Just for ${widget.child.first}', color: C.brand, soft: C.brandSoft),
                               ],
                             ),
                             if (dueText != null) ...[
                               const SizedBox(height: 2),
-                              Text(dueText, style: TextStyle(color: dueColor, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                              Text(
+                                dueText,
+                                style: TextStyle(color: dueColor, fontWeight: FontWeight.w600, fontSize: 12.5),
+                              ),
                             ],
                             const SizedBox(height: 8),
                             SelectableText('${h['body'] ?? ''}', style: const TextStyle(fontSize: 14.5, height: 1.45)),
@@ -526,7 +628,12 @@ class _RequestSheetState extends State<_RequestSheet> {
 
   Future<void> _pick(bool first) async {
     final now = DateTime.now();
-    final got = await showDatePicker(context: context, initialDate: first ? from : to, firstDate: first ? DateTime(now.year, now.month - 1) : from, lastDate: DateTime(now.year + 1, now.month));
+    final got = await showDatePicker(
+      context: context,
+      initialDate: first ? from : to,
+      firstDate: first ? DateTime(now.year, now.month - 1) : from,
+      lastDate: DateTime(now.year + 1, now.month),
+    );
     if (got == null) return;
     setState(() {
       if (first) {

@@ -44,6 +44,7 @@ function Collection({ school, session, students, header, onOpenStudent }) {
     const earlier = sessions.filter((s) => s.starts_on && session?.starts_on && s.starts_on < session.starts_on).sort((a, b) => b.starts_on.localeCompare(a.starts_on))[0];
     return [
       ["today", "Today", today, today],
+      ["week", "Last 7 days", iso(new Date(y, m, now.getDate() - 6)), today],
       ["yesterday", "Yesterday", yesterday, yesterday],
       ["month", "This month", iso(new Date(y, m, 1)), today],
       ["last", "Last month", iso(new Date(y, m - 1, 1)), iso(new Date(y, m, 0))],
@@ -64,6 +65,7 @@ function Collection({ school, session, students, header, onOpenStudent }) {
   };
 
   const [rows, setRows] = useState(null);
+  const [previous, setPrevious] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const backwards = from && to && from > to;
@@ -72,6 +74,12 @@ function Collection({ school, session, students, header, onOpenStudent }) {
     let stale = false;
     setRows(null);
     setError(false);
+    setPrevious(null);
+    const span = Date.parse(to) - Date.parse(from) + 86400000;
+    const before = (ms) => new Date(Date.parse(from) - ms).toISOString().slice(0,10);
+    feeCollection(school.id, before(span), before(86400000)).then(
+      (r) => !stale && setPrevious(r), () => !stale && setPrevious(false)
+    );
     feeCollection(school.id, from, to).then(
       (r) => !stale && setRows(r),
       () => !stale && setError(true)
@@ -90,6 +98,18 @@ function Collection({ school, session, students, header, onOpenStudent }) {
   const sum = (xs) => xs.reduce((t, p) => t + Number(p.amount), 0);
   const total = sum(list);
   const count = list.length;
+  const collectors = new Map();
+  for (const p of list) {
+    const who = p.collected_by || p.received_by || "Unspecified";
+    collectors.set(who, (collectors.get(who) || 0) + Number(p.amount));
+  }
+  const ageing = new Map();
+  for (const s of students) {
+    if (!(Number(s.fee_due) > 0) || s.status === "left") continue;
+    const days = Math.floor((Date.parse(iso(new Date())) - Date.parse(s.fee_next_due)) / 86400000);
+    const label = !Number.isFinite(days) ? "No date" : days <= 0 ? "Due today" : days <= 15 ? "1–15 days" : days <= 30 ? "16–30 days" : days <= 60 ? "31–60 days" : "61+ days";
+    ageing.set(label, (ageing.get(label) || 0) + Number(s.fee_due));
+  }
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
   const klass = (p) => (byId.has(p.student_id) ? classOf(byId.get(p.student_id)) : "");
   const modeName = (p) => METHODS[p.method] ?? p.method;
@@ -172,6 +192,17 @@ function Collection({ school, session, students, header, onOpenStudent }) {
         />
       )}
       {header(actions)}
+      {rows && !error && !backwards && <section className="panel phase3-stack">
+        <strong>Previous equal period · {previous === null ? "Loading…" : previous === false ? "Unavailable" : rupees(sum(previous.filter((p) => !modes.length || modes.includes(p.method))))}</strong>
+        <details><summary>Collected by</summary>
+          {[...collectors].map(([who, amount]) => <div className="phase3-line" key={who}><span>{who}</span><b>{rupees(amount)}</b></div>)}
+          {!collectors.size && <p>No collections in this period.</p>}
+        </details>
+        <details><summary>Current balances by oldest due date</summary>
+          {[...ageing].map(([bucket, amount]) => <div className="phase3-line" key={bucket}><span>{bucket}</span><b>{rupees(amount)}</b></div>)}
+          {!ageing.size && <p>No outstanding balances.</p>}
+        </details>
+      </section>}
 
       {error ? (
         <div className="notice notice-error report-retry">

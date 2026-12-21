@@ -322,20 +322,11 @@ class _Results extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final q = query.trim().toLowerCase();
-    final digits = q.replaceAll(RegExp(r'\D'), '');
     final places = placesFor(app).where((p) => q.isEmpty || '${p.label} ${p.section} ${p.words}'.toLowerCase().contains(q)).toList();
+    final matches = (app.students ?? const <Student>[]).where((s) => s.status != 'left' && s.matchesQuery(q));
     final students = q.isEmpty
-        ? const <Student>[]
-        : ((app.students ?? const <Student>[])
-              .where(
-                (s) =>
-                    s.status != 'left' &&
-                    ('${s.name} ${s.fatherName ?? ''} ${s.motherName ?? ''} ${s.admissionNo ?? ''}'.toLowerCase().contains(q) ||
-                        (digits.length >= 4 && (s.parentPhone ?? '').replaceAll(RegExp(r'\D'), '').contains(digits))),
-              )
-              .take(30)
-              .toList()
-            ..sort((a, b) => a.active == b.active ? 0 : (a.active ? -1 : 1)));
+        ? app.recentStudents
+        : matches.where((s) => s.active).followedBy(matches.where((s) => !s.active)).take(30).toList();
 
     Widget head(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(8, 10, 8, 6),
@@ -359,7 +350,7 @@ class _Results extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
         children: [
           if (students.isNotEmpty) ...[
-            head('Students'),
+            head(q.isEmpty ? 'Recently viewed' : 'Students'),
             for (final (i, s) in students.indexed)
               _In(
                 key: ValueKey('s-${s.id}'),

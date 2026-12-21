@@ -11,6 +11,7 @@ import '../widgets/hero_home.dart';
 import '../widgets/list_page.dart';
 import '../widgets/upi_claims.dart';
 import 'student_fees.dart';
+import 'collection_report.dart';
 
 // Fees: an indigo card with what's due, how much of the session is in, and
 // today's takings; then who owes (overdue first), overdue only, today's
@@ -135,7 +136,19 @@ class _FeesScreenState extends State<FeesScreen> {
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                 slivers: [
-                  const SliverToBoxAdapter(child: PageTitle('Fees')),
+                  SliverToBoxAdapter(
+                    child: Row(
+                      children: [
+                        const Expanded(child: PageTitle('Fees')),
+                        TextButton.icon(
+                          icon: const Icon(Icons.bar_chart_rounded),
+                          label: const Text('Report'),
+                          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CollectionReport(app: app))),
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                    ),
+                  ),
                   if (error.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Padding(
@@ -168,7 +181,10 @@ class _FeesScreenState extends State<FeesScreen> {
                               sub: summary == null ? '' : plural(_n(summary!['students_due']).toInt(), 'student'),
                               onTap: () => _show('due'),
                             ),
-                            if (summary != null) ...[const SizedBox(height: 14), _SessionBar(share: share, label: '${(share * 100).round()}% of ${app.session!.name} collected')],
+                            if (summary != null) ...[
+                              const SizedBox(height: 14),
+                              _SessionBar(share: share, label: '${(share * 100).round()}% of ${app.session!.name} collected'),
+                            ],
                             const SizedBox(height: 16),
                             Row(
                               children: [
@@ -177,7 +193,13 @@ class _FeesScreenState extends State<FeesScreen> {
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: MiniStat(label: 'Overdue', value: app.students == null ? null : overdue.length, format: count, alert: overdue.isNotEmpty, onTap: () => _show('overdue')),
+                                  child: MiniStat(
+                                    label: 'Overdue',
+                                    value: app.students == null ? null : overdue.length,
+                                    format: count,
+                                    alert: overdue.isNotEmpty,
+                                    onTap: () => _show('overdue'),
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -193,7 +215,10 @@ class _FeesScreenState extends State<FeesScreen> {
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: PinnedChips(
-                      chips: [for (final v in views.keys) FilterPill(label: (sizes[v] ?? 0) == 0 ? views[v]! : '${views[v]} ${count(sizes[v]!)}', on: view == v, onTap: () => _show(v))],
+                      chips: [
+                        for (final v in views.keys)
+                          FilterPill(label: (sizes[v] ?? 0) == 0 ? views[v]! : '${views[v]} ${count(sizes[v]!)}', on: view == v, onTap: () => _show(v)),
+                      ],
                     ),
                   ),
                   if (app.students == null && view != 'today')

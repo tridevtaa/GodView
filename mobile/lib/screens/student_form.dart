@@ -538,7 +538,23 @@ class _StudentFormState extends State<StudentForm> {
     };
     // Saving early is fine once the needed steps are done (the bus can wait).
     final canSave = _valid && (_isNew ? step >= 2 : _changes.isNotEmpty);
-    return Scaffold(
+    return PopScope<Student>(
+      canPop: !saving && _changes.isEmpty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || saving) return;
+        final discard = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Discard unsaved changes?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep editing')),
+              TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Discard')),
+            ],
+          ),
+        );
+        if (discard == true && context.mounted) Navigator.pop(context);
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(_isNew ? (t('name').isEmpty ? 'New student' : t('name')) : 'Edit details'),
         actions: [
@@ -595,7 +611,7 @@ class _StudentFormState extends State<StudentForm> {
           children: [
             Expanded(
               flex: 2,
-              child: OutlinedButton(onPressed: saving ? null : () => step == 0 ? Navigator.of(context).pop() : setState(() => step--), child: Text(step == 0 ? 'Cancel' : 'Back')),
+              child: OutlinedButton(onPressed: saving ? null : () => step == 0 ? Navigator.of(context).maybePop() : setState(() => step--), child: Text(step == 0 ? 'Cancel' : 'Back')),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -607,6 +623,7 @@ class _StudentFormState extends State<StudentForm> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
