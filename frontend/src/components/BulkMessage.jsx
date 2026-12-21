@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { sendBulkMessage } from "../data/api.js";
+import { loginCodeText, parentLoginCodes, sendBulkMessage } from "../data/api.js";
 import StudentPicker, { describePicked } from "./StudentPicker.jsx";
 import Icon, { WhatsAppLogo } from "./Icon.jsx";
 
@@ -59,6 +59,9 @@ export default function BulkMessage({ school, students, onSent, onClose }) {
   const [body, setBody] = useState("");
   const [inApp, setInApp] = useState(true);
   const [onWhatsApp, setOnWhatsApp] = useState(true);
+  // Each parent's WhatsApp also gets a one-time app login code (to the
+  // numbers linked for the parent app, not the contact numbers).
+  const [withCode, setWithCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -81,7 +84,16 @@ export default function BulkMessage({ school, students, onSent, onClose }) {
         onSent?.();
       }
       if (!onWhatsApp) return onClose();
-      const next = { body: body.trim(), ...byPhone(list), sentApp: inApp ? count : 0, done: [], at: Date.now() };
+      let rows = byPhone(list);
+      if (withCode) {
+        const made = await parentLoginCodes([...picked]);
+        const covered = new Set(made.flatMap((r) => r.students));
+        rows = {
+          rows: made.map((r) => ({ phone: tenDigits(r.phone), names: r.names, code: r.code })).filter((r) => r.phone),
+          missing: [...picked].filter((id) => !covered.has(id)).length,
+        };
+      }
+      const next = { body: body.trim(), ...rows, codes: withCode, sentApp: inApp ? count : 0, done: [], at: Date.now() };
       write(key, next);
       setTap(next);
       setStep("whatsapp");
@@ -103,7 +115,8 @@ export default function BulkMessage({ school, students, onSent, onClose }) {
     write(key, null);
     onClose();
   }
-  const link = (row) => `https://wa.me/91${row.phone}?text=${encodeURIComponent(tap.body)}`;
+  const words = (row) => (row.code ? `${tap.body}\n\n${loginCodeText(row.code)}` : tap.body);
+  const link = (row) => `https://wa.me/91${row.phone}?text=${encodeURIComponent(words(row))}`;
   const next = tap?.rows.find((r) => !tap.done.includes(r.phone));
 
   return createPortal(
@@ -145,6 +158,11 @@ export default function BulkMessage({ school, students, onSent, onClose }) {
                 <button type="button" className={`chip-btn${onWhatsApp ? " is-on" : ""}`} onClick={() => setOnWhatsApp((v) => !v)} aria-pressed={onWhatsApp}>
                   WhatsApp
                 </button>
+                {onWhatsApp && (
+                  <button type="button" className={`chip-btn${withCode ? " is-on" : ""}`} onClick={() => setWithCode((v) => !v)} aria-pressed={withCode} title="Each parent gets a one-time code to log in to the parent app">
+                    + App login code
+                  </button>
+                )}
               </div>
               {error && <p className="field-error">{error}</p>}
             </div>
@@ -171,7 +189,7 @@ export default function BulkMessage({ school, students, onSent, onClose }) {
                   {tap.done.length.toLocaleString("en-IN")} of {tap.rows.length.toLocaleString("en-IN")}
                 </strong>{" "}
                 opened
-                {tap.missing > 0 && ` · ${tap.missing.toLocaleString("en-IN")} without a phone number`}
+                {tap.missing > 0 && ` · ${tap.missing.toLocaleString("en-IN")} without a ${tap.codes ? "parent app number" : "phone number"}`}
               </p>
               <ul className="bulk-list">
                 {tap.rows.map((r) => {

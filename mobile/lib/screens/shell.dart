@@ -128,9 +128,9 @@ class _ShellState extends State<Shell> {
         go('home'); // over Home, so the tab bar doesn't point at another tab
         return go('academics', to.go);
       }
-      if (to.go == 'timetable') {
+      if (to.go == 'timetable' || to.go == 'calendar') {
         go('home');
-        return openPlanner(_inside, app, 'timetable');
+        return openPlanner(_inside, app, to.go!);
       }
       go(switch (to.go) {
         'fees' || 'payment-log' => app.seesFees ? 'fees' : 'home',

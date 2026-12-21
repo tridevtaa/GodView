@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { addGuardian, listGuardians, removeGuardianLink } from "../data/api.js";
-import Icon from "./Icon.jsx";
+import { addGuardian, listGuardians, loginCodeText, parentLoginCodes, removeGuardianLink } from "../data/api.js";
+import Icon, { WhatsAppLogo } from "./Icon.jsx";
 
 const RELATIONS = { father: "Father", mother: "Mother", guardian: "Guardian" };
 const show = (phone) => phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2");
@@ -15,6 +15,7 @@ export default function StudentParents({ person, canEdit }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(null);
+  const [codes, setCodes] = useState({}); // phone -> a login code just made, to send
 
   const load = useCallback(async () => {
     try {
@@ -54,6 +55,19 @@ export default function StudentParents({ person, canEdit }) {
     }
   }
 
+  // A one-time app login code for this parent, sent from this person's
+  // WhatsApp. The code is shown only now; a new one replaces it.
+  async function makeCode(phone) {
+    setError("");
+    try {
+      const [row] = await parentLoginCodes([person.id], phone);
+      if (!row) throw new Error("none");
+      setCodes((c) => ({ ...c, [phone]: row.code }));
+    } catch {
+      setError("Couldn’t make a login code.");
+    }
+  }
+
   return (
     <div className="parents-view">
       <div className="parents-head">
@@ -79,6 +93,21 @@ export default function StudentParents({ person, canEdit }) {
                 <span className="row-sub">
                   {[l.guardian.name, RELATIONS[l.relation]].filter(Boolean).join(" · ")}
                 </span>
+                {canEdit &&
+                  (codes[l.guardian.phone] ? (
+                    <a
+                      className="link-btn parent-code"
+                      href={`https://wa.me/${l.guardian.phone.replace(/\D/g, "")}?text=${encodeURIComponent(loginCodeText(codes[l.guardian.phone]))}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <WhatsAppLogo size={14} /> Send code {codes[l.guardian.phone]}
+                    </a>
+                  ) : (
+                    <button type="button" className="link-btn parent-code" onClick={() => makeCode(l.guardian.phone)} title="A one-time code to log in to the parent app">
+                      App login code
+                    </button>
+                  ))}
               </div>
               {canEdit &&
                 (confirm === l.guardian.id ? (

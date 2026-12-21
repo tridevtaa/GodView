@@ -1,10 +1,11 @@
-import { Suspense, createContext, lazy, useContext, useEffect, useState } from "react";
+import { Suspense, createContext, lazy, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabase.js";
-import { isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, uploadStaffDocument } from "../data/api.js";
+import { isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, twoStepState, uploadStaffDocument } from "../data/api.js";
 import { saveJoinPhoto } from "../data/photos.js";
 import { gradeLabel } from "./PersonCard.jsx";
 import { LogoMark } from "./Logo.jsx";
 import ParentSignIn from "./ParentSignIn.jsx";
+import TwoStep from "./TwoStep.jsx";
 import { StepBar } from "./Steps.jsx";
 import Icon from "./Icon.jsx";
 import { isStandalone, parentLoginLive } from "../pwa/install.js";
@@ -468,6 +469,9 @@ export default function AuthGate({ children }) {
     window.history.replaceState(null, "", on ? "/parent" : "/");
   };
 
+  // After the two-step code: look again (the same person, now at aal2).
+  const recheck = useRef(() => {});
+
   useEffect(() => {
     clearLegacyCaches();
     let current = null;
@@ -481,6 +485,9 @@ export default function AuthGate({ children }) {
       if (u.phone && !u.email) return setState({ status: "parent", phone: u.phone });
       setState({ status: "checking" });
       try {
+        // Two-step login: their code, or (owners, Godview admins) set it up.
+        const step = await withTimeout(twoStepState(), 10000);
+        if (step !== "ok") return setState({ status: "two-step", mode: step });
         // One quiet retry before asking the person to try again
         const load = () => withTimeout(listMemberships(u.email), 10000);
         const [memberships, admin] = await Promise.all([load().catch(load), isGodviewAdmin().catch(() => false)]);
@@ -501,6 +508,12 @@ export default function AuthGate({ children }) {
         setState({ status: "stuck" });
       }
     }
+
+    recheck.current = async () => {
+      current = null;
+      const { data } = await supabase.auth.getSession();
+      resolve(data.session);
+    };
 
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) current = null;
@@ -526,6 +539,10 @@ export default function AuthGate({ children }) {
         {children}
       </AuthContext.Provider>
     );
+  }
+
+  if (state.status === "two-step") {
+    return <TwoStep mode={state.mode} onDone={() => recheck.current()} onSignOut={logOut} />;
   }
 
   if (state.status === "admin") {

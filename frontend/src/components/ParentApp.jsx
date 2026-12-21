@@ -73,7 +73,7 @@ export default function ParentApp({ phone }) {
     document.documentElement.classList.remove("bars-compact");
   }, [tab, childId]);
   const [pwOpen, setPwOpen] = useState(false);
-  // First sign-in (still on the child's name + birth year): choose a
+  // First sign-in (on the school's one-time login code): choose a
   // password before anything else. null while checking.
   const [mustSetPw, setMustSetPw] = useState(null);
   useEffect(() => {
@@ -799,8 +799,8 @@ function ParentMenu({ phone, onPassword, onProfile }) {
   );
 }
 
-// A parent sets their own password (8+ characters). After this the starting
-// password (child's name + birth year) no longer works for them.
+// A parent sets their own password (8+ characters). After this, login codes
+// from the school no longer work for them.
 // required: the first-sign-in version, which can't be skipped.
 function ChangePassword({ onDone, required = false }) {
   const [pw, setPw] = useState("");
@@ -842,8 +842,8 @@ function ChangePassword({ onDone, required = false }) {
       <h2 className="pa-h2">{required ? "Set your password" : "Choose your own password"}</h2>
       <p className="row-sub">
         {required
-          ? "You signed in with your child’s name and birth year. Choose your own password to keep your child’s details safe."
-          : "Safer than your child’s name and birth year. After this, only the new password works."}
+          ? "You signed in with a one-time code from the school. Choose your own password to keep your child’s details safe."
+          : "After this, only the new password works."}
       </p>
       <label>
         <span>New password</span>

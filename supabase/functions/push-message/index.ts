@@ -9,6 +9,9 @@
 // in the database; cancel_push() tells each owner (see its migration).
 // The everyday ones ({ slot }: attendance reminders, morning to-do…) come
 // from pg_cron; daily_push() decides those (see its migration).
+// Who may ask: the daily slots and cancels carry the database's secret
+// (x-push-secret, the PUSH_SECRET secret, kept in Vault as push_secret);
+// the rest need a signed-in person, not just the public key.
 // Devices the push service says are gone are forgotten. Deploy with:
 //   npx supabase functions deploy push-message
 // Needs the VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY secrets (the public key
@@ -65,6 +68,14 @@ async function sendFcm(token: string, title: string, body: string, url: string) 
   }
 }
 
+// The secret, compared in constant time. An unset secret matches nothing.
+function same(given: string, secret: string) {
+  if (!secret || given.length !== secret.length) return false;
+  let diff = 0;
+  for (let i = 0; i < secret.length; i++) diff |= given.charCodeAt(i) ^ secret.charCodeAt(i);
+  return diff === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ sent: 0 }, 405);
@@ -78,6 +89,13 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  if (daily || cancelled) {
+    if (!same(req.headers.get("x-push-secret") ?? "", Deno.env.get("PUSH_SECRET") ?? "")) return reply({ sent: 0 }, 401);
+  } else {
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: who } = await admin.auth.getUser(jwt);
+    if (!who?.user) return reply({ sent: 0 }, 401);
+  }
   const { data: rows, error } = daily
     ? await admin.rpc("daily_push", { p_slot: slot })
     : cancelled

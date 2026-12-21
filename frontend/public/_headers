@@ -1,3 +1,15 @@
+# Every page and file: always over https (browsers remember it for a year),
+# never inside another site's frame (no clickjacking), no plugins or a
+# swapped base URL, no content-type guessing, and only the origin sent on
+# to other sites. Location, camera and microphone for Godview itself only.
+/*
+  Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(self), microphone=(self), payment=(), usb=(), interest-cohort=()
+
 # Built files have a content hash in their name and never change: cache for
 # a year. The page itself is checked each time so new releases show at once.
 /assets/*

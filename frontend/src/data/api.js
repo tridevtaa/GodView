@@ -761,6 +761,20 @@ export const logoUrl = (path) => (path ? supabase.storage.from(LOGOS).getPublicU
 // ------------------------------------------------------- Godview admins ---
 // People who run Godview itself (godview_admins): every school, at /admin.
 
+// Two-step login for this session: "ok", "code" (they've set it up; this
+// session still needs the code) or "setup" (an owner or Godview admin who
+// must set it up first).
+export async function twoStepState() {
+  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) throw error;
+  if (data.currentLevel === "aal2") return "ok";
+  if (data.nextLevel === "aal2") return "code";
+  // If this can't be checked, let them in: the database still asks for the
+  // second step from anyone who has set it up.
+  const { data: need } = await supabase.rpc("two_step_required");
+  return need === true ? "setup" : "ok";
+}
+
 export async function isGodviewAdmin() {
   const { data, error } = await supabase.rpc("is_godview_admin");
   return !error && data === true;
@@ -1352,6 +1366,17 @@ export async function addGuardian(studentId, { phone, name, relation }) {
   );
 }
 
+// New one-time app login codes for the parents of these students (or just
+// the parent with this phone): [{ phone, names, students, code }]. Each code works
+// once, for 14 days, and replaces any unused one sent to that number.
+export async function parentLoginCodes(studentIds, phone = null) {
+  return must(await supabase.rpc("parent_login_codes", { p_students: studentIds, p_phone: phone })) ?? [];
+}
+
+// The WhatsApp words that go with a login code.
+export const loginCodeText = (code) =>
+  `Your Godview parent login: open godview.in or the Godview app, tap “I’m a parent”, and log in with this mobile number and the code ${code}. It works once, in the next 14 days. Then choose your own password.`;
+
 export async function removeGuardianLink(guardianId, studentId) {
   must(
     await supabase.from("guardian_students").update({ removed: true }).eq("guardian_id", guardianId).eq("student_id", studentId)
@@ -1893,8 +1918,8 @@ async function attendanceMonthFresh(studentId, day) {
 }
 
 // Parent login with mobile + password. Parents who set their own password
-// sign in with it directly. Otherwise the starting password (a child's first
-// name + birth year) is checked by the parent-password-login server function,
+// sign in with it directly. Otherwise it's a one-time login code from the
+// school (parentLoginCodes), checked by the parent-password-login function,
 // which locks a number after 5 wrong tries and hands back a one-time key to
 // sign in with. Throws Error("wrong" | "locked" | "custom" | "error").
 export async function parentPasswordLogin(ten, password) {
@@ -1914,8 +1939,8 @@ export async function parentHasOwnPassword() {
   return data?.user?.user_metadata?.custom_password === true;
 }
 
-// A parent chooses their own password (after which the starting one stops
-// working for them).
+// A parent chooses their own password (after which login codes from the
+// school stop working for them).
 export async function setParentPassword(password) {
   const { error } = await supabase.auth.updateUser({ password, data: { custom_password: true } });
   if (error) throw error;

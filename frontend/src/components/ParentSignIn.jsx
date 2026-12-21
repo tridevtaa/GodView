@@ -5,15 +5,15 @@ import Icon from "./Icon.jsx";
 import "./parent.css";
 
 const MESSAGES = {
-  wrong: "That number and password didn’t match. Use the mobile number the school has, and your child’s first name and birth year, like ishita2016.",
+  wrong: "That number and password didn’t match. First time? Use the login code the school sent you, like K7M2-Q9XP. Codes work once, for 14 days.",
   locked: "Too many tries for this number. Please wait 15 minutes and try again.",
   custom: "You’ve set your own password for this number. Use that one, or ask the school office for help.",
   error: "Couldn’t log in right now. Check your connection and try again.",
 };
 
 // Parents log in with the mobile number the school has on record and a
-// password: to start with, their child's first name and birth year (e.g.
-// ishita2016). They can choose their own password inside the app.
+// password. The first time, that's a one-time login code the school sends
+// them (like K7M2-Q9XP); they then choose their own password in the app.
 export default function ParentSignIn({ onBack }) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -62,7 +62,7 @@ export default function ParentSignIn({ onBack }) {
             />
           </label>
           <label className="pa-field-label" htmlFor="pa-password">
-            Password
+            Password or login code
           </label>
           <span className="pa-password">
             <input
@@ -72,7 +72,6 @@ export default function ParentSignIn({ onBack }) {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="e.g. ishita2016"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
@@ -81,7 +80,7 @@ export default function ParentSignIn({ onBack }) {
             </button>
           </span>
           <p className="pa-hint-text">
-            <Icon name="check" size={13} /> First time? Your password is your child’s first name and the year they were born, like <strong>ishita2016</strong>.
+            <Icon name="check" size={13} /> First time? Use the login code your school sent you, like <strong>K7M2-Q9XP</strong>.
           </p>
           {error && <p className="field-error">{error}</p>}
           <button className="btn btn-primary btn-block" disabled={busy || !valid}>

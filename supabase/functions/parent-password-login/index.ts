@@ -1,6 +1,6 @@
-// Parent login, first time: checks the number + starting password (a linked
-// child's first name and birth year) against the school's records, then
-// creates or updates that parent's login so the app can sign in with it.
+// Parent login, first time: checks the number + a one-time login code the
+// school sent (parent_login_codes), then creates or updates that parent's
+// login so the app can sign in with it.
 //
 // The check itself lives in the database (parent_password_check), which also
 // counts wrong attempts and locks a number after 5 in 15 minutes. Parents who
@@ -37,7 +37,7 @@ Deno.serve(async (req) => {
   if (!verdict || verdict.result !== "ok") return reply({ result: verdict?.result ?? "wrong" });
 
   // Each successful check gives the login a fresh random password that only
-  // the app uses, once. So the starting password can't be guessed against
+  // the app uses, once. So a login code can't be guessed against
   // the sign-in endpoint directly: every guess goes through the locked check.
   const key = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
   const { data: users, error: lookup } = await admin.rpc("parent_auth_user", { p_phone: verdict.phone });
@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     const { error: e } = await admin.auth.admin.createUser({ phone: verdict.phone, password: key, phone_confirm: true });
     if (e) return reply({ result: "error" }, 500);
   } else if (user.custom_password) {
-    return reply({ result: "custom" }); // they chose their own password; the starting one no longer applies
+    return reply({ result: "custom" }); // they chose their own password; login codes no longer apply
   } else {
     const { error: e } = await admin.auth.admin.updateUserById(user.id, { password: key, phone_confirm: true });
     if (e) return reply({ result: "error" }, 500);

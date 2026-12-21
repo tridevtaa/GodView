@@ -36,7 +36,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
   final _built = <String>{'home'};
   final _nav = GlobalKey<NavigatorState>();
   int depth = 1; // pages open over the tabs
-  bool? mustSetPassword; // first sign-in, on the starting password
+  bool? mustSetPassword; // first sign-in, on a login code from the school
   Timer? timer;
   String? seenChild;
 
@@ -115,6 +115,12 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       case 'calendar':
         go('home');
         return openCalendar(context, state);
+      case 'timetable':
+        go('home');
+        return openDatesheet(context, state, 'timetable');
+      case 'notices':
+        go('home');
+        return openNotices(context, state);
       case 'attendance':
         // This month's days, as from the attendance card on Home.
         go('home');
@@ -286,8 +292,8 @@ void showParentAccount(BuildContext context, ParentState st) {
 
 // ---------------------------------------------------------------- sign in ---
 
-// Mobile number the school has, and a password: to start with, the child's
-// first name and birth year (e.g. ishita2016).
+// Mobile number the school has, and a password. The first time, that's a
+// one-time login code the school sends (like K7M2-Q9XP).
 class ParentSignIn extends StatefulWidget {
   const ParentSignIn({super.key});
 
@@ -302,7 +308,7 @@ class _ParentSignInState extends State<ParentSignIn> {
   String error = '';
 
   static const _messages = {
-    'wrong': 'That number and password didn’t match. Use the mobile number the school has, and your child’s first name and birth year, like ishita2016.',
+    'wrong': 'That number and password didn’t match. First time? Use the login code the school sent you, like K7M2-Q9XP. Codes work once, for 14 days.',
     'locked': 'Too many tries for this number. Please wait 15 minutes and try again.',
     'custom': 'You’ve set your own password for this number. Use that one, or ask the school office for help.',
     'error': 'Couldn’t log in right now. Check your connection and try again.',
@@ -374,7 +380,7 @@ class _ParentSignInState extends State<ParentSignIn> {
               obscureText: !show,
               autofillHints: const [AutofillHints.password],
               decoration: InputDecoration(
-                labelText: 'Password',
+                labelText: 'Password or login code',
                 suffixIcon: IconButton(
                   tooltip: show ? 'Hide password' : 'Show password',
                   onPressed: () => setState(() => show = !show),
@@ -386,7 +392,7 @@ class _ParentSignInState extends State<ParentSignIn> {
             ),
             const Padding(
               padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text('First time? Your child’s first name and birth year, like ishita2016.', style: TextStyle(fontSize: 13, color: C.text3)),
+              child: Text('First time? Use the login code your school sent you, like K7M2-Q9XP.', style: TextStyle(fontSize: 13, color: C.text3)),
             ),
             if (error.isNotEmpty) ...[const SizedBox(height: 16), ErrorNote(error)],
             const SizedBox(height: 24),
@@ -465,7 +471,7 @@ class _SetPasswordState extends State<SetPassword> {
                   if (req) const Text('Set your password', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
                   if (req) const SizedBox(height: 8),
                   Text(
-                    req ? 'You logged in with your child’s name and birth year. Choose your own password to keep your child’s details safe.' : 'After this, only the new password works.',
+                    req ? 'You logged in with a one-time code from the school. Choose your own password to keep your child’s details safe.' : 'After this, only the new password works.',
                     style: const TextStyle(color: C.text3, height: 1.4),
                   ),
                   const SizedBox(height: 22),

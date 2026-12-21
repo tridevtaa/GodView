@@ -47,10 +47,19 @@ struct Provider: TimelineProvider {
     // may stretch that). Offline or failing: what the app last saved.
     func getTimeline(in context: Context, completion: @escaping (Timeline<Day>) -> Void) {
         let next = Date().addingTimeInterval(15 * 60)
-        refresh {
+        refreshIfStale {
             completion(Timeline(entries: [Day.load()], policy: .after(next)))
         }
     }
+}
+
+// One fetch serves every Godview widget: skipped when another widget (or the
+// app) fetched in the last 10 minutes.
+func refreshIfStale(_ done: @escaping () -> Void) {
+    let d = UserDefaults(suiteName: group)
+    let last = (Double(d?.string(forKey: "gv_fetched") ?? "") ?? 0) / 1000
+    if Date().timeIntervalSince1970 - last < 10 * 60 { return done() }
+    refresh(done)
 }
 
 // Asks the widget function for this person's figures and keeps them in the
@@ -70,6 +79,7 @@ func refresh(_ done: @escaping () -> Void) {
             // Signed out elsewhere, or the key was forgotten.
             d.set("", forKey: "gv_title")
             d.set("", forKey: "gv_key")
+            for k in cardKinds { d.set("", forKey: "gv_card_\(k)") }
         } else if code == 200, let data, let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             d.set(j["title"] as? String ?? "", forKey: "gv_title")
             d.set(j["ring_label"] as? String ?? "", forKey: "gv_ring_label")
@@ -91,6 +101,13 @@ func refresh(_ done: @escaping () -> Void) {
             f.locale = Locale(identifier: "en_US_POSIX")
             f.dateFormat = "h:mm a"
             d.set("Updated " + f.string(from: Date()).lowercased(), forKey: "gv_updated")
+            let cards = j["cards"] as? [String: Any] ?? [:]
+            for k in cardKinds {
+                if let c = cards[k], let data = try? JSONSerialization.data(withJSONObject: c) {
+                    d.set(String(data: data, encoding: .utf8), forKey: "gv_card_\(k)")
+                }
+            }
+            d.set(String(Int(Date().timeIntervalSince1970 * 1000)), forKey: "gv_fetched")
         }
         done()
     }.resume()
@@ -101,21 +118,32 @@ func page(_ go: String) -> URL {
     URL(string: "in.godview.app://widget?homeWidget&go=\(go.isEmpty ? "home" : go)")!
 }
 
-private let ink = Color(red: 0.067, green: 0.067, blue: 0.067)
-private let ink3 = Color(red: 0.42, green: 0.42, blue: 0.42)
-private let track = Color(red: 0.925, green: 0.93, blue: 0.953)
+let ink = Color(red: 0.067, green: 0.067, blue: 0.067)
+let ink3 = Color(red: 0.42, green: 0.42, blue: 0.42)
+let track = Color(red: 0.925, green: 0.93, blue: 0.953)
 
 struct Ring: View {
-    let day: Day
+    let share: Double?
+    let text: String
+    let color: Color
     let size: CGFloat
+    init(day: Day, size: CGFloat) {
+        self.init(share: day.ring, text: day.ringText, color: day.color, size: size)
+    }
+    init(share: Double?, text: String, color: Color, size: CGFloat) {
+        self.share = share
+        self.text = text
+        self.color = color
+        self.size = size
+    }
     var body: some View {
         ZStack {
             Circle().stroke(track, lineWidth: size * 0.11)
             Circle()
-                .trim(from: 0, to: CGFloat(day.ring ?? 0))
-                .stroke(day.color, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
+                .trim(from: 0, to: CGFloat(share ?? 0))
+                .stroke(color, style: StrokeStyle(lineWidth: size * 0.11, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            Text(day.ringText.isEmpty ? "–" : day.ringText)
+            Text(text.isEmpty ? "–" : text)
                 .font(.system(size: size * 0.24, weight: .heavy, design: .rounded))
                 .foregroundColor(ink)
                 .lineLimit(1)
@@ -184,6 +212,16 @@ struct GodviewWidgetView: View {
 }
 
 @main
+struct GodviewWidgets: WidgetBundle {
+    var body: some Widget {
+        GodviewWidget()
+        FeesWidget()
+        AttendanceWidget()
+        PlanWidget()
+        MessagesWidget()
+    }
+}
+
 struct GodviewWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "GodviewWidget", provider: Provider()) { day in
@@ -205,4 +243,182 @@ extension Color {
         }
         self = Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
     }
+}
+
+// ------------------------------------------------------------- the cards
+
+// Fees, Attendance, Today's plan and Messages: one look, filled in by the
+// widget function for the person (lib/data/widget_sync.dart saves them too).
+let cardKinds = ["fees", "attendance", "plan", "messages"]
+
+struct CardRow { let label: String; let value: String; let go: String }
+
+struct Card: TimelineEntry {
+    let date: Date
+    let title: String
+    let big: String
+    let bigLabel: String
+    let ring: Double?
+    let rows: [CardRow]
+    let go: String
+    let note: String
+    let color: Color
+    let updated: String
+    let signedOut: Bool
+
+    static func load(_ kind: String) -> Card {
+        let d = UserDefaults(suiteName: group)
+        let color = Color(hex: d?.string(forKey: "gv_color") ?? "")
+        let updated = d?.string(forKey: "gv_updated") ?? ""
+        guard let s = d?.string(forKey: "gv_card_\(kind)"), let data = s.data(using: .utf8),
+              let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              !(d?.string(forKey: "gv_title") ?? "").isEmpty else {
+            return Card(date: Date(), title: "Godview", big: "", bigLabel: "", ring: nil, rows: [], go: "home",
+                        note: "Open Godview to see this here.", color: color, updated: "", signedOut: true)
+        }
+        let rows = (j["rows"] as? [[String: Any]] ?? []).map {
+            CardRow(label: $0["label"] as? String ?? "", value: $0["value"] as? String ?? "", go: $0["go"] as? String ?? "")
+        }
+        return Card(date: Date(), title: j["title"] as? String ?? "", big: j["big"] as? String ?? "",
+                    bigLabel: j["big_label"] as? String ?? "", ring: j["ring"] as? Double, rows: rows,
+                    go: j["go"] as? String ?? "home", note: j["note"] as? String ?? "", color: color,
+                    updated: updated, signedOut: false)
+    }
+
+    static func sample(_ kind: String) -> Card {
+        let c = Color(red: 0.30, green: 0.35, blue: 0.94)
+        switch kind {
+        case "fees":
+            return Card(date: Date(), title: "Fees", big: "₹24,500", bigLabel: "collected today · 6 payments", ring: nil,
+                        rows: [CardRow(label: "Due now", value: "₹4.2L", go: ""), CardRow(label: "Overdue", value: "18 students", go: ""), CardRow(label: "Last 7 days", value: "₹1.8L", go: "")],
+                        go: "fees", note: "", color: c, updated: "", signedOut: false)
+        case "attendance":
+            return Card(date: Date(), title: "Attendance", big: "212/230", bigLabel: "present today", ring: 0.92,
+                        rows: [CardRow(label: "Still to mark", value: "2 classes", go: ""), CardRow(label: "Grade 5 · A", value: "Not marked", go: ""), CardRow(label: "Grade 7 · B", value: "Not marked", go: "")],
+                        go: "attendance", note: "", color: c, updated: "", signedOut: false)
+        case "plan":
+            return Card(date: Date(), title: "Today’s periods", big: "5", bigLabel: "periods today", ring: nil,
+                        rows: [CardRow(label: "Period 1", value: "Maths · Grade 6 · A", go: ""), CardRow(label: "Period 3", value: "Science · Grade 7 · B", go: ""), CardRow(label: "Period 5", value: "Maths · Grade 8 · A", go: "")],
+                        go: "timetable", note: "", color: c, updated: "", signedOut: false)
+        default:
+            return Card(date: Date(), title: "Messages", big: "3", bigLabel: "parents waiting on a reply", ring: nil,
+                        rows: [CardRow(label: "Aarav", value: "2 new", go: ""), CardRow(label: "Siya", value: "Request", go: ""), CardRow(label: "Kabir", value: "1 new", go: "")],
+                        go: "inbox", note: "", color: c, updated: "", signedOut: false)
+        }
+    }
+}
+
+struct CardProvider: TimelineProvider {
+    let kind: String
+    func placeholder(in context: Context) -> Card { .sample(kind) }
+    func getSnapshot(in context: Context, completion: @escaping (Card) -> Void) {
+        let card = Card.load(kind)
+        completion(context.isPreview && card.signedOut ? .sample(kind) : card)
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Card>) -> Void) {
+        let next = Date().addingTimeInterval(15 * 60)
+        refreshIfStale {
+            completion(Timeline(entries: [Card.load(kind)], policy: .after(next)))
+        }
+    }
+}
+
+struct CardView: View {
+    @Environment(\.widgetFamily) var family
+    let card: Card
+
+    var rowsShown: Int { family == .systemLarge ? 6 : family == .systemMedium ? 4 : 0 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(card.title).font(.system(size: 13, weight: .bold)).foregroundColor(card.signedOut ? ink : card.color).lineLimit(1)
+            if card.signedOut || (card.big.isEmpty && !card.note.isEmpty) {
+                Spacer(minLength: 6)
+                Text(card.note).font(.system(size: 13)).foregroundColor(ink3).lineLimit(3)
+                Spacer(minLength: 0)
+            } else if family == .systemSmall {
+                Spacer(minLength: 4)
+                headline(compact: true)
+                Spacer(minLength: 0)
+            } else if family == .systemLarge {
+                // The figure near the top, the list right under it.
+                headline(compact: false).padding(.top, 12)
+                list.padding(.top, 18)
+                Spacer(minLength: 4)
+                Text(card.updated).font(.system(size: 9.5)).foregroundColor(ink3.opacity(0.8))
+            } else {
+                Spacer(minLength: 6)
+                HStack(alignment: .center, spacing: 14) {
+                    headline(compact: false).frame(width: 112, alignment: .leading)
+                    list
+                }
+                Spacer(minLength: 4)
+                Text(card.updated).font(.system(size: 9.5)).foregroundColor(ink3.opacity(0.8))
+            }
+        }
+        .widgetURL(page(card.signedOut ? "home" : card.go))
+        .containerBackground(for: .widget) { Color.white }
+    }
+
+    // The big figure: in a ring when it's a share (attendance).
+    @ViewBuilder func headline(compact: Bool) -> some View {
+        if let r = card.ring {
+            VStack(alignment: compact ? .center : .leading, spacing: 4) {
+                Ring(share: r, text: card.big, color: card.color, size: compact ? 70 : 76)
+                Text(card.bigLabel).font(.system(size: 10.5, weight: .semibold)).foregroundColor(ink3).lineLimit(1)
+            }
+            .frame(maxWidth: compact ? .infinity : nil)
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card.big).font(.system(size: family == .systemLarge ? 36 : 28, weight: .heavy, design: .rounded)).foregroundColor(ink)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                Text(card.bigLabel).font(.system(size: 11, weight: .medium)).foregroundColor(ink3).lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    var list: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if card.rows.isEmpty && !card.note.isEmpty {
+                Text(card.note).font(.system(size: 12)).foregroundColor(ink3).lineLimit(2)
+            }
+            ForEach(Array(card.rows.prefix(rowsShown).enumerated()), id: \.offset) { _, r in
+                Link(destination: page(r.go.isEmpty ? card.go : r.go)) {
+                    HStack(spacing: 6) {
+                        Text(r.label).font(.system(size: 12)).foregroundColor(ink3).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(r.value).font(.system(size: 12.5, weight: .bold)).foregroundColor(ink).lineLimit(1)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// kind "GodviewFees" etc., as lib/data/widget_sync.dart names them.
+func cardWidget(_ kind: String, _ name: String, _ about: String, large: Bool = false) -> some WidgetConfiguration {
+    StaticConfiguration(kind: "Godview" + kind.prefix(1).uppercased() + kind.dropFirst(), provider: CardProvider(kind: kind)) { card in
+        CardView(card: card)
+    }
+    .configurationDisplayName(name)
+    .description(about)
+    .supportedFamilies(large ? [.systemSmall, .systemMedium, .systemLarge] : [.systemSmall, .systemMedium])
+}
+
+struct FeesWidget: Widget {
+    var body: some WidgetConfiguration { cardWidget("fees", "Fees", "Fees collected and due, or what’s due for your child.") }
+}
+
+struct AttendanceWidget: Widget {
+    var body: some WidgetConfiguration { cardWidget("attendance", "Attendance", "Who’s present today, or your child’s month.") }
+}
+
+struct PlanWidget: Widget {
+    var body: some WidgetConfiguration { cardWidget("plan", "Today’s plan", "Today’s periods, or what’s coming up.", large: true) }
+}
+
+struct MessagesWidget: Widget {
+    var body: some WidgetConfiguration { cardWidget("messages", "Messages", "Parents waiting on a reply, or what’s new from school.", large: true) }
 }

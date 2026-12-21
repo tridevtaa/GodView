@@ -22,6 +22,16 @@ const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
+// A claim from a JWT already checked by getUser.
+function claimOf(jwt: string, name: string): unknown {
+  try {
+    const part = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part + "=".repeat((4 - (part.length % 4)) % 4)))[name];
+  } catch {
+    return undefined;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ error: "method" }, 405);
@@ -36,6 +46,11 @@ Deno.serve(async (req) => {
   const { data: auth } = await user.auth.getUser();
   const id = auth?.user?.id;
   if (!id) return reply({ error: "signed_out" }, 401);
+  // With two-step login set up, only a session that passed it may delete.
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if ((auth?.user?.factors ?? []).some((f) => f.status === "verified") && claimOf(jwt, "aal") !== "aal2") {
+    return reply({ error: "two_step" }, 403);
+  }
 
   const { data: files, error } = await admin.rpc("delete_account_data", { p_user: id });
   if (error) {

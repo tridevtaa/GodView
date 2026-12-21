@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_description">Today\'s attendance and what matters most, at a glance.</string>
+    <string name="widget_fees_description">Fees collected and due, or what\'s due for your child.</string>
+    <string name="widget_attendance_description">Who\'s present today, or your child\'s month.</string>
+    <string name="widget_plan_description">Today\'s periods, or what\'s coming up.</string>
+    <string name="widget_messages_description">Parents waiting on a reply, or what\'s new from school.</string>
 </resources>

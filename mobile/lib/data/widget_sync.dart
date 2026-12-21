@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
@@ -18,6 +19,14 @@ import 'api.dart';
 const _group = 'group.in.godview.app';
 const _ios = 'GodviewWidget';
 const _android = 'in.godview.godview.GodviewWidget';
+// The other widgets: Fees, Attendance, Today's plan and Messages (or What's
+// new, for parents). The widget function fills each in for the person.
+const _cards = {
+  'fees': ('GodviewFees', 'in.godview.godview.GodviewFeesWidget'),
+  'attendance': ('GodviewAttendance', 'in.godview.godview.GodviewAttendanceWidget'),
+  'plan': ('GodviewPlan', 'in.godview.godview.GodviewPlanWidget'),
+  'messages': ('GodviewMessages', 'in.godview.godview.GodviewMessagesWidget'),
+};
 const _still = bool.fromEnvironment('PREVIEW');
 
 // [go]: the page a tap on it opens, as a notification's (PushTarget.go).
@@ -35,12 +44,13 @@ class WidgetSync {
   static Future<void> link({required String schoolId, String? studentId}) async {
     if (_still || kIsWeb) return;
     final scope = '$schoolId/${studentId ?? ''}';
-    if (scope == _linked) return;
+    if (scope == _linked) return refresh();
     try {
       await HomeWidget.setAppGroupId(_group);
       final had = await HomeWidget.getWidgetData<String>('gv_key');
       if (had != null && had.isNotEmpty && await HomeWidget.getWidgetData<String>('gv_scope') == scope) {
         _linked = scope;
+        await refresh();
         return;
       }
       final got = await db.functions.invoke('widget', body: {'action': 'link', 'school_id': schoolId, 'student_id': ?studentId, 'key': ?had});
@@ -51,7 +61,35 @@ class WidgetSync {
       await HomeWidget.saveWidgetData<String>('gv_api', '$supabaseUrl/functions/v1/widget');
       await HomeWidget.saveWidgetData<String>('gv_apikey', supabaseKey);
       _linked = scope;
+      await refresh(force: true);
     } catch (_) {}
+  }
+
+  static DateTime _fetched = DateTime(2000);
+
+  // The other widgets' figures, from the widget function (as the widgets
+  // fetch them on their own), when Home loads: at most every 2 minutes.
+  static Future<void> refresh({bool force = false}) async {
+    if (_still || kIsWeb) return;
+    final now = DateTime.now();
+    if (!force && now.difference(_fetched) < const Duration(minutes: 2)) return;
+    _fetched = now;
+    try {
+      final key = await HomeWidget.getWidgetData<String>('gv_key');
+      if (key == null || key.isEmpty) return;
+      final got = await db.functions.invoke('widget', body: {'key': key});
+      final cards = (got.data as Map?)?['cards'];
+      if (cards is! Map) return;
+      for (final e in _cards.entries) {
+        if (cards[e.key] is Map) await HomeWidget.saveWidgetData<String>('gv_card_${e.key}', jsonEncode(cards[e.key]));
+      }
+      await HomeWidget.saveWidgetData<String>('gv_fetched', '${now.millisecondsSinceEpoch}');
+      for (final (ios, android) in _cards.values) {
+        await HomeWidget.updateWidget(iOSName: ios, qualifiedAndroidName: android);
+      }
+    } catch (_) {
+      _fetched = DateTime(2000);
+    }
   }
 
   // [ring] 0..1, or null when there's nothing to show yet (shows a dash);
@@ -120,6 +158,12 @@ class WidgetSync {
         db.functions.invoke('widget', body: {'action': 'unlink', 'key': key}).ignore();
       }
       await HomeWidget.saveWidgetData<String>('gv_title', '');
+      for (final k in _cards.keys) {
+        await HomeWidget.saveWidgetData<String>('gv_card_$k', '');
+      }
+      for (final (ios, android) in _cards.values) {
+        await HomeWidget.updateWidget(iOSName: ios, qualifiedAndroidName: android);
+      }
       await HomeWidget.updateWidget(iOSName: _ios, qualifiedAndroidName: _android);
     } catch (_) {}
   }
