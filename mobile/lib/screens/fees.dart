@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/list_page.dart';
+import '../widgets/upi_claims.dart';
 import 'student_fees.dart';
 
 // Fees: an indigo card with what's due, how much of the session is in, and
@@ -140,6 +141,17 @@ class _FeesScreenState extends State<FeesScreen> {
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: ErrorNote(error, onRetry: () => _load(app)),
+                      ),
+                    ),
+                  if (app.collectsFees)
+                    SliverToBoxAdapter(
+                      child: UpiClaims(
+                        key: ValueKey('upi-${app.school.id}'),
+                        app: app,
+                        onChanged: () {
+                          _load(app);
+                          app.load();
+                        },
                       ),
                     ),
                   SliverToBoxAdapter(

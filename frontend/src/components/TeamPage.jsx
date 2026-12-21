@@ -25,6 +25,7 @@ import {
 import ClassPicker from "./ClassPicker.jsx";
 import SchoolProfile from "./SchoolProfile.jsx";
 import { SchoolContactPanel } from "./SchoolContact.jsx";
+import SchoolUpi from "./SchoolUpi.jsx";
 import { Photo, gradeLabel } from "./PersonCard.jsx";
 import { gradeRank } from "./GradeFilter.jsx";
 import Icon from "./Icon.jsx";
@@ -124,6 +125,7 @@ export default function TeamPage({ view = "access", school, session, me, isOwner
         </div>
         {isOwner && <SchoolProfile key={school.id} school={school} onSaved={onSchoolSaved} aside={<JoinCode school={school} />} />}
         <SchoolContactPanel key={`contact-${school.id}`} school={school} onSaved={onSchoolSaved} />
+        {isOwner && <SchoolUpi key={`upi-${school.id}`} school={school} onSaved={onSchoolSaved} />}
       </>
     );
   }

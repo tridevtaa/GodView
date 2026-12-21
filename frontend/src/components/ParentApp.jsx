@@ -45,6 +45,7 @@ import { useSwipeTabs } from "../pwa/swipeTabs.js";
 import ParentProfile from "./ParentProfile.jsx";
 import { followSchoolAccent } from "../data/accent.js";
 import { today } from "../data/dates.js";
+import { UpiPay } from "./UpiPay.jsx";
 
 const TABS = [
   ["home", "Home", "home"],
@@ -936,8 +937,9 @@ function FeesTab({ child, since }) {
           <section className="pa-due navy-card">
             <span className="row-sub">Due now</span>
             <strong>{rupees(view.dueTotal)}</strong>
-            <span className="row-sub">Pay at the school office for now.</span>
+            {!child.school?.upi_id && <span className="row-sub">Pay at the school office.</span>}
           </section>
+          {child.school?.upi_id && <UpiPay child={child} due={view.dueTotal} />}
           <section className="pa-card">
             <ul className="pa-list">
               {view.dueNow.map((d) => (
@@ -947,9 +949,13 @@ function FeesTab({ child, since }) {
           </section>
         </>
       ) : (
-        <section className="pa-card pa-clear">
-          <Icon name="check" size={16} /> Nothing due right now
-        </section>
+        <>
+          <section className="pa-card pa-clear">
+            <Icon name="check" size={16} /> Nothing due right now
+          </section>
+          {/* Still shows UPI payments the school is checking */}
+          {child.school?.upi_id && <UpiPay child={child} due={0} />}
+        </>
       )}
 
       {view.upcoming.length > 0 && (

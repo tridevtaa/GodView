@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { admissionFollowUpsDue, heroUrl, listDatesheet, listHomework, resultKeys, staffInbox } from "../data/api.js";
+import { admissionFollowUpsDue, heroUrl, listDatesheet, listUpiClaims, listHomework, resultKeys, staffInbox } from "../data/api.js";
 import { useAuth } from "./AuthGate.jsx";
 import { peek, swr } from "../data/cache.js";
 import { rupeesShort } from "../data/money.js";
@@ -55,6 +55,12 @@ export default function HomePage({ school, role, students, loading, session, tod
     if (!leads || perms.admissions < 1) return;
     admissionFollowUpsDue(school.id, iso(new Date())).then((c) => setAdmissionsDue(Number(c) || 0), () => {});
   }, [school.id, leads, perms.admissions]);
+  // UPI payments parents say they made, for those who can confirm them
+  const [upiWaiting, setUpiWaiting] = useState(0);
+  useEffect(() => {
+    if (perms.fees < 2) return;
+    listUpiClaims(school.id).then((r) => setUpiWaiting(r.length), () => {});
+  }, [school.id, perms.fees]);
   const [notices] = useNotices(school.id);
   const upcoming = useUpcoming(school.id, true, 14);
   const feeTrend = useFeeTrend(school.id, seesFees);
@@ -188,6 +194,12 @@ export default function HomePage({ school, role, students, loading, session, tod
       text: `${pl(pendingCount, "person", "people")} waiting for app access`,
       info: "They've asked to use GodView. Approve each one and pick what they can see.",
       actions: [{ label: "Review requests", onClick: go("access") }],
+    },
+    upiWaiting > 0 && {
+      key: "upi",
+      text: `${pl(upiWaiting, "UPI payment")} to confirm`,
+      info: "Parents paid the school's UPI ID. Find each UTR in the bank, then confirm it to give them a receipt.",
+      actions: [{ label: "Open fees", onClick: go("fees") }],
     },
     !dayOff && seesAtt && left > 0 && {
       key: "att",

@@ -17,6 +17,8 @@ import FeesFilter, { DUES_OPTIONS, NO_FEE_FILTER, feeDuesMatch, feeFilterMatch, 
 import Icon from "./Icon.jsx";
 import StatCards from "./StatCards.jsx";
 import { AiCard, InsightsButton, useInsights } from "./AiInsights.jsx";
+import UpiClaims from "./UpiClaims.jsx";
+import { usePerms } from "../data/permissions.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -36,6 +38,7 @@ function sessionMonths(session) {
 // view, onView: which tab shows.
 export default function FeesPage({ computerOnly = false, school, role, session, pastSession = false, students, routes = [], grades, onGradesChanged, onChanged, view: tab, onView: setTab, onCollect, onOpenStudent, refreshAt = 0, onOpened, editsFees = false, onStructureRequests }) {
   const [summary, setSummary] = useState(() => (session ? peek(`fees:summary:${session.id}`) ?? null : null));
+  const confirmsUpi = usePerms().fees >= 2 && !pastSession;
   const [monthly, setMonthly] = useState(() => (session ? peek(`fees:monthly:${session.id}`) ?? [] : []));
   const [byClass, setByClass] = useState(() => (session ? peek(`fees:class:${session.id}`) ?? [] : []));
   const [error, setError] = useState("");
@@ -374,6 +377,17 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
       {header}
 
       {error && <p className="notice notice-error">{error}</p>}
+
+      {confirmsUpi && (
+        <UpiClaims
+          school={school}
+          students={students}
+          onChanged={() => {
+            load();
+            onChanged?.();
+          }}
+        />
+      )}
 
       {notSetUp && (
         <div className="callout fees-empty">

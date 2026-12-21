@@ -26,6 +26,8 @@ import 'package:godview/theme.dart';
 import 'package:godview/widgets/home_extras.dart';
 import 'package:godview/widgets/home_more.dart';
 import 'package:godview/widgets/logo_splash.dart';
+import 'package:godview/widgets/upi_claims.dart' as upic;
+import 'package:godview/parent/upi_pay.dart' as upip;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -224,7 +226,14 @@ void main() {
           {'type': 'message', 'id': 'm3', 'body': 'Isha has a fever today, she will not come to school.', 'from_parent': true, 'author': '+919876543213', 'author_name': 'Rakesh Rani', 'author_role': 'father', 'created_at': at(0, 8)},
           {'type': 'request', 'id': 'r1', 'kind': 'leave', 'status': 'open', 'leave_from': localDayPlus(0), 'leave_to': localDayPlus(1), 'subject': 'Leave for Isha', 'body': 'Fever since last night.', 'created_at': at(0, 9)},
         ];
-    final school = {'id': 's1', 'name': 'Demo Public School', 'short_name': 'Demo Public School', 'phone': '0171 2345678'};
+    final school = {'id': 's1', 'name': 'Demo Public School', 'short_name': 'Demo Public School', 'phone': '0171 2345678', 'upi_id': 'demoschool@icici', 'upi_name': 'Demo Public School'};
+    upip.loadUpiClaims = (_) async => [
+          {'id': 'u1', 'amount': 4500, 'utr': '512345678901', 'paid_on': localDayPlus(-1), 'status': 'pending', 'created_at': at(1, 10)},
+        ];
+    upic.loadPendingUpi = (_) async => [
+          {'id': 'u1', 'student_id': 'st3', 'amount': 4500, 'utr': '512345678901', 'paid_on': localDayPlus(-1), 'created_at': at(1, 10), 'student': {'name': 'Isha Rani'}},
+          {'id': 'u2', 'student_id': 'st9', 'amount': 2200, 'utr': '512398765432', 'paid_on': localDayPlus(0), 'created_at': at(0, 9), 'student': {'name': 'Kabir Rani'}},
+        ];
     papi.parentFamily = () async => [
           papi.Child(student: Student({'id': 'st3', 'name': 'Isha Rani', 'admission_no': 'A/1203', 'school_id': 's1'}, {'class': '4', 'section': 'A'}, null), school: school, sessionId: 'x', sessionName: '2026-27'),
           papi.Child(student: Student({'id': 'st9', 'name': 'Kabir Rani', 'admission_no': 'A/1290', 'school_id': 's1'}, {'class': 'KG 2'}, null), school: school, sessionId: 'x', sessionName: '2026-27'),
@@ -612,6 +621,25 @@ void main() {
   });
 
   ParentScope parentApp() => ParentScope(state: ParentState(phone: '+919876543213'), child: const ParentShell());
+
+  testWidgets('UPI: parent pays, staff confirm', skip: !preview, (t) async {
+    await shot(t, parentApp(), 'upi-pre');
+    await t.tap(find.bySemanticsLabel(RegExp(r'^Fees(,|$)')).last);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-parent.png'));
+    await t.tap(find.textContaining('by UPI').last);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-sheet.png'));
+    await t.tap(find.text('I’ve already paid'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-utr.png'));
+    await t.pumpWidget(const SizedBox());
+    final app = sample('owner');
+    await shot(t, AppScope(state: app, child: const Shell()), 'upi-pre2');
+    await t.tap(find.bySemanticsLabel(RegExp(r'^Fees(,|$)')));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-staff.png'));
+  });
 
   testWidgets('parent: sign in', skip: !preview, (t) async {
     await shot(t, const ParentSignIn(), 'parent-signin');
