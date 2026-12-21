@@ -1056,6 +1056,59 @@ export async function paymentsSince(schoolId, day) {
   return all(() => supabase.from("fee_payments").select("amount, paid_on").eq("school_id", schoolId).eq("status", "success").gte("paid_on", day));
 }
 
+// ------------------------------------------------- UPI to the school ---
+// Parents pay the school's own UPI ID, then give the UTR; the fees team
+// confirms it against the bank (supabase/migrations/20261227000000_upi_pay.sql).
+
+// Owner only. Empty clears it (parents then see "Pay at the school office").
+export async function setSchoolUpi(schoolId, upiId, upiName) {
+  return must(
+    await supabase
+      .from("schools")
+      .update({ upi_id: upiId?.trim() || null, upi_name: upiName?.trim() || null })
+      .eq("id", schoolId)
+      .select("id, upi_id, upi_name")
+      .single()
+  );
+}
+
+// The upi:// link a UPI app opens with everything filled in. tn: a short
+// note the school sees on its statement.
+export function upiLink({ upiId, name, amount, note }) {
+  const q = new URLSearchParams({ pa: upiId, pn: (name || "School").slice(0, 50), am: Number(amount).toFixed(2), cu: "INR", tn: (note || "School fees").slice(0, 50) });
+  return `upi://pay?${q.toString().replace(/\+/g, "%20")}`;
+}
+
+// Waiting for the fees team, oldest first.
+export async function listUpiClaims(schoolId) {
+  return must(
+    await supabase
+      .from("upi_claims")
+      .select("id, student_id, amount, utr, paid_on, phone, created_at, student:students(name, admission_no)")
+      .eq("school_id", schoolId)
+      .eq("status", "pending")
+      .order("created_at")
+  );
+}
+
+export async function confirmUpiClaim(id, confirmedBy) {
+  const rows = must(await supabase.rpc("confirm_upi_claim", { p_claim: id, p_collected_by: `UPI, confirmed by ${confirmedBy || "the office"}`.slice(0, 80), p_device: deviceInfo() }));
+  return rows?.[0] ?? null;
+}
+
+export const rejectUpiClaim = async (id, reason) => must(await supabase.rpc("reject_upi_claim", { p_claim: id, p_reason: reason }));
+
+// A parent: the UPI payments they've told the school about, newest first.
+export async function parentUpiClaims(studentId) {
+  return must(
+    await supabase.from("upi_claims").select("id, amount, utr, paid_on, status, reason, created_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(10)
+  );
+}
+
+export async function claimUpiPayment(studentId, amount, utr, paidOn) {
+  return must(await supabase.rpc("claim_upi_payment", { p_student: studentId, p_amount: Number(amount), p_utr: String(utr).replace(/\s/g, ""), p_paid_on: paidOn || null }));
+}
+
 // A remark (why) is required; the database refuses one without: "cancel-reason".
 export async function cancelPayment(id, reason) {
   must(await supabase.rpc("cancel_payment", { payment: id, p_reason: reason?.trim() || null, p_device: deviceInfo() }));
@@ -1634,7 +1687,7 @@ export async function parentFamily() {
   );
   const schoolIds = [...new Set(kids.map((k) => k.school_id))];
   const schools = schoolIds.length
-    ? must(await supabase.from("schools").select("id, name, short_name, logo_path, theme_color, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng").in("id", schoolIds))
+    ? must(await supabase.from("schools").select("id, name, short_name, logo_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng").in("id", schoolIds))
     : [];
   const bySchool = new Map(schools.map((s) => [s.id, s]));
   const children = kids.map((k) => {

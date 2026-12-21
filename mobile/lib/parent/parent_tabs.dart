@@ -14,6 +14,7 @@ import 'parent_api.dart';
 import 'parent_home.dart';
 import 'parent_more.dart';
 import 'parent_state.dart';
+import 'upi_pay.dart';
 
 // The parent's Fees, Homework and Messages tabs, for the child open on Home.
 
@@ -94,7 +95,8 @@ class _FeesBodyState extends State<_FeesBody> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
         children: [
-          _FeesHero(f: f, dues: dues!),
+          _FeesHero(f: f, dues: dues!, upi: widget.child.school['upi_id'] != null),
+          if (widget.child.school['upi_id'] != null) UpiPayCard(child: widget.child, due: f.dueTotal),
           if (now.isNotEmpty) ...[
             const SectionLabel('To pay now'),
             _Dues(dues: now, today: today, isNew: (d) => st.isNew('fees', d.raw['created_at'])),
@@ -237,9 +239,10 @@ class _Dues extends StatelessWidget {
 // The top of Fees: what's due now on the coloured card, how much of the
 // year is paid, and what's next.
 class _FeesHero extends StatelessWidget {
-  const _FeesHero({required this.f, required this.dues});
+  const _FeesHero({required this.f, required this.dues, this.upi = false});
   final FeeView f;
   final List<Due> dues;
+  final bool upi; // the school takes UPI (UpiPayCard, under this)
 
   @override
   Widget build(BuildContext context) {
@@ -252,7 +255,7 @@ class _FeesHero extends StatelessWidget {
           label: f.dueNow.isEmpty ? (f.open.isEmpty ? 'All paid' : 'Nothing due now') : (f.overdue ? 'Overdue' : 'Due now'),
           value: f.dueTotal,
           format: rupees,
-          sub: f.dueNow.isEmpty ? '' : 'Pay at the school office',
+          sub: f.dueNow.isEmpty || upi ? '' : 'Pay at the school office',
         ),
         const SizedBox(height: 16),
         Row(children: [

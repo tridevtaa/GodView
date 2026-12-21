@@ -22200,3 +22200,209 @@ button.hc-card:hover .hc-value {
   outline: 2px solid var(--c);
   outline-offset: 2px;
 }
+
+/* UPI payments to confirm (UpiClaims.jsx, top of Fees) */
+.upi-claims {
+  margin: 0 0 20px;
+  padding: 18px 20px;
+  border: 1px solid rgb(var(--brand-rgb) / 0.22);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.upi-claims h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 700;
+}
+
+.upi-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  text-align: center;
+}
+
+.upi-hint {
+  margin: 4px 0 10px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.upi-claims ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upi-claim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid #ececf1;
+}
+
+.upi-claim-main {
+  display: flex;
+  flex: 1 1 220px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.upi-claim-main span {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.upi-claim-amount {
+  font-size: 16px;
+}
+
+.upi-claim-actions,
+.upi-claim-why {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.upi-claim-why {
+  flex: 1 1 100%;
+}
+
+.upi-claim-why .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Paying the school's UPI ID (UpiPay.jsx, the parent's Fees) */
+.upi-pay-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.upi-pay-row .btn {
+  margin-left: auto;
+}
+
+.upi-pay {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upi-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.upi-amount-box {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.upi-amount-box input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid var(--brand);
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: -0.5px;
+  outline: none;
+}
+
+.upi-qr {
+  display: block;
+  width: 190px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: #fff;
+}
+
+.upi-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.upi-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.upi-q {
+  margin: 0;
+  font-weight: 600;
+}
+
+.upi-utr {
+  font-size: 20px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+.upi-date {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.upi-date .input {
+  flex: 0 0 auto;
+  width: 170px;
+}
+
+.upi-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.upi-status li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.upi-status li .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.upi-status .is-pending .icon { color: var(--warning); }
+.upi-status .is-confirmed .icon { color: var(--success); }
+.upi-status .is-rejected .icon { color: var(--danger); }
+
+a.btn.is-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}

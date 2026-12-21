@@ -70,7 +70,7 @@ Future<List<Child>> _parentFamily() async {
   final schoolIds = {for (final k in kids) '${k['school_id']}'}.toList();
   final schools = schoolIds.isEmpty
       ? const <DbRow>[]
-      : await db.from('schools').select('id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, address, city, state, pincode, phone, phone_2, email').inFilter('id', schoolIds);
+      : await db.from('schools').select('id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email').inFilter('id', schoolIds);
   final bySchool = {for (final s in schools) '${s['id']}': s};
   final children = <Child>[];
   for (final k in kids) {
