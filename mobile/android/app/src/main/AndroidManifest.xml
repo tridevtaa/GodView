@@ -7,6 +7,8 @@
     <application
         android:label="${appLabel}"
         android:name="${applicationName}"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round">
         <activity
@@ -49,6 +51,31 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/godview_widget_info" />
+        </receiver>
+        <!-- The other widgets: Fees, Attendance, Today's plan, Messages (GodviewCards.kt). -->
+        <receiver android:name="in.godview.godview.GodviewFeesWidget" android:exported="false" android:label="Fees">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/godview_fees_info" />
+        </receiver>
+        <receiver android:name="in.godview.godview.GodviewAttendanceWidget" android:exported="false" android:label="Attendance">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/godview_attendance_info" />
+        </receiver>
+        <receiver android:name="in.godview.godview.GodviewPlanWidget" android:exported="false" android:label="Today's plan">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/godview_plan_info" />
+        </receiver>
+        <receiver android:name="in.godview.godview.GodviewMessagesWidget" android:exported="false" android:label="Messages">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/godview_messages_info" />
         </receiver>
         <!-- Notifications: the Godview eye in the status bar, in the brand colour -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />

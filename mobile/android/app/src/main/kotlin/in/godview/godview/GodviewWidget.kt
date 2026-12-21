@@ -41,7 +41,7 @@ class GodviewWidget : HomeWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        WorkManager.getInstance(context).cancelUniqueWork(GodviewRefresh.NAME)
+        GodviewRefresh.cancelIfNone(context)
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
@@ -100,6 +100,15 @@ class GodviewRefresh(context: Context, params: WorkerParameters) : CoroutineWork
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, work)
         }
+
+        // Every Godview widget kind, for redrawing them all after a fetch.
+        val kinds = listOf(GodviewWidget::class.java, GodviewFeesWidget::class.java, GodviewAttendanceWidget::class.java, GodviewPlanWidget::class.java, GodviewMessagesWidget::class.java)
+
+        // The last Godview widget removed: no more refreshing.
+        fun cancelIfNone(context: Context) {
+            val m = AppWidgetManager.getInstance(context)
+            if (kinds.all { m.getAppWidgetIds(ComponentName(context, it)).isEmpty() }) WorkManager.getInstance(context).cancelUniqueWork(NAME)
+        }
     }
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
@@ -139,6 +148,11 @@ class GodviewRefresh(context: Context, params: WorkerParameters) : CoroutineWork
                     e.putString("gv_s${i + 1}_go", s?.optString("go") ?: "")
                 }
                 e.putString("gv_updated", "Updated " + SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date()).lowercase())
+                val cards = j.optJSONObject("cards")
+                for (k in listOf("fees", "attendance", "plan", "messages")) {
+                    cards?.optJSONObject(k)?.let { e.putString("gv_card_$k", it.toString()) }
+                }
+                e.putString("gv_fetched", System.currentTimeMillis().toString())
                 e.apply()
             } else {
                 return@withContext Result.retry()
@@ -148,10 +162,11 @@ class GodviewRefresh(context: Context, params: WorkerParameters) : CoroutineWork
             return@withContext Result.retry()
         }
         val manager = AppWidgetManager.getInstance(applicationContext)
-        val ids = manager.getAppWidgetIds(ComponentName(applicationContext, GodviewWidget::class.java))
-        if (ids.isNotEmpty()) {
+        for (kind in kinds) {
+            val ids = manager.getAppWidgetIds(ComponentName(applicationContext, kind))
+            if (ids.isEmpty()) continue
             applicationContext.sendBroadcast(
-                android.content.Intent(applicationContext, GodviewWidget::class.java)
+                android.content.Intent(applicationContext, kind)
                     .setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
             )

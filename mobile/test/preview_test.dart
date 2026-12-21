@@ -14,6 +14,7 @@ import 'package:godview/parent/parent_state.dart';
 import 'package:godview/screens/checkin.dart';
 import 'package:godview/screens/goddess.dart';
 import 'package:godview/screens/messages.dart';
+import 'package:godview/screens/two_step.dart';
 import 'package:godview/screens/notices.dart';
 import 'package:godview/screens/planner.dart';
 import 'package:godview/screens/results.dart';
@@ -614,6 +615,10 @@ void main() {
 
   testWidgets('parent: sign in', skip: !preview, (t) async {
     await shot(t, const ParentSignIn(), 'parent-signin');
+  });
+
+  testWidgets('two-step login: code', skip: !preview, (t) async {
+    await shot(t, TwoStep(mode: 'code', onDone: () {}, onSignOut: () {}), 'two-step');
   });
 
   testWidgets('parent: home, fees, homework, messages', skip: !preview, (t) async {

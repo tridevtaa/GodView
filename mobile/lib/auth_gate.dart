@@ -13,6 +13,7 @@ import 'parent/parent_app.dart';
 import 'parent/parent_state.dart';
 import 'push.dart' as push;
 import 'screens/shell.dart';
+import 'screens/two_step.dart';
 import 'theme.dart';
 import 'widgets/logo_splash.dart';
 
@@ -25,7 +26,7 @@ class AuthGate extends StatefulWidget {
   State<AuthGate> createState() => _AuthGateState();
 }
 
-enum _Status { loading, signedOut, checking, member, denied, parent, stuck }
+enum _Status { loading, signedOut, checking, twoStep, member, denied, parent, stuck }
 
 class _AuthGateState extends State<AuthGate> {
   _Status status = _Status.loading;
@@ -33,6 +34,7 @@ class _AuthGateState extends State<AuthGate> {
   ParentState? parent;
   String? current; // the user id already resolved (token refreshes re-fire)
   String error = '';
+  String twoStepMode = 'code';
   late final StreamSubscription<AuthState> sub;
   // The logo plays to the end once, however quickly access is known.
   bool introDone = false;
@@ -43,7 +45,10 @@ class _AuthGateState extends State<AuthGate> {
     Future.delayed(introLength + const Duration(milliseconds: 150), () => mounted ? setState(() => introDone = true) : null);
     // Home's film opens on this frame; have it ready before the splash ends.
     WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? precacheImage(const AssetImage('assets/hero_poster.jpg'), context) : null);
-    sub = db.auth.onAuthStateChange.listen((s) => resolve(s.session), onError: (_) => setState(() => status = _Status.signedOut));
+    // An auth error (a failed refresh, a bad sign-in link) only sends them
+    // to the welcome screen if there's no session left, and then forgets
+    // who was signed in, so the next sign-in is never mistaken for a repeat.
+    sub = db.auth.onAuthStateChange.listen((s) => resolve(s.session), onError: (_) => resolve(db.auth.currentSession));
     resolve(db.auth.currentSession);
   }
 
@@ -63,7 +68,9 @@ class _AuthGateState extends State<AuthGate> {
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
       return setState(() => status = _Status.signedOut);
     }
-    if (current == u.id) return;
+    // Already open for this person (a token refresh re-fires): nothing to do.
+    // Not when a screen without them shows (welcome, or couldn't check).
+    if (current == u.id && status != _Status.signedOut && status != _Status.stuck) return;
     current = u.id;
     // Parents sign in with a phone number and no email.
     if ((u.email ?? '').isEmpty) {
@@ -74,6 +81,14 @@ class _AuthGateState extends State<AuthGate> {
     }
     setState(() => status = _Status.checking);
     try {
+      // Two-step login: their code, or (owners, Godview admins) set it up.
+      final step = await twoStepState().timeout(const Duration(seconds: 10));
+      if (step != 'ok') {
+        return setState(() {
+          twoStepMode = step;
+          status = _Status.twoStep;
+        });
+      }
       // One quiet retry before asking the person to try again.
       Future<List<Membership>> load() => listMemberships(u.email!).timeout(const Duration(seconds: 10));
       final list = await load().catchError((_) => load());
@@ -129,6 +144,16 @@ class _AuthGateState extends State<AuthGate> {
         return AppScope(state: app!, child: const Shell());
       case _Status.signedOut:
         return Welcome(onSignIn: signIn, error: error);
+      case _Status.twoStep:
+        return TwoStep(
+          mode: twoStepMode,
+          onSignOut: signOut,
+          // The same person, now at aal2: look again.
+          onDone: () {
+            current = null;
+            resolve(db.auth.currentSession);
+          },
+        );
       case _Status.loading:
       case _Status.checking:
         return const LogoSplash(intro: false, text: 'Checking access…');

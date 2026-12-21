@@ -12,8 +12,8 @@ import '../data/models.dart';
 String toIndian(String ten) => '+91${ten.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp(r'^.*(?=\d{10}$)'), '')}';
 
 // Mobile and password. Parents who chose their own password sign in with it
-// directly. Otherwise the starting password (a child's first name and birth
-// year) is checked by the parent-password-login function, which locks a
+// directly. Otherwise it's a one-time login code from the school, checked
+// by the parent-password-login function, which locks a
 // number after 5 wrong tries and hands back a one-time key to sign in with.
 // Throws 'wrong', 'locked', 'custom' or 'error'.
 Future<void> parentPasswordLogin(String ten, String password) async {
@@ -22,7 +22,7 @@ Future<void> parentPasswordLogin(String ten, String password) async {
     await db.auth.signInWithPassword(phone: phone, password: password);
     return;
   } on AuthException {
-    // Not their own password: try the starting one below.
+    // Not their own password: try it as a login code below.
   } catch (_) {
     throw 'error';
   }
@@ -44,7 +44,7 @@ Future<void> parentPasswordLogin(String ten, String password) async {
 // Whether the signed-in parent has chosen their own password yet.
 Future<bool> parentHasOwnPassword() async => (await db.auth.getUser()).user?.userMetadata?['custom_password'] == true;
 
-// After this the starting password stops working for them.
+// After this, login codes from the school stop working for them.
 Future<void> setParentPassword(String password) async => await db.auth.updateUser(UserAttributes(password: password, data: {'custom_password': true}));
 
 // One of the parent's children, with their school and newest class.
