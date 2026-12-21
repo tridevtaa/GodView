@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { admissionFollowUpsDue, heroUrl, listDatesheet, listUpiClaims, listHomework, resultKeys, staffInbox } from "../data/api.js";
+import { admissionFollowUpsDue, feeSessionSummary, heroUrl, listDatesheet, listUpiClaims, listHomework, resultKeys, staffInbox } from "../data/api.js";
 import { useAuth } from "./AuthGate.jsx";
 import { peek, swr } from "../data/cache.js";
 import { rupeesShort } from "../data/money.js";
@@ -74,6 +74,14 @@ export default function HomePage({ school, role, students, loading, session, tod
       maxAge: 300000,
     }).catch(() => setExams({ sheet: [], keys: [] }));
   }, [examsKey, school.id, session]);
+
+  // This session's billed and collected, for the Fees ring
+  const feeKey = seesFees && session ? `home:feesum:${session.id}` : null;
+  const [feeSum, setFeeSum] = useState(() => (feeKey ? peek(feeKey) ?? null : null));
+  useEffect(() => {
+    if (!feeKey) return;
+    swr(feeKey, () => feeSessionSummary(session.id), setFeeSum, { persist: true, maxAge: 300000 }).catch(() => setFeeSum(null));
+  }, [feeKey, session]);
 
   const todayIso = iso(new Date());
   const [openTask, setOpenTask] = useState(null);
@@ -251,6 +259,38 @@ export default function HomePage({ school, role, students, loading, session, tod
   const latest = isAdmin ? [] : (notices ?? []).slice(0, 3);
 
   const tasks = todo.map((t) => ({ ...t, id: t.key }));
+
+  // The rings, as in the app: fees collected this session, the latest
+  // exam's marks, and today's homework (leads see fees first, teachers
+  // homework)
+  const rings = (() => {
+    const out = {};
+    const billed = Number(feeSum?.billed) || 0;
+    if (seesFees && billed > 0) {
+      const got = Number(feeSum.collected) || 0;
+      out.fees = { key: "fees", label: "Fees", done: got, total: billed, sub: `${rupeesShort(got)} of ${rupeesShort(billed)}`, onClick: go("fees") };
+    }
+    const held = (exams?.sheet ?? []).filter((e) => e.exam_date && e.exam_date <= todayIso).sort((a, b) => (a.exam_date < b.exam_date ? 1 : -1));
+    const latest = held[0]?.exam_name;
+    if (latest && active.length && !isAccountant && !isReceptionist) {
+      const ids = new Set((exams?.keys ?? []).filter((k) => k.exam === latest).map((k) => k.student_id));
+      const done = active.filter((p) => ids.has(p.id)).length;
+      out.results = { key: "results", label: "Results", done, total: active.length, center: `${done}/${active.length}`.length <= 7 ? `${done}/${active.length}` : null, sub: `${latest} entered`, onClick: go("marks") };
+    }
+    if (!isAccountant && !isAcademicHead && !isReceptionist && homework) {
+      const classes = [...new Set(active.map((p) => `${p.class}|${p.section ?? ""}`))];
+      const given = new Set();
+      for (const h of homework) {
+        if (!h.created_at || iso(new Date(h.created_at)) !== todayIso) continue;
+        for (const c of classes) {
+          const [k, sec] = c.split("|");
+          if (k === h.class && (!h.section || sec === h.section)) given.add(c);
+        }
+      }
+      if (classes.length) out.hw = { key: "hw", label: "Homework", done: given.size, total: classes.length, center: `${given.size}/${classes.length}`, sub: "classes today", onClick: go("homework") };
+    }
+    return (leads ? [out.fees, out.results, out.hw] : [out.hw, out.results, out.fees]).filter(Boolean).slice(0, 3);
+  })();
   const classes = new Set(active.map((p) => `${p.class}|${p.section ?? ""}`)).size;
   const unreadCard = !seesFees && !isAcademicHead && !isReceptionist;
   const areas = bentoAreas({ office: seesFees, focus: focus.length, present: seesFees && seesAtt, today: unreadCard, notices: latest.length > 0 });
@@ -333,6 +373,18 @@ export default function HomePage({ school, role, students, loading, session, tod
       {role !== "owner" && <CheckInCard schoolId={school.id} />}
       {!isAccountant && !isAcademicHead && !isReceptionist && <NotifyPrompt text="Get notified when parents write." />}
 
+      {rings.length > 0 && (
+        <section className="hc-rings" style={{ "--n": rings.length }} aria-label="Progress">
+          {rings.map((r) => (
+            <button type="button" key={r.key} className="hc-ring-cell" onClick={r.onClick}>
+              <Ring pct={r.total ? Math.min(100, Math.round((r.done / r.total) * 100)) : 0} label={r.center} size={84} />
+              <strong>{r.label}</strong>
+              <span>{r.sub}</span>
+            </button>
+          ))}
+        </section>
+      )}
+
       <div className="hc-bento" style={{ "--areas": areas.wide, "--areas-2": areas.narrow }}>
         {focus.map((f, i) => (
           <button type="button" key={f.key} className={`hc-card hc-pick hc-f${i + 1}${i === 0 ? " is-lead" : ""}`} onClick={f.onClick}>
@@ -379,13 +431,11 @@ export default function HomePage({ school, role, students, loading, session, tod
 
         <section className={`hc-card hc-coming${coming.length === 1 ? " is-solo" : ""}`}>
           <CardHead pic="calendar" title="Coming up" action="Planner" onAction={go("calendar")} />
+          <WeekStrip items={upcoming ?? []} todayIso={todayIso} onClick={go("calendar")} />
           {upcoming === null ? (
             <p className="hc-quiet">…</p>
           ) : coming.length === 0 ? (
-            <div className="hc-next is-empty">
-              <Pic name="calendar" big />
-              <span className="hc-sub">Nothing in the next two weeks</span>
-            </div>
+            <p className="hc-quiet">Nothing in the next two weeks</p>
           ) : (
             <>
               <button type="button" className="hc-next" onClick={go("calendar")}>
@@ -485,9 +535,8 @@ function Pic({ name, big = false }) {
 }
 
 // Present today as a ring (pct 0 to 100).
-function Ring({ pct, empty = false }) {
-  const size = 96;
-  const stroke = 9;
+function Ring({ pct, empty = false, size = 96, label }) {
+  const stroke = Math.round(size * 0.094);
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
@@ -513,8 +562,37 @@ function Ring({ pct, empty = false }) {
           />
         )}
       </svg>
-      <span className="hc-ring-num">{empty ? "–" : `${pct}%`}</span>
+      <span className="hc-ring-num">{empty ? "–" : label ?? `${pct}%`}</span>
     </span>
+  );
+}
+
+// The next seven days, as in the app: today in the school's colour, Sundays
+// shaded, a dot for each kind of thing on that day.
+function WeekStrip({ items, todayIso, onClick }) {
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${todayIso}T12:00:00`);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+  return (
+    <button type="button" className="hc-week" onClick={onClick} aria-label="Open the calendar">
+      {days.map((d, i) => {
+        const day = iso(d);
+        const kinds = [...new Set(items.filter((it) => it.start <= day && (it.end ?? it.start) >= day).map((it) => it.kind))].slice(0, 3);
+        return (
+          <span key={day} className={`hc-day${i === 0 ? " is-today" : ""}${d.getDay() === 0 ? " is-sun" : ""}`}>
+            <em>{d.toLocaleDateString("en-IN", { weekday: "short" })}</em>
+            <strong>{d.getDate()}</strong>
+            <span className="hc-dots">
+              {kinds.map((k) => (
+                <i key={k} className={`k-${k}`} />
+              ))}
+            </span>
+          </span>
+        );
+      })}
+    </button>
   );
 }
 
@@ -580,7 +658,8 @@ function bentoAreas({ office, focus, present, today, notices }) {
     const left = focus ? [focus === 1 ? "f1 f1" : "f1 f2", "month month"] : ["month month"];
     return {
       wide: rows(left.map((l) => `${l} ${right}`)),
-      narrow: rows([...narrowF, "month month", right]),
+      // Phones, as in the app: attendance and the week each across
+      narrow: rows([...narrowF, "month month", present && "present present", "coming coming"]),
     };
   }
   const topRow = ["", "f1 f1 f1 f1", "f1 f1 f2 f2", "f1 f1 f2 f3"][focus];
