@@ -1,5 +1,6 @@
 // Cloudflare Workers config: serves the Vite build as static assets.
-// Workers Builds runs `npm run build` (root dir: frontend), then `npx wrangler deploy`.
+// Workers Builds runs `npm run build` (root dir: frontend), then `npx wrangler deploy`
+// on master and `npx wrangler preview` on other branches.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "godview",
@@ -8,5 +9,8 @@
     "directory": "./dist",
     // Unknown paths fall back to index.html, so client-side routes keep working.
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Pull request builds run `npx wrangler preview`, which needs this block
+  // (it can stay empty: assets and settings above apply to previews too).
+  "previews": {}
 }

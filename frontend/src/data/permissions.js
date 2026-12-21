@@ -30,6 +30,7 @@ export function defaultLevel(role, area) {
   if (role === "principal") return { notices: 2, assistant: 2, admissions: 1, staff: 1, students: 1, attendance: 1, results: 1 }[area] ?? 0;
   if (role === "accountant") return { fees: 2, transport: 1, students: 1, notices: 1 }[area] ?? 0;
   if (role === "academic_head") return { results: 1, notices: 1 }[area] ?? 0;
+  if (role === "receptionist") return { admissions: 2, certificates: 2, students: 2, transport: 1, notices: 1 }[area] ?? 0;
   if (role === "teacher") return { attendance: 2, results: 2, notices: 2 }[area] ?? 0;
   return 0;
 }
@@ -48,7 +49,8 @@ export function useMyPermissions(schoolId, role) {
     if (!schoolId) return;
     let live = true;
     supabase.rpc("my_permissions", { p_school: schoolId }).then(({ data, error }) => {
-      if (live && !error && data) setPerms({ ...defaultsFor(role), ...data });
+      // ready: the school's own settings are in (or couldn't be had).
+      if (live) setPerms(!error && data ? { ...defaultsFor(role), ...data, ready: true } : (p) => ({ ...p, ready: true }));
     });
     return () => {
       live = false;
@@ -77,7 +79,7 @@ export async function loadPermissionSettings(schoolId) {
     supabase.from("member_permissions").select("email, area, level").eq("school_id", schoolId).then(must),
   ]);
   const out = { roles: {}, members: {} };
-  for (const role of ["admin", "principal", "accountant", "academic_head", "teacher"]) out.roles[role] = defaultsFor(role);
+  for (const role of ["admin", "principal", "accountant", "academic_head", "receptionist", "teacher"]) out.roles[role] = defaultsFor(role);
   for (const r of roles) out.roles[r.role][r.area] = r.level;
   for (const m of members) (out.members[m.email] ??= {})[m.area] = m.level;
   return out;

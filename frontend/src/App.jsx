@@ -28,6 +28,7 @@ import { onFresh } from "./pwa/fresh.js";
 import { useSchoolBranding } from "./pwa/branding.js";
 import UpdatePrompt from "./components/UpdatePrompt.jsx";
 import { useSwipeTabs } from "./pwa/swipeTabs.js";
+import { usePullRefresh } from "./pwa/pullRefresh.js";
 import { useGoddessSwipe } from "./pwa/goddessSwipe.js";
 import { PermsContext, useMyPermissions } from "./data/permissions.js";
 import { SCREEN_AT, SECTION_OF, listScreens } from "./data/screens.js";
@@ -90,16 +91,27 @@ const attendanceTotals = (rows) => ({
   classes: rows.length,
 });
 
+// The page open in this browser tab and its tab, so a reload stays there
+// (sessionStorage: one per browser tab, gone when it closes).
+const PAGE_KEY = "godview.page";
+const lastPage = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem(PAGE_KEY) ?? "{}") ?? {};
+  } catch {
+    return {};
+  }
+})();
+
 export default function App() {
-  // Everyone lands on Home.
-  const [mode, setMode] = useState("home");
+  // Everyone lands on Home, or where they were before a reload.
+  const [mode, setMode] = useState(lastPage.mode ?? "home");
   // Each page's tab, kept here so anything can open a screen directly.
-  const [academicsView, setAcademicsView] = useState("homework");
-  const [feesView, setFeesView] = useState("overview");
-  const [plannerView, setPlannerView] = useState("calendar");
-  const [inboxView, setInboxView] = useState("all");
-  const [admissionsView, setAdmissionsView] = useState("enquiry");
-  const [certKind, setCertKind] = useState(""); // certificates listed: "" for all
+  const [academicsView, setAcademicsView] = useState(lastPage.academicsView ?? "homework");
+  const [feesView, setFeesView] = useState(lastPage.feesView ?? "overview");
+  const [plannerView, setPlannerView] = useState(lastPage.plannerView ?? "calendar");
+  const [inboxView, setInboxView] = useState(lastPage.inboxView ?? "all");
+  const [admissionsView, setAdmissionsView] = useState(lastPage.admissionsView ?? "enquiry");
+  const [certKind, setCertKind] = useState(lastPage.certKind ?? ""); // certificates listed: "" for all
   const [query, setQuery] = useState("");
   // Transport: the map starts as a small preview ("routes"); "map" opens it.
   const [view, setView] = useState("routes");
@@ -156,10 +168,13 @@ export default function App() {
   // Academic head: checks every teacher's results (as the owner allows),
   // records read-only, no parent chats or classroom screens.
   const isAcademicHead = role === "academic_head";
-  // Principal, accountant and academic head: the whole school, read-only.
-  const readsAll = isPrincipal || isAccountant || isAcademicHead;
+  // Receptionist: admissions and certificates at the front desk (as the
+  // owner allows), no parent chats or classroom screens.
+  const isReceptionist = role === "receptionist";
+  // Principal, accountant, academic head and receptionist: the whole school.
+  const readsAll = isPrincipal || isAccountant || isAcademicHead || isReceptionist;
   // Homework, syllabus, datesheet, timetable and parent chats
-  const classroom = !isAccountant && !isAcademicHead;
+  const classroom = !isAccountant && !isAcademicHead && !isReceptionist;
   // Owners, admins, the principal and accountants: they see the whole school.
   const leads = isAdmin || readsAll;
   // Role permissions: what the owner lets this person see (1) and change
@@ -263,7 +278,14 @@ export default function App() {
   // Bus routes with their stops (for the Add student card, profiles, Owner).
   const [routes, setRoutes] = useState([]);
   // Staff: the people (employees) and, for the owner, who can sign in.
-  const [staffTab, setStaffTab] = useState("people");
+  const [staffTab, setStaffTab] = useState(lastPage.staffTab ?? "people");
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(PAGE_KEY, JSON.stringify({ mode, academicsView, feesView, plannerView, inboxView, admissionsView, certKind, staffTab }));
+    } catch {
+      // Private mode without storage: a reload goes Home, as before.
+    }
+  }, [mode, academicsView, feesView, plannerView, inboxView, admissionsView, certKind, staffTab]);
   // Staff > People as cards or as the org chart, kept on this device.
   const [staffView, setStaffView] = useState(() => {
     try {
@@ -620,6 +642,13 @@ export default function App() {
     ];
   })();
   const screens = listScreens({ isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
+  // A page kept from before a reload that this person can't open any more
+  // (their role or access changed): Home instead.
+  useEffect(() => {
+    if (!perms.ready || mode === "home") return;
+    const pages = new Set(["home", "students", "me", "team", ...screens.map((s) => SCREEN_AT[s.key]?.[0] ?? s.key)]);
+    if (!pages.has(mode)) setMode("home");
+  }, [perms.ready, screens, mode]);
   // The top bar has every section, so nothing is more than one row of tabs
   // away (data/screens.js). School settings are in the account menu.
   const sections = [
@@ -627,7 +656,7 @@ export default function App() {
     ["students", "Students"],
     ...(screens.some((s) => s.section === "office") ? [["office", "Office"]] : []),
     ...(seesFees ? [["fees", "Fees"]] : []),
-    ...(isAccountant ? [] : [["academics", "Academics"]]),
+    ...(isAccountant || isReceptionist ? [] : [["academics", "Academics"]]),
     ["planner", "Planner"],
     ...(classroom ? [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]] : []),
     ...(seesStaff || isOwner ? [["employees", "Staff", isOwner ? pendingCount : 0]] : []),
@@ -638,10 +667,14 @@ export default function App() {
     ? ["home", "students", ...(seesFees ? ["fees"] : []), "planner"]
     : isAcademicHead
     ? ["home", "students", "academics", "planner"]
+    : isReceptionist
+    ? ["home", "students", ...(seesAdmissions ? ["admissions"] : []), "planner"]
     : ["home", "students", seesFees ? "fees" : "academics", "requests"];
   const litMode = SECTION_OF[mode] ?? mode;
   // Phones: swipe sideways to the next or previous tab (not on a profile).
   useSwipeTabs(barKeys, litMode, switchMode, !studentPage);
+  // Installed app: pull down at the top of a page to reload it.
+  usePullRefresh();
   // The + in the middle of the phone tab bar: everything this person can
   // create, wherever they are. Pages open their form when `quick` changes.
   const [quick, setQuick] = useState({ kind: "", at: 0 });
