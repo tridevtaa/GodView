@@ -56,8 +56,9 @@ class _MessagesScreenState extends State<MessagesScreen> {
 
   Future<void> _load(AppState app) async {
     try {
-      final rows = await staffInbox(app.school.id);
-      if (!mounted) return;
+      final school = app.school.id;
+      final rows = await staffInbox(school);
+      if (!mounted || school != app.school.id) return;
       setState(() {
         threads = rows;
         error = null;

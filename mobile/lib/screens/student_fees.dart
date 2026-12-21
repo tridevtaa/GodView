@@ -27,6 +27,8 @@ class _StudentFeesState extends State<StudentFees> {
   List<Due>? dues;
   List<Payment> payments = [];
   String error = '';
+  int _request = 0;
+  bool refreshing = false;
   bool changed = false; // a payment was made: refresh the app's totals
 
   @override
@@ -38,9 +40,11 @@ class _StudentFeesState extends State<StudentFees> {
   }
 
   Future<void> _load() async {
+    final request = ++_request;
+    setState(() => refreshing = true);
     try {
       final (d, p) = await studentLedger(widget.app.school.id, widget.student.id);
-      if (mounted) {
+      if (mounted && request == _request) {
         setState(() {
           dues = d;
           payments = p;
@@ -48,13 +52,19 @@ class _StudentFeesState extends State<StudentFees> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => error = 'Couldn’t load fees. Check your internet and try again.');
+      if (mounted && request == _request) setState(() => error = 'Couldn’t refresh fees. Check your connection and retry.');
+    } finally {
+      if (mounted && request == _request) setState(() => refreshing = false);
     }
   }
 
   Future<void> _collect() async {
     final receipt = await showCollectSheet(context, student: widget.student, dues: dues ?? [], sessionId: widget.app.session!.id);
-    if (receipt == null || !mounted) return;
+    if (!mounted) return;
+    if (receipt == null) {
+      await _load();
+      return;
+    }
     changed = true;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(receipt.isEmpty ? 'Payment recorded.' : 'Payment recorded. Receipt $receipt.')));
     await _load();
@@ -79,7 +89,7 @@ class _StudentFeesState extends State<StudentFees> {
       },
       child: Scaffold(
         appBar: AppBar(title: Text(s.name)),
-        body: dues == null
+        body: dues == null || error.isNotEmpty
             ? (error.isNotEmpty
                 ? Padding(padding: const EdgeInsets.all(16), child: ErrorNote(error, onRetry: _load))
                 : const Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
@@ -148,7 +158,7 @@ class _StudentFeesState extends State<StudentFees> {
         bottomNavigationBar: app.collectsFees && dues != null && app.session != null
             ? SafeArea(
                 minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: FilledButton.icon(onPressed: _collect, icon: const Icon(Icons.currency_rupee_rounded, size: 20), label: const Text('Collect fee')),
+                child: FilledButton.icon(onPressed: refreshing || error.isNotEmpty ? null : _collect, icon: const Icon(Icons.currency_rupee_rounded, size: 20), label: const Text('Collect fee')),
               )
             : null,
       ),

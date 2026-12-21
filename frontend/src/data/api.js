@@ -1001,7 +1001,7 @@ export async function studentLedger(studentId) {
 // owner's payment log.
 // dues: ids of the dues being paid for (ticked on the student's Fees tab);
 // they're paid first. Left out, the oldest dues are paid first.
-export async function recordPayment(studentId, { amount, method, reference, paid_on, note, collected_by, dues }) {
+export async function recordPayment(studentId, { amount, method, reference, paid_on, note, collected_by, dues, requestId }) {
   const rows = must(
     await supabase.rpc("record_payment", {
       p_student: studentId,
@@ -1011,7 +1011,7 @@ export async function recordPayment(studentId, { amount, method, reference, paid
       p_paid_on: paid_on || null,
       p_note: note || null,
       p_collected_by: collected_by,
-      p_device: deviceInfo(),
+      p_device: { ...deviceInfo(), payment_request_id: requestId },
       ...(dues?.length ? { p_dues: dues } : {}),
     })
   );

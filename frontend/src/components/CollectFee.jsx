@@ -13,16 +13,19 @@ import { today as todayStr } from "../data/dates.js";
 // Collect a fee without leaving the page: pick the student (skipped when
 // one is given), take the payment, then the receipt. Owners and admins.
 export default function CollectFee({ school, students, student: given = null, onClose, onPaid, onOpenStudent }) {
+  const [saving, setSaving] = useState(false);
+  const [confirmed, setConfirmed] = useState(null);
+  const [fetching, setFetching] = useState(false);
   const [student, setStudent] = useState(given);
   const [ledger, setLedger] = useState(null);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState(null); // { payment, dues }
 
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && !receipt && onClose();
+    const onKey = (e) => e.key === "Escape" && !saving && !receipt && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, receipt]);
+  }, [onClose, receipt, saving]);
 
   // The picked student's dues, to suggest the amount and name what's paid.
   useEffect(() => {
@@ -48,25 +51,43 @@ export default function CollectFee({ school, students, student: given = null, on
   const dueNow = open.filter((d) => !d.due_date || d.due_date <= now).reduce((t, d) => t + Number(d.balance), 0);
   const later = open.reduce((t, d) => t + Number(d.balance), 0) - dueNow;
 
+  async function loadReceipt(saved) {
+    setFetching(true);
+    try {
+      const [{ dues, payments }, feeHeads] = await Promise.all([studentLedger(student.id), listFeeHeads(school.id)]);
+      const payment = payments.find((p) => p.id === saved.payment_id);
+      if (!payment) return;
+      const heads = new Map(feeHeads.map((h) => [h.id, h.name]));
+      setReceipt({ payment, dues: dues.map((d) => ({ ...d, head_name: heads.get(d.head_id) })) });
+    } catch {
+      // Keep the confirmation visible. Only the receipt lookup can be retried.
+    } finally {
+      setFetching(false);
+    }
+  }
+
   async function save(form) {
-    const saved = await recordPayment(student.id, form);
+    setSaving(true);
+    let saved;
+    try {
+      saved = await recordPayment(student.id, form);
+      if (!saved?.payment_id) throw new Error("Missing confirmation");
+      setConfirmed(saved);
+    } finally {
+      setSaving(false);
+    }
+    Promise.resolve().then(() => onPaid?.()).catch(() => {});
     haptic("success");
-    onPaid?.();
-    // Fresh dues so the receipt names exactly what this paid.
-    const { dues, payments } = await studentLedger(student.id);
-    const heads = new Map((await listFeeHeads(school.id)).map((h) => [h.id, h.name]));
-    const payment = payments.find((p) => p.receipt_no === saved?.receipt_no) ?? payments[0];
-    if (payment) setReceipt({ payment, dues: dues.map((d) => ({ ...d, head_name: heads.get(d.head_id) })) });
-    else onClose();
+    await loadReceipt(saved);
   }
 
   if (receipt) return <Receipt school={school} person={student} payment={receipt.payment} dues={receipt.dues} onClose={onClose} />;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop" onClick={saving ? undefined : onClose}>
       <section className="modal collect" role="dialog" aria-modal="true" aria-label="Collect fee" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          {student && !given ? (
+          {student && !given && !confirmed && !saving ? (
             <button className="back-btn" onClick={() => setStudent(null)} aria-label="Pick another student" title="Back">
               <Icon name="chevronLeft" size={20} />
             </button>
@@ -74,17 +95,27 @@ export default function CollectFee({ school, students, student: given = null, on
           <h2>
             <Icon name="rupee" /> Collect fee
           </h2>
-          <button className="btn-icon" onClick={onClose} aria-label="Close">
+          <button className="btn-icon" disabled={saving} onClick={onClose} aria-label="Close">
             <Icon name="x" size={18} />
           </button>
         </div>
         <div className="modal-body">
-          {!student ? (
+          {confirmed ? (
+            <div role="status">
+              <p>Payment recorded for {student.name}. Receipt {confirmed.receipt_no}.</p>
+              {fetching ? <p>Loading receipt…</p> : (
+                <>
+                  <p>Couldn’t load the receipt. You can retry without collecting again.</p>
+                  <button className="btn btn-primary" onClick={() => loadReceipt(confirmed)}>Retry receipt</button>
+                </>
+              )}
+            </div>
+          ) : !student ? (
             <StudentPicker students={students} onPick={setStudent} />
           ) : (
             <>
               <div className="collect-who navy-card">
-                <button type="button" className="collect-open" onClick={() => onOpenStudent?.(student.id)} title="Open student">
+                <button type="button" className="collect-open" disabled={saving} onClick={() => onOpenStudent?.(student.id)} title="Open student">
                   <Photo person={student} className="inbox-photo" />
                   <span className="collect-name">
                     <strong>{student.name}</strong>

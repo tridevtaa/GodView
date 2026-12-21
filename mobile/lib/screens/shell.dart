@@ -96,6 +96,7 @@ class _ShellState extends State<Shell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       Push.start(onOpen: _open, onShown: _shown);
       _widgetTaps = WidgetSync.listen(_open);
     });

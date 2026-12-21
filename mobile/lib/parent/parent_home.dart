@@ -68,7 +68,7 @@ class _HomeBodyState extends State<_HomeBody> {
   List<CalItem>? calendar;
   List<DbRow>? results;
   List<DbRow>? timetable;
-  bool feesFailed = false;
+  bool get feesFailed => failed.contains('fees') && dues == null;
 
   Child get child => widget.child;
 
@@ -78,19 +78,35 @@ class _HomeBodyState extends State<_HomeBody> {
     _load();
   }
 
+  int _request = 0;
+  final failed = <String>{};
+
   Future<void> _load() async {
+    final request = ++_request;
+    Future<void> read<T>(String name, Future<T> source, void Function(T) apply) async {
+      try {
+        final value = await source;
+        if (!mounted || request != _request) return;
+        setState(() {
+          apply(value);
+          failed.remove(name);
+        });
+      } catch (_) {
+        if (mounted && request == _request) setState(() => failed.add(name));
+      }
+    }
+
     await Future.wait([
-      studentLedger(child.schoolId, child.id).then((r) => _set(() => dues = r.$1), onError: (_) => _set(() => feesFailed = true)),
-      childHomework(child.id).then((r) => _set(() => homework = r), onError: (_) => _set(() => homework = const [])),
-      attendanceMonth(child.id, localDay()).then((r) => _set(() => days = r), onError: (_) => _set(() => days = const [])),
-      listNotices(child.schoolId).then((r) => _set(() => notices = r), onError: (_) => _set(() => notices = const [])),
-      childDatesheet(child.id).then((r) => _set(() => exams = r), onError: (_) => _set(() => exams = const [])),
-      loadCalendar(child.schoolId).then((r) => _set(() => calendar = r), onError: (_) => _set(() => calendar = const [])),
-      (child.sessionId == null ? Future.value(<DbRow>[]) : studentResults(child.id, child.sessionId!))
-          .then((r) => _set(() => results = r), onError: (_) => _set(() => results = const [])),
-      childTimetable(child.id).then((r) => _set(() => timetable = r), onError: (_) => _set(() => timetable = const [])),
+      read('fees', studentLedger(child.schoolId, child.id), (r) => dues = r.$1),
+      read('homework', childHomework(child.id), (r) => homework = r),
+      read('attendance', attendanceMonth(child.id, localDay()), (r) => days = r),
+      read('notices', listNotices(child.schoolId), (r) => notices = r),
+      read('exams', childDatesheet(child.id), (r) => exams = r),
+      read('calendar', loadCalendar(child.schoolId), (r) => calendar = r),
+      read('results', child.sessionId == null ? Future.value(<DbRow>[]) : studentResults(child.id, child.sessionId!), (r) => results = r),
+      read('timetable', childTimetable(child.id), (r) => timetable = r),
     ]);
-    _syncWidget();
+    if (request == _request && !failed.any({'attendance', 'fees', 'exams'}.contains)) _syncWidget();
   }
 
   // The home screen widget: the child's attendance this month, fees due and
@@ -151,9 +167,6 @@ class _HomeBodyState extends State<_HomeBody> {
 
   static String _n(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
 
-  void _set(VoidCallback f) {
-    if (mounted) setState(f);
-  }
 
   // What's new for this child, newest kinds first; the strip over the film.
   List<AlertItem> _alerts(ParentState st, DbRow? next, String today) {
@@ -236,12 +249,14 @@ class _HomeBodyState extends State<_HomeBody> {
       },
       account: AccountBubble(onTap: () => showParentAccount(context, st)),
       alerts: _alerts(st, next, today),
-      card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, homework: homework, days: days),
+      card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, failed: failed, homework: homework, days: days),
       children: [
-        RingsCard(rings: _rings()),
-        _attendance(),
-        PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
-        AgendaCard(
+        if (failed.isNotEmpty)
+          ErrorNote('Couldn’t refresh ${failed.join(', ')}. Some details may be out of date.', onRetry: _load),
+        if (results != null || !failed.contains('results')) RingsCard(rings: _rings()),
+        if (days != null || !failed.contains('attendance')) _attendance(),
+        if (timetable != null || !failed.contains('timetable')) PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
+        if ((exams != null || !failed.contains('exams')) && (calendar != null || !failed.contains('calendar'))) AgendaCard(
           items: exams == null || calendar == null
               ? null
               : ([
@@ -265,8 +280,8 @@ class _HomeBodyState extends State<_HomeBody> {
           badge: st.count('datesheet'),
           onMore: () => openCalendar(context, st),
         ),
-        _results(),
-        NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
+        if (results != null || !failed.contains('results')) _results(),
+        if (notices != null || !failed.contains('notices')) NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
         if (phone != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -300,11 +315,12 @@ class _HomeBodyState extends State<_HomeBody> {
 // The main card: the child (or a switch between children), today's mark,
 // fees due now, then this month's attendance, homework and messages.
 class _ChildCard extends StatelessWidget {
-  const _ChildCard({required this.child, required this.st, required this.dues, required this.feesFailed, required this.homework, required this.days});
+  const _ChildCard({required this.child, required this.st, required this.dues, required this.feesFailed, required this.failed, required this.homework, required this.days});
   final Child child;
   final ParentState st;
   final List<Due>? dues;
   final bool feesFailed;
+  final Set<String> failed;
   final List<DbRow>? homework, days;
 
   @override
@@ -322,6 +338,7 @@ class _ChildCard extends StatelessWidget {
     final next = fees?.next;
     final day = DateFormat('EEE, d MMM', 'en_IN').format(DateTime.now());
     final (markText, markDot) = switch (mark) {
+      null => (failed.contains('attendance') ? 'Unavailable' : 'Loading…', const Color(0x80FFFFFF)),
       'present' => ('Present today', const Color(0xFFB5E26B)),
       'late' => ('Late today', const Color(0xFFFFC857)),
       'absent' => ('Absent today', const Color(0xFFFF8A7A)),
@@ -372,6 +389,7 @@ class _ChildCard extends StatelessWidget {
             ]),
           ),
         ]),
+        if (feesFailed) const Text('Fees unavailable', style: TextStyle(color: Colors.white)),
         if (!feesFailed) ...[
           const SizedBox(height: 18),
           BigStat(
@@ -384,7 +402,7 @@ class _ChildCard extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(
+          if (days != null || !failed.contains('attendance')) Expanded(
             child: MiniStat(
               label: 'Attendance',
               value: days == null ? null : (marked.isEmpty ? 0 : (present * 100 / marked.length).round()),
@@ -393,7 +411,7 @@ class _ChildCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(
+          if (homework != null || !failed.contains('homework')) Expanded(
             child: MiniStat(label: 'Homework', value: homework == null ? null : toDo.length, format: count, alert: dueSoon > 0 || st.count('homework') > 0, onTap: () => ParentShell.goTo(context, 'homework')),
           ),
           const SizedBox(width: 8),

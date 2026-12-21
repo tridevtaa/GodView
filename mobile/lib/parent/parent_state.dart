@@ -14,7 +14,8 @@ class ParentState extends ChangeNotifier {
   final String me; // +91…, how their messages are signed
   List<Child>? children; // null until loaded
   String? childId;
-  Map<String, Grade> grades = {};
+  Map<String, Map<String, Grade>> gradesBySchool = {};
+  int _familyRequest = 0;
   String? error;
   // "<child>:<section>" -> (unread, seen_at), from the database.
   Map<String, (int, String?)> unread = {};
@@ -26,20 +27,28 @@ class ParentState extends ChangeNotifier {
   static const _childKey = 'godview.child';
 
   Future<void> load() async {
+    final request = ++_familyRequest;
     error = null;
     notifyListeners();
     try {
       final kids = await parentFamily();
-      if (kids.isNotEmpty) {
-        // The school's own grade names ("KG 1", "Class 5"…), best effort.
-        final g = await listGrades(kids.first.schoolId).catchError((_) => <Grade>[]);
-        grades = {for (final x in g) x.code: x};
-      }
+      final schools = kids.map((k) => k.schoolId).toSet();
+      final labels = await Future.wait(schools.map((id) async {
+        try {
+          final grades = await listGrades(id);
+          return MapEntry(id, {for (final g in grades) g.code: g});
+        } catch (_) {
+          return MapEntry(id, gradesBySchool[id] ?? <String, Grade>{});
+        }
+      }));
       final kept = (await SharedPreferences.getInstance()).getString(_childKey);
+      if (request != _familyRequest) return;
+      gradesBySchool = Map.fromEntries(labels);
       children = kids;
       childId = kids.any((k) => k.id == (childId ?? kept)) ? (childId ?? kept) : kids.firstOrNull?.id;
       useAccent(child?.school['theme_color'] as String?);
     } catch (_) {
+      if (request != _familyRequest) return;
       error = 'Couldn’t load your children’s details. Check your internet and try again.';
     }
     notifyListeners();
@@ -85,8 +94,8 @@ class ParentState extends ChangeNotifier {
     return when != null && since != null && '$when'.compareTo(since) > 0;
   }
 
-  String gradeLabel(String code) => grades[code]?.label ?? (RegExp(r'^\d+$').hasMatch(code) ? 'Grade $code' : code);
   String classText(Child c) {
+    String gradeLabel(String code) => gradesBySchool[c.schoolId]?[code]?.label ?? (RegExp(r'^\d+$').hasMatch(code) ? 'Grade $code' : code);
     final s = c.student;
     if (s.klass.isEmpty) return '';
     return s.section == null ? gradeLabel(s.klass) : '${gradeLabel(s.klass)} · ${s.section}';

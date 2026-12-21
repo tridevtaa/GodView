@@ -71,7 +71,11 @@ class AppState extends ChangeNotifier {
 
   static Future<String?> chosenSchool() async => (await SharedPreferences.getInstance()).getString(_chosenKey);
 
+  int _loadId = 0;
+  int _inboxId = 0;
+
   Future<void> switchSchool(Membership m) async {
+    ++_inboxId;
     membership = m;
     useAccent(m.school.raw['theme_color'] as String?);
     sessions = [];
@@ -81,30 +85,40 @@ class AppState extends ChangeNotifier {
     classTeacherOf = [];
     inboxCount = 0;
     students = null;
-    notifyListeners();
-    (await SharedPreferences.getInstance()).setString(_chosenKey, m.school.id);
-    await load();
+    final refresh = load();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (school.id == m.school.id) await prefs.setString(_chosenKey, m.school.id);
+    } catch (_) {
+      // Preference storage is optional.
+    }
+    await refresh;
   }
 
   Future<void> load() async {
+    final request = ++_loadId;
     loading = true;
     error = null;
     notifyListeners();
     try {
       final schoolId = school.id;
       final results = await Future.wait([listSessions(schoolId), listGrades(schoolId).catchError((_) => <Grade>[]), myPermissions(schoolId, role)]);
+      if (request != _loadId) return;
       sessions = results[0] as List<AcademicSession>;
       grades = {for (final g in results[1] as List<Grade>) g.code: g};
       perms = results[2] as Map<String, int>;
       session = currentSession(sessions);
       if (!leads && session != null) {
-        classTeacherOf = await myClassTeacherOf(schoolId, session!.id, user.email ?? '').catchError((_) => <DbRow>[]);
+        final classes = await myClassTeacherOf(schoolId, session!.id, user.email ?? '').catchError((_) => <DbRow>[]);
+        if (request != _loadId) return;
+        classTeacherOf = classes;
       }
       if (classroom) unawaited(refreshInbox());
       if (session == null) {
         students = [];
       } else {
         final list = await loadStudents(schoolId, session!.id);
+        if (request != _loadId) return;
         list.sort(_byClass);
         students = list;
         loading = false;
@@ -112,15 +126,19 @@ class AppState extends ChangeNotifier {
         await addPhotoLinks(list);
       }
     } catch (e) {
+      if (request != _loadId) return;
       error = 'Couldn’t load students. Check your internet and try again.';
     }
+    if (request != _loadId) return;
     loading = false;
     notifyListeners();
   }
 
   Future<void> refreshInbox([List<DbRow>? rows]) async {
+    final request = ++_inboxId;
     try {
       rows ??= await staffInbox(school.id);
+      if (request != _inboxId) return;
       final n = rows.where((t) => _int(t['unread']) > 0 || _int(t['open_requests']) > 0).length;
       if (n != inboxCount) {
         inboxCount = n;

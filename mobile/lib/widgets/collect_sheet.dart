@@ -19,6 +19,7 @@ Future<String?> showCollectSheet(BuildContext context, {required Student student
     useRootNavigator: true,
     context: context,
     isScrollControlled: true,
+    enableDrag: false,
     useSafeArea: true,
     backgroundColor: C.appBg,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(radiusTile))),
@@ -62,6 +63,8 @@ class _CollectSheetState extends State<_CollectSheet> {
   bool more = false;
   late String paidOn = today;
   final noteCtl = TextEditingController();
+  final requestId = newPaymentRequestId();
+  bool unconfirmed = false;
   bool busy = false;
   String error = '';
 
@@ -124,13 +127,13 @@ class _CollectSheetState extends State<_CollectSheet> {
 
   bool get needsRef => method != 'cash';
   bool get ready =>
-      amount > 0 &&
+      !unconfirmed && amount > 0 &&
       collectorCtl.text.trim().isNotEmpty &&
       (!needsRef || referenceCtl.text.trim().isNotEmpty) &&
       (eff != 'pick' || fee == 'earlier' || scope.isNotEmpty || typed);
 
   Future<void> _submit() async {
-    if (!ready) return;
+    if (busy || !ready) return;
     setState(() {
       busy = true;
       error = '';
@@ -145,17 +148,24 @@ class _CollectSheetState extends State<_CollectSheet> {
         paidOn: paidOn,
         note: noteCtl.text,
         collectedBy: who,
+        requestId: requestId,
         dues: scope.map((d) => d.id).toList(),
       );
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_collectorsKey, [who, ...recent.where((x) => x.toLowerCase() != who.toLowerCase())].take(4).toList());
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setStringList(_collectorsKey, [who, ...recent.where((x) => x.toLowerCase() != who.toLowerCase())].take(4).toList());
+      } catch (_) {
+        // A saved payment is independent of local collector suggestions.
+      }
       if (mounted) Navigator.of(context).pop(receipt ?? '');
     } catch (e) {
+      if (!mounted) return;
       setState(() {
+        unconfirmed = true;
         busy = false;
         error = '$e'.contains('not allowed')
             ? 'You can’t collect fees. The owner can change this in App access.'
-            : 'Couldn’t record the payment. Check the amount and try again.';
+            : 'Payment not confirmed. Check payment history before collecting again.';
       });
     }
   }
@@ -164,10 +174,13 @@ class _CollectSheetState extends State<_CollectSheet> {
   Widget build(BuildContext context) {
     final covers = coversText(amount, open, scope, suggested);
 
-    return Padding(
+    return PopScope(
+      canPop: !busy,
+      child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: DraggableScrollableSheet(
         expand: false,
+        shouldCloseOnMinExtent: !busy,
         initialChildSize: 0.92,
         maxChildSize: 0.95,
         builder: (context, scroll) => ListView(
@@ -284,9 +297,10 @@ class _CollectSheetState extends State<_CollectSheet> {
               child: Text(busy ? 'Saving…' : amount > 0 ? 'Collect ${rupees(amount)}' : 'Collect'),
             ),
             const SizedBox(height: 6),
-            TextButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: const Text('Cancel')),
+            TextButton(onPressed: busy ? null : () => Navigator.of(context).pop(), child: Text(unconfirmed ? 'Close' : 'Cancel')),
           ],
         ),
+      ),
       ),
     );
   }

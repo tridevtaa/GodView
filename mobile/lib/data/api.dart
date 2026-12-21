@@ -352,6 +352,7 @@ Future<String?> recordPayment(
   required String paidOn,
   String? note,
   required String collectedBy,
+  required String requestId,
   List<String> dues = const [],
 }) async {
   final rows = await db.rpc('record_payment', params: {
@@ -362,7 +363,7 @@ Future<String?> recordPayment(
     'p_paid_on': paidOn,
     'p_note': (note ?? '').trim().isEmpty ? null : note!.trim(),
     'p_collected_by': collectedBy.trim(),
-    'p_device': deviceInfo(),
+    'p_device': {...deviceInfo(), 'payment_request_id': requestId},
     if (dues.isNotEmpty) 'p_dues': dues,
   });
   final list = rows as List? ?? const [];
@@ -454,6 +455,8 @@ Future<void> deleteNotice(Notice n) async {
 
 const _noticeImages = 'notice-images';
 const noticeImageDays = 30; // pictures go this long after posting
+
+String newPaymentRequestId() => _uuid();
 
 String _uuid() {
   final r = Random.secure();

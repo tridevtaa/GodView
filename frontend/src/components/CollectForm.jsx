@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { METHODS, rupees } from "../data/money.js";
 import { coverage, describeDues, isEarlier, n, payOrder, shortHead } from "../data/feeDues.js";
 import Icon from "./Icon.jsx";
@@ -58,6 +58,7 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
   const [more, setMore] = useState(false);
   const [paidOn, setPaidOn] = useState(todayStr);
   const [note, setNote] = useState("");
+  const submitted = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -107,15 +108,16 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
 
   async function submit(e) {
     e.preventDefault();
-    if (!ready) return;
+    if (!ready || submitted.current) return;
+    submitted.current = true;
     setBusy(true);
     setError("");
     const who = collector.trim();
     try {
-      await onSave({ amount, method, reference: needsRef ? reference : "", paid_on: paidOn, note, collected_by: who, dues: scope.map((d) => d.id) });
+      await onSave({ requestId: crypto.randomUUID(), amount, method, reference: needsRef ? reference : "", paid_on: paidOn, note, collected_by: who, dues: scope.map((d) => d.id) });
       rememberCollector(who);
     } catch (err) {
-      setError(err?.message === "not allowed" ? "You can’t collect fees. The owner can change this in App access." : "Couldn’t record the payment. Check the amount and try again.");
+      setError(err?.message === "not allowed" ? "You can’t collect fees. The owner can change this in App access." : "Payment not confirmed. Check payment history before collecting again.");
       setBusy(false);
     }
   }
@@ -216,7 +218,7 @@ export default function CollectForm({ dues, sid, picked = [], onSave, onCancel }
         <button type="button" className="btn btn-secondary" onClick={onCancel} disabled={busy}>
           Cancel
         </button>
-        <button className="btn btn-primary" disabled={busy || !ready}>
+        <button className="btn btn-primary" disabled={busy || !!error || !ready}>
           {busy ? "Saving…" : n(amount) > 0 ? `Collect ${rupees(amount)}` : "Collect"}
         </button>
       </div>

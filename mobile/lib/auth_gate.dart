@@ -141,7 +141,7 @@ class _AuthGateState extends State<AuthGate> {
   Widget _screen() {
     switch (status) {
       case _Status.member:
-        return AppScope(state: app!, child: const Shell());
+        return AppScope(state: app!, child: Builder(builder: (context) => Shell(key: ValueKey(AppScope.of(context).school.id))));
       case _Status.signedOut:
         return Welcome(onSignIn: signIn, error: error);
       case _Status.twoStep:
