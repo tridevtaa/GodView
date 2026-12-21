@@ -7,9 +7,10 @@ import '../data/format.dart';
 import '../theme.dart';
 import '../widgets/accent_picker.dart';
 import '../widgets/common.dart';
+import '../widgets/upi_setting.dart';
 
 // Who's signed in, which school is open (switch when in more than one), the
-// school's colour (owners pick it), and sign out.
+// school's colour and UPI ID for fees (owners set them), and sign out.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
@@ -61,6 +62,10 @@ class AccountScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (app.role == 'owner') ...[
+            const SectionLabel('UPI for fees'),
+            UpiSettingTile(key: ValueKey('upi-${app.school.id}'), app: app),
+          ],
           const SectionLabel('App colour'),
           Tile(
             child: AccentPicker(
