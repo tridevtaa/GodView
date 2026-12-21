@@ -18,6 +18,8 @@ import 'students.dart';
 import '../widgets/kept_nav.dart';
 import '../widgets/quick_actions.dart';
 import '../widgets/student_picker.dart';
+import '../data/widget_sync.dart';
+import 'dart:async';
 
 // The signed-in app: one screen per tab, and the floating tab bar the web
 // app has on phones.
@@ -27,6 +29,12 @@ class Shell extends StatefulWidget {
   static void goTo(BuildContext context, String tab, [String? view]) => context.findAncestorStateOfType<_ShellState>()?.go(tab, view);
 
   // Where to open a page so the bars stay: the tabs' own navigator.
+  // What a pull past Home's left edge opens (Goddess, for owners and admins).
+  static void setLeftEdge(BuildContext context, VoidCallback? f) {
+    final shell = context.findAncestorStateOfType<_ShellState>();
+    if (shell != null) shell.leftEdge = f;
+  }
+
   static NavigatorState nav(BuildContext context) {
     final shell = context is StatefulElement && context.state is _ShellState ? context.state as _ShellState : context.findAncestorStateOfType<_ShellState>();
     return shell?._nav.currentState ?? Navigator.of(context);
@@ -38,7 +46,13 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   String key = 'home';
-  final _built = <String>{'home'}; // tabs opened so far (the rest wait)
+  // The tabs side by side: a swipe moves between them. Each is built the
+  // first time it shows, then kept.
+  final _pages = PageController();
+  List<String> _pageKeys = const ['home'];
+  VoidCallback? leftEdge;
+  double _pull = 0;
+  bool _pulled = false;
   final _search = GlobalKey<LiveSearchState>();
   bool searching = false;
   final _nav = GlobalKey<NavigatorState>();
@@ -57,26 +71,48 @@ class _ShellState extends State<Shell> {
     }
     _search.currentState?.close();
     _nav.currentState?.popUntil((r) => r.isFirst);
-    setState(() {
-      key = k;
-      _built.add(k);
-    });
+    setState(() => key = k);
+    final i = _pageKeys.indexOf(k);
+    if (i >= 0 && _pages.hasClients && _pages.page?.round() != i) _pages.jumpToPage(i);
+  }
+
+  // Past Home's left edge: Goddess, once per pull.
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0 || n.metrics.axis != Axis.horizontal) return false;
+    if (n is ScrollStartNotification) {
+      _pull = 0;
+      _pulled = false;
+    } else if (n is OverscrollNotification && n.overscroll < 0 && n.dragDetails != null && n.metrics.pixels <= 0) {
+      _pull -= n.overscroll;
+      if (_pull > 56 && !_pulled && leftEdge != null) {
+        _pulled = true;
+        leftEdge!();
+      }
+    }
+    return false;
   }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => Push.start(onOpen: _open, onShown: _shown));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Push.start(onOpen: _open, onShown: _shown);
+      _widgetTaps = WidgetSync.listen(_open);
+    });
   }
+
+  StreamSubscription<Uri?>? _widgetTaps;
 
   @override
   void dispose() {
     Push.stopListening();
+    _widgetTaps?.cancel();
+    _pages.dispose();
     super.dispose();
   }
 
-  // Where a tapped notification leads: a conversation, the noticeboard, or
-  // a section (the everyday reminders).
+  // Where a tapped notification (or home screen widget) leads: a
+  // conversation, the noticeboard, or a section.
   void _open(PushTarget to) {
     if (!mounted) return;
     final app = AppScope.of(context);
@@ -87,10 +123,18 @@ class _ShellState extends State<Shell> {
       nav.push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
     } else {
       nav.popUntil((r) => r.isFirst);
-      if (to.go == 'attendance' || to.go == 'homework') return go('academics', to.go);
+      if (to.go == 'attendance' && !app.seesAttendance) return go('home');
+      if (to.go == 'attendance' || to.go == 'homework') {
+        go('home'); // over Home, so the tab bar doesn't point at another tab
+        return go('academics', to.go);
+      }
+      if (to.go == 'timetable') {
+        go('home');
+        return openPlanner(_inside, app, 'timetable');
+      }
       go(switch (to.go) {
         'fees' || 'payment-log' => app.seesFees ? 'fees' : 'home',
-        'requests' => app.classroom ? 'messages' : 'home',
+        'requests' || 'inbox' => app.classroom ? 'messages' : 'home',
         _ => 'home',
       });
     }
@@ -151,6 +195,7 @@ class _ShellState extends State<Shell> {
     final app = AppScope.of(context);
     final tabs = _all.where((t) => switch (t.$1) { 'fees' => app.seesFees, 'messages' => app.classroom, _ => true }).toList();
     final pages = tabs.where((t) => t.$1 != 'more').toList();
+    _pageKeys = [for (final t in pages) t.$1];
     final tab = tabs.indexWhere((t) => t.$1 == key).clamp(0, tabs.length - 1);
     final bottom = MediaQuery.paddingOf(context).bottom;
     final double lift = (bottom > 0 ? bottom : 10.0) + 64 + 9; // the tab bar (64), then a 9 gap
@@ -178,9 +223,16 @@ class _ShellState extends State<Shell> {
             navKey: _nav,
             room: searchRoom,
             onDepth: (n) => setState(() => depth = n),
-            child: IndexedStack(
-              index: pages.indexWhere((t) => t.$1 == tabs[tab].$1).clamp(0, pages.length - 1),
-              children: [for (final t in pages) _built.contains(t.$1) ? _screen(t.$1) : const SizedBox()],
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onScroll,
+              child: PageView(
+                controller: _pages,
+                physics: const PageScrollPhysics(parent: ClampingScrollPhysics()),
+                onPageChanged: (i) {
+                  if (i < pages.length && pages[i].$1 != key) setState(() => key = pages[i].$1);
+                },
+                children: [for (final t in pages) _Kept(key: ValueKey(t.$1), child: _screen(t.$1))],
+              ),
             ),
           ),
           // Above the tab bar, as on the web's phones: the search bar, and the
@@ -203,5 +255,25 @@ class _ShellState extends State<Shell> {
         ),
       ),
     );
+  }
+}
+
+// A tab kept alive once built, so swiping away doesn't lose its place.
+class _Kept extends StatefulWidget {
+  const _Kept({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_Kept> createState() => _KeptState();
+}
+
+class _KeptState extends State<_Kept> with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

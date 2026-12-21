@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'data/widget_sync.dart';
 import 'dart:io';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -112,6 +113,7 @@ Future<void> signOut() async {
   // A slow network shouldn't keep the person signed in.
   await Push.stop().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
   useMyAccent(null);
+  WidgetSync.clear();
   try {
     await db.auth.signOut();
   } catch (_) {

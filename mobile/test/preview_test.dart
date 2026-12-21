@@ -23,6 +23,7 @@ import 'package:godview/screens/student_form.dart';
 import 'package:godview/screens/student_profile.dart';
 import 'package:godview/theme.dart';
 import 'package:godview/widgets/home_extras.dart';
+import 'package:godview/widgets/home_more.dart';
 import 'package:godview/widgets/logo_splash.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -345,7 +346,7 @@ void main() {
   testWidgets('goddess: a swipe across Home (owner)', skip: !preview, (t) async {
     askGoddess = (_) async => {'say': 'Fees due now are ₹13,000 from 4 students. Opening Fees for you.', 'mood': 'concerned', 'action': {'type': 'go', 'target': 'fees'}};
     await shot(t, AppScope(state: sample('owner'), child: const Shell()), 'goddess-pre');
-    await t.fling(find.text('Collected today'), const Offset(-300, 0), 1500);
+    await t.fling(find.text('Collected today'), const Offset(300, 0), 1500);
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/goddess.png'));
     await t.tap(find.text('How much fee is due?'));
@@ -356,6 +357,54 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(GoddessScreen), findsNothing); // she went to Fees
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/goddess-went.png'));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('notifications: stacked, opened, cleared; tabs swipe (owner)', skip: !preview, (t) async {
+    final app = sample('owner')..inboxCount = 2;
+    await shot(t, AppScope(state: app, child: const Shell()), 'alerts-stack');
+    // Mid-press: nothing may show behind the card.
+    final press = await t.startGesture(t.getCenter(find.byType(AlertStrip)));
+    await t.pump(const Duration(milliseconds: 300));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/alerts-press.png'));
+    await press.cancel();
+    await t.pumpAndSettle();
+    await t.tap(find.byType(AlertStrip));
+    // Mid-way: the pile turns into the list in place, nothing behind it.
+    await t.pump(const Duration(milliseconds: 180));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/alerts-opening.png'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/alerts-open.png'));
+    await t.longPress(find.textContaining('still to mark'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/alerts-hold.png'));
+    await t.tap(find.text('Clear'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/alerts-cleared.png'));
+    ClearedAlerts.seen.value = {};
+    await t.fling(find.text('Collected today'), const Offset(-300, 0), 1500);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/tabs-swiped.png'));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('attendance card: owner, class teacher', skip: !preview, (t) async {
+    await shot(t, AppScope(state: sample('owner'), child: const Shell()), 'att-pre');
+    await tapMid(t, find.byType(AttendanceCard), tap: false);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/att-owner.png'));
+    await t.pumpWidget(const SizedBox());
+    final was = api.loadAttendance;
+    api.loadAttendance = (_, _) async => [
+          {'student_id': 'st0', 'status': 'present'},
+          {'student_id': 'st1', 'status': 'present'},
+          {'student_id': 'st2', 'status': 'absent'},
+          {'student_id': 'st3', 'status': 'late'},
+        ];
+    final teacher = sample('teacher')..classTeacherOf = [{'class': '4', 'section': 'A'}];
+    await shot(t, AppScope(state: teacher, child: const Shell()), 'att-pre2');
+    await tapMid(t, find.byType(AttendanceCard), tap: false);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/att-teacher.png'));
+    api.loadAttendance = was;
     await t.pumpWidget(const SizedBox());
   });
 
@@ -582,6 +631,13 @@ void main() {
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-leave.png'));
     await t.pumpWidget(const SizedBox()); // stops the refresh timers
+  });
+
+  testWidgets('attendance card: parent', skip: !preview, (t) async {
+    await shot(t, parentApp(), 'att-pre3');
+    await tapMid(t, find.byType(AttendanceCard), tap: false);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/att-parent.png'));
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('parent: set password', skip: !preview, (t) async {

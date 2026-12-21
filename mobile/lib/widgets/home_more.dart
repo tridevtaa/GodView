@@ -203,3 +203,146 @@ class WeekBarsCard extends StatelessWidget {
     );
   }
 }
+
+// ------------------------------------------------------------ attendance ---
+
+// Counts of each mark: today's for a school or a class, a month's for a
+// child.
+class Marks {
+  const Marks({this.present = 0, this.late = 0, this.absent = 0, this.leave = 0, this.unmarked = 0});
+  final int present, late, absent, leave, unmarked;
+  int get marked => present + late + absent + leave;
+  int get here => present + late;
+  double get share => marked == 0 ? 0 : here / marked;
+  Marks operator +(Marks o) => Marks(present: present + o.present, late: late + o.late, absent: absent + o.absent, leave: leave + o.leave, unmarked: unmarked + o.unmarked);
+}
+
+// One class (or one day) under the totals.
+class MarkRow {
+  const MarkRow(this.label, this.marks);
+  final String label;
+  final Marks marks;
+}
+
+const _markColors = {'present': C.feePaid, 'late': C.feeDue, 'leave': Color(0xFFB9BCD0), 'absent': C.feeOverdue};
+
+// Attendance at a glance: the share present in a ring, one bar split by
+// mark, and either the classes to look at or the child's days.
+class AttendanceCard extends StatelessWidget {
+  const AttendanceCard({super.key, required this.title, required this.marks, required this.headline, this.note = 'Everyone marked', this.rows = const [], this.days, this.onMore});
+  final String title, headline;
+  final String note; // under the headline once all are marked
+  final Marks? marks; // null: still loading
+  final List<MarkRow> rows; // classes, lowest first
+  final List<String>? days; // a child's days in order: present, late, absent, leave
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = marks;
+    if (m == null || (m.marked == 0 && m.unmarked == 0)) return const SizedBox.shrink();
+    final waiting = m.marked == 0;
+    final parts = [
+      ('present', m.present, 'present'),
+      ('late', m.late, 'late'),
+      ('leave', m.leave, 'on leave'),
+      ('absent', m.absent, 'absent'),
+    ].where((p) => p.$2 > 0).toList();
+    return HomeCard(
+      pic: 'attendance',
+      title: title,
+      action: 'Attendance',
+      onTap: onMore,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          waiting
+              ? Container(
+                  width: 58,
+                  height: 58,
+                  decoration: const BoxDecoration(shape: BoxShape.circle, color: C.surface2),
+                  child: const Icon(Icons.schedule_rounded, color: C.text3, size: 26),
+                )
+              : MiniRing(m.share, size: 58, color: ResultsCard.tone(m.share)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(headline, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+              const SizedBox(height: 2),
+              Text(
+                waiting ? 'Not marked yet' : (m.unmarked > 0 ? '${m.unmarked} not marked yet' : note),
+                style: const TextStyle(fontSize: 13, color: C.text3),
+              ),
+            ]),
+          ),
+        ]),
+        if (!waiting) ...[
+          const SizedBox(height: 14),
+          // One bar, split by mark; not marked shows as the empty track.
+          ClipRRect(
+            borderRadius: BorderRadius.circular(5),
+            child: SizedBox(
+              height: 10,
+              child: Row(children: [
+                for (final p in parts) Expanded(flex: p.$2, child: Container(color: _markColors[p.$1])),
+                if (m.unmarked > 0) Expanded(flex: m.unmarked, child: Container(color: C.surface2)),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(spacing: 14, runSpacing: 4, children: [
+            for (final p in parts)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(width: 8, height: 8, decoration: BoxDecoration(color: _markColors[p.$1], shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                Text('${p.$2} ${p.$3}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.text2)),
+              ]),
+          ]),
+        ],
+        if (days != null && days!.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          // A square for each marked day this month, 16 to a row.
+          LayoutBuilder(builder: (context, box) {
+            const gap = 5.0;
+            final size = (box.maxWidth - gap * 15) / 16;
+            return Wrap(spacing: gap, runSpacing: gap, children: [
+              for (final d in days!)
+                Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(color: _markColors[d] ?? C.border, borderRadius: BorderRadius.circular(size * 0.28)),
+                ),
+            ]);
+          }),
+        ],
+        for (final r in rows.take(4))
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(children: [
+              SizedBox(width: 92, child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600))),
+              Expanded(
+                child: r.marks.marked == 0
+                    ? const Text('Not marked', style: TextStyle(fontSize: 12.5, color: C.text3))
+                    : TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: r.marks.share),
+                        duration: const Duration(milliseconds: 800),
+                        curve: Curves.easeOutCubic,
+                        builder: (_, v, _) => ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(value: v, minHeight: 8, backgroundColor: C.surface2, color: ResultsCard.tone(r.marks.share)),
+                        ),
+                      ),
+              ),
+              SizedBox(
+                width: 52,
+                child: Text(
+                  r.marks.marked == 0 ? '' : '${r.marks.here}/${r.marks.marked}',
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.text2),
+                ),
+              ),
+            ]),
+          ),
+      ]),
+    );
+  }
+}

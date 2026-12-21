@@ -165,6 +165,7 @@ class _GoddessScreenState extends State<GoddessScreen> {
   String heard = '';
 
   bool hello = false; // her greeting is being said aloud
+  double _swipe = 0;
 
   @override
   void initState() {
@@ -378,7 +379,15 @@ class _GoddessScreenState extends State<GoddessScreen> {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
-      child: Scaffold(
+      // A swipe to the left takes her away, back to Home (she sits to its left).
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragStart: (_) => _swipe = 0,
+        onHorizontalDragUpdate: (d) => _swipe += d.delta.dx,
+        onHorizontalDragEnd: (d) {
+          if ((d.primaryVelocity ?? 0) < -350 || _swipe < -70) Navigator.of(context).maybePop();
+        },
+        child: Scaffold(
         backgroundColor: const Color(0xFF0E1020),
         resizeToAvoidBottomInset: false,
         body: Stack(children: [
@@ -442,6 +451,7 @@ class _GoddessScreenState extends State<GoddessScreen> {
             ]),
           ),
         ]),
+      ),
       ),
     );
   }

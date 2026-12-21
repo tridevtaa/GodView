@@ -32,10 +32,28 @@ class GoddessVoice {
       await _tts.setLanguage('en-IN');
       await _tts.setSpeechRate(defaultTargetPlatform == TargetPlatform.iOS ? 0.5 : 0.48);
       if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await _female();
         await _tts.setSharedInstance(true);
         await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [IosTextToSpeechAudioCategoryOptions.mixWithOthers, IosTextToSpeechAudioCategoryOptions.duckOthers]);
       }
     } catch (_) {}
+  }
+
+  // The iPhone's Indian English voice is a man's (Rishi): she is a woman, so
+  // pick a woman's voice, Indian English first, then British (as her own
+  // voice), then any English; the best quality installed.
+  Future<void> _female() async {
+    final all = [for (final v in (await _tts.getVoices as List? ?? const [])) if (v is Map) Map<String, dynamic>.from(v)];
+    int rank(Map<String, dynamic> v) {
+      final locale = '${v['locale']}';
+      final lang = locale == 'en-IN' ? 0 : locale == 'en-GB' ? 1 : locale.startsWith('en') ? 2 : 9;
+      final q = switch ('${v['quality']}') { 'premium' => 0, 'enhanced' => 1, _ => 2 };
+      return lang * 10 + q;
+    }
+    final women = all.where((v) => v['gender'] == 'female' && rank(v) < 90).toList()..sort((a, b) => rank(a).compareTo(rank(b)));
+    final pick = women.firstOrNull;
+    if (pick == null) return;
+    await _tts.setVoice({'name': '${pick['name']}', 'locale': '${pick['locale']}', if (pick['identifier'] != null) 'identifier': '${pick['identifier']}'});
   }
 
   // Stops whatever she is saying.

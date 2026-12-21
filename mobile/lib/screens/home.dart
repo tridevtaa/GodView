@@ -13,6 +13,8 @@ import 'account.dart';
 import 'checkin.dart';
 import 'fees.dart' show short;
 import 'goddess.dart';
+import '../data/widget_sync.dart';
+import '../theme.dart';
 import 'student_profile.dart';
 import 'home_cards.dart';
 import 'notices.dart';
@@ -44,6 +46,7 @@ class _HomeBody extends StatefulWidget {
 class _HomeBodyState extends State<_HomeBody> {
   List<DbRow>? classesToday; // leads: every class's attendance today
   int? myMarked; // a class teacher: their students marked today
+  Map<String, String>? myMarks; // a class teacher: today's marks they can see, by student
   (String, Set<String>)? exam; // the latest exam, and who has marks in it
   bool examLoaded = false;
   DbRow? feeSum;
@@ -73,7 +76,14 @@ class _HomeBodyState extends State<_HomeBody> {
       if (session != null && app.seesAttendance && app.leads)
         attendanceOverview(session.id, today).then((r) => _set(() => classesToday = r), onError: (_) => _set(() => classesToday = const [])),
       if (session != null && app.seesAttendance && !app.leads)
-        loadAttendance(session.id, today).then((r) => _set(() => myMarked = r.where((m) => _myClass.contains(m['student_id'])).length), onError: (_) => _set(() => myMarked = 0)),
+        loadAttendance(session.id, today).then((r) => _set(() {
+          final mine = _myClass;
+          myMarks = {for (final m in r) '${m['student_id']}': '${m['status']}'};
+          myMarked = r.where((m) => mine.contains(m['student_id'])).length;
+        }), onError: (_) => _set(() {
+          myMarks = const {};
+          myMarked = 0;
+        })),
       if (session != null && app.seesResults)
         latestExam(session.id).then((r) => _set(() {
           exam = r;
@@ -92,6 +102,37 @@ class _HomeBodyState extends State<_HomeBody> {
       if (session != null && app.seesResults) sessionResults(session.id).then((r) => _set(() => results = r), onError: (_) => _set(() => results = const [])),
       if (app.seesFees) _loadWeek(),
     ]);
+    loaded = true;
+    _syncWidget();
+  }
+
+  bool loaded = false; // once, so the widget never shows a half-loaded Home
+
+  // The home screen widget: today's attendance, and the figures that matter
+  // most to this person.
+  void _syncWidget() {
+    if (!mounted) return;
+    final rows = app.seesAttendance ? _markRows() : null;
+    final all = rows?.fold(const Marks(), (t, r) => t + r.marks);
+    final marked = rows == null ? null : '${rows.where((r) => r.marks.unmarked == 0 && r.marks.marked > 0).length}/${rows.length}';
+    final today = week?.lastOrNull?.amount;
+    final due = feeSum?['due_now'] as num?;
+    final periods = _periods()?.length;
+    WidgetSync.save(
+      title: app.school.name,
+      ringLabel: 'Present today',
+      // Students present out of all of them (or all in their classes).
+      ring: all == null || all.marked == 0 ? null : all.here / (all.marked + all.unmarked),
+      ringText: all == null ? '' : '${all.here}/${all.marked + all.unmarked}',
+      color: C.brand.toARGB32(),
+      stats: [
+        if (app.seesFees && today != null) WidgetStat('Collected today', rupees(today), 'fees'),
+        if (app.seesFees && due != null) WidgetStat('Due now', short(due), 'fees'),
+        if (app.leads && marked != null) WidgetStat('Classes marked', marked, 'attendance'),
+        if (periods != null && periods > 0) WidgetStat('Periods today', '$periods', 'timetable'),
+        if (app.classroom) WidgetStat('Messages waiting', '${app.inboxCount}', 'inbox'),
+      ].take(3).toList(),
+    );    WidgetSync.link(schoolId: app.school.id);
   }
 
   Future<void> _loadWeek() async {
@@ -196,26 +237,72 @@ class _HomeBodyState extends State<_HomeBody> {
     return out;
   }
 
+  // Today's attendance: the whole school for those who see every class, a
+  // class teacher's own class(es) otherwise. Nothing on Sundays.
+  // Today's marks by class: every class for leads, a class teacher's own
+  // otherwise. Null while loading.
+  List<MarkRow>? _markRows() {
+    int n(Object? v) => (v as num?)?.toInt() ?? 0;
+    if (app.leads) {
+      final list = classesToday;
+      if (list == null) return null;
+      return [
+        for (final c in list.where((c) => n(c['students']) > 0))
+          MarkRow(
+            app.classText('${c['class']}', c['section'] as String?),
+            Marks(present: n(c['present']), late: n(c['late']), absent: n(c['absent']), leave: n(c['on_leave']), unmarked: n(c['unmarked'])),
+          ),
+      ];
+    }
+    final marks = myMarks;
+    if (marks == null) return null;
+    final byClass = <String, List<String?>>{};
+    for (final st in (app.students ?? const <Student>[]).where((s) => _myClass.contains(s.id))) {
+      byClass.putIfAbsent(app.classText(st.klass, st.section), () => []).add(marks[st.id]);
+    }
+    Marks count(List<String?> l) => Marks(
+      present: l.where((x) => x == 'present').length,
+      late: l.where((x) => x == 'late').length,
+      absent: l.where((x) => x == 'absent').length,
+      leave: l.where((x) => x == 'leave').length,
+      unmarked: l.where((x) => x == null).length,
+    );
+    return [for (final e in byClass.entries) MarkRow(e.key, count(e.value))];
+  }
+
+  Widget _attendance() {
+    if (!app.seesAttendance || app.session == null || DateTime.now().weekday == DateTime.sunday) return const SizedBox.shrink();
+    void open() => Shell.goTo(context, 'academics', 'attendance');
+    final rows = _markRows();
+    if (rows == null) return const AttendanceCard(title: 'Attendance today', marks: null, headline: '');
+    final all = rows.fold(const Marks(), (t, r) => t + r.marks);
+    if (app.leads) {
+      // The classes to look at: lowest share present, among those marked.
+      final low = rows.where((r) => r.marks.marked > 0 && r.marks.share < 1).toList()..sort((a, b) => a.marks.share.compareTo(b.marks.share));
+      return AttendanceCard(
+        title: 'Attendance today',
+        marks: all,
+        headline: all.marked == 0 ? plural(all.unmarked, 'student') : '${all.here} of ${all.marked} present',
+        rows: rows.length > 1 ? low : const [],
+        onMore: open,
+      );
+    }
+    return AttendanceCard(
+      title: rows.length == 1 ? '${rows.first.label} today' : 'Your classes today',
+      marks: all,
+      headline: all.marked == 0 ? plural(all.unmarked, 'student') : '${all.here} of ${all.marked} present',
+      rows: rows.length > 1 ? rows : const [],
+      onMore: open,
+    );
+  }
+
   // Null while something they'd see is still loading.
   List<RingData>? _rings() {
     final today = localDay();
     final active = (app.students ?? const <Student>[]).where((s) => s.active).toList();
     if (app.students == null) return null;
-    RingData? att, hw, res, fees;
-    if (app.seesAttendance && app.session != null) {
-      void open() => Shell.goTo(context, 'academics', 'attendance');
-      if (app.leads) {
-        final rows = classesToday;
-        if (rows == null) return null;
-        final withKids = rows.where((r) => ((r['students'] as num?) ?? 0) > 0).toList();
-        final done = withKids.where((r) => ((r['unmarked'] as num?) ?? 0) == 0).length;
-        if (withKids.isNotEmpty) att = RingData(label: 'Attendance', done: done, total: withKids.length, center: '$done/${withKids.length}', sub: 'classes marked', onTap: open);
-      } else {
-        final mine = _myClass.length;
-        if (myMarked == null) return null;
-        if (mine > 0) att = RingData(label: 'Attendance', done: myMarked!, total: mine, center: '$myMarked/$mine', sub: 'marked today', onTap: open);
-      }
-    }
+    // (Attendance has its own card below.)
+    RingData? hw, res, fees;
     if (app.givesHomework && app.session != null) {
       final list = homework;
       if (list == null) return null;
@@ -242,11 +329,11 @@ class _HomeBodyState extends State<_HomeBody> {
       final billed = (feeSum?['billed'] as num?) ?? 0, collected = (feeSum?['collected'] as num?) ?? 0;
       if (billed > 0) fees = RingData(label: 'Fees', done: collected, total: billed, sub: '${short(collected)} of ${short(billed)}', onTap: () => Shell.goTo(context, 'fees'));
     }
-    return [att, if (app.leads) fees else hw, res, if (app.leads) hw else fees].whereType<RingData>().take(3).toList();
+    return [if (app.leads) fees else hw, res, if (app.leads) hw else fees].whereType<RingData>().take(3).toList();
   }
 
-  // Owners and admins: a swipe across Home brings Goddess in from that side.
-  double _swipe = 0;
+  // Owners and admins: a pull past Home's left edge brings Goddess in from
+  // the left (the tabs carry on to the right).
 
   void _openGoddess({bool fromLeft = false}) => openGoddess(
     context,
@@ -281,17 +368,9 @@ class _HomeBodyState extends State<_HomeBody> {
 
   @override
   Widget build(BuildContext context) {
-    final home = _home();
-    if (!app.isAdmin) return home;
-    return GestureDetector(
-      onHorizontalDragStart: (_) => _swipe = 0,
-      onHorizontalDragUpdate: (d) => _swipe += d.delta.dx,
-      onHorizontalDragEnd: (d) {
-        final v = d.primaryVelocity ?? 0;
-        if (_swipe.abs() > 70 || v.abs() > 500) _openGoddess(fromLeft: (v.abs() > 500 ? v : _swipe) > 0);
-      },
-      child: home,
-    );
+    Shell.setLeftEdge(context, app.isAdmin ? () => _openGoddess(fromLeft: true) : null);
+    if (loaded) WidgetsBinding.instance.addPostFrameCallback((_) => _syncWidget());
+    return _home();
   }
 
   Widget _home() {
@@ -310,6 +389,7 @@ class _HomeBodyState extends State<_HomeBody> {
         if (app.error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorNote(app.error!, onRetry: app.load)),
         if (app.role != 'owner') CheckInCard(key: ValueKey('checkin-${app.school.id}'), schoolId: app.school.id),
         RingsCard(rings: _rings()),
+        _attendance(),
         PeriodsCard(title: 'Today’s periods', periods: _periods(), onMore: () => openPlanner(context, app, 'timetable')),
         PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app),
         if (app.seesFees) WeekBarsCard(days: week, format: rupees, onMore: () => Shell.goTo(context, 'fees')),

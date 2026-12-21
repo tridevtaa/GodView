@@ -43,6 +43,13 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- The home screen widget: Home's day at a glance (GodviewWidget.kt). -->
+        <receiver android:name="in.godview.godview.GodviewWidget" android:exported="false" android:label="Godview">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/godview_widget_info" />
+        </receiver>
         <!-- Notifications: the Godview eye in the status bar, in the brand colour -->
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification" />
