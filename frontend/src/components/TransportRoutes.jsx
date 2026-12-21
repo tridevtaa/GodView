@@ -774,11 +774,11 @@ function RouteMap({ stops }) {
       const bounds = new LatLngBounds();
       markers = stops.map((s, i) => {
         bounds.extend({ lat: s.lat, lng: s.lng });
-        const pin = new PinElement({ glyph: String(i + 1), background: "#5b68c4", borderColor: "#1d2366", glyphColor: "#ffffff" });
+        const pin = new PinElement({ glyph: String(i + 1), background: "#4c5af0", borderColor: "#1d2366", glyphColor: "#ffffff" });
         return new AdvancedMarkerElement({ map, position: { lat: s.lat, lng: s.lng }, content: pin.element, title: s.name });
       });
       if (stops.length > 1) {
-        new Polyline({ map, path: stops.map((s) => ({ lat: s.lat, lng: s.lng })), strokeColor: "#5b68c4", strokeOpacity: 0.7, strokeWeight: 3 });
+        new Polyline({ map, path: stops.map((s) => ({ lat: s.lat, lng: s.lng })), strokeColor: "#4c5af0", strokeOpacity: 0.7, strokeWeight: 3 });
         map.fitBounds(bounds, 40);
       } else {
         map.setCenter({ lat: stops[0].lat, lng: stops[0].lng });

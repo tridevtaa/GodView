@@ -36,6 +36,7 @@ import { NEEDS } from "./data/needs.js";
 import { CERT_KINDS } from "./data/certKinds.js";
 import { AiCard, InsightsButton, useInsights } from "./components/AiInsights.jsx";
 import { primeVoice } from "./components/voicePlayer.js";
+import { followSchoolAccent } from "./data/accent.js";
 
 const SEARCH_KEYS = {
   students: ["name", "parent_name", "mother_name", "admission_no", "class", "section", "parent_phone", "srn", "city"],
@@ -157,6 +158,8 @@ export default function App() {
   // The browser tab shows the school (logo and name), not Godview.
   // An owner's app also makes the school's home screen icon (pwa/branding.js).
   useSchoolBranding(school, { owner: role === "owner" });
+  // Buttons, links and Home's main card in the school's colour (data/accent.js).
+  useEffect(() => followSchoolAccent(school.theme_color), [school.theme_color]);
   const isOwner = role === "owner";
   const isAdmin = role === "owner" || role === "admin";
   // Principal: sees students, attendance, homework, requests and employees

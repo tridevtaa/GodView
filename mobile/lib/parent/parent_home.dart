@@ -116,6 +116,7 @@ class _HomeBodyState extends State<_HomeBody> {
       ],
     );
     WidgetSync.link(schoolId: child.schoolId, studentId: child.id);
+    WidgetSync.images(child.school);
   }
 
   // The child's periods today (none on Sunday).

@@ -3,6 +3,8 @@ import { logOut, switchSchool, useAuth } from "./AuthGate.jsx";
 import { useDismiss } from "./useDismiss.js";
 import Icon from "./Icon.jsx";
 import { HapticsMenuItem, NotifyMenuItem } from "./Notify.jsx";
+import { ACCENTS, schoolAccent, setMyAccent, setSchoolAccentNow, useAccent } from "../data/accent.js";
+import { setThemeColor } from "../data/api.js";
 
 export default function AccountMenu({ onSettings, onProfile }) {
   const { user, school, role, schools = [], godviewAdmin } = useAuth();
@@ -70,6 +72,7 @@ export default function AccountMenu({ onSettings, onProfile }) {
               Godview admin
             </button>
           )}
+          <ColourPicker owner={role === "owner"} school={school} />
           <NotifyMenuItem />
           <HapticsMenuItem />
           <button role="menuitem" className="menu-item" onClick={logOut}>
@@ -78,6 +81,47 @@ export default function AccountMenu({ onSettings, onProfile }) {
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Buttons, links and Home's main card take this colour. Owners pick it for
+// the whole school; anyone else for themselves, on this device.
+function ColourPicker({ owner, school }) {
+  const { setSchool } = useAuth();
+  const current = useAccent();
+  const [saving, setSaving] = useState(false);
+  const pick = async (key) => {
+    if (key === current || saving) return;
+    if (!owner) return setMyAccent(key);
+    const was = schoolAccent().key;
+    setSchoolAccentNow(key);
+    setSaving(true);
+    try {
+      await setThemeColor(school.id, key);
+      setSchool?.({ ...school, theme_color: key });
+    } catch {
+      setSchoolAccentNow(was);
+    }
+    setSaving(false);
+  };
+  return (
+    <div className="menu-colours" role="group" aria-label={owner ? "School colour" : "App colour"}>
+      <span className="menu-colours-label">{owner ? "School colour" : `App colour · ${schoolAccent().name} is your school's`}</span>
+      <div className="menu-colours-row">
+        {ACCENTS.map((a) => (
+          <button
+            key={a.key}
+            type="button"
+            className={`menu-colour${a.key === current ? " is-on" : ""}`}
+            style={{ "--c": a.main, "--c2": a.deep }}
+            aria-label={a.name}
+            aria-pressed={a.key === current}
+            title={a.name}
+            onClick={() => pick(a.key)}
+          />
+        ))}
+      </div>
     </div>
   );
 }

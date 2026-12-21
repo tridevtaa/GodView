@@ -20,12 +20,22 @@
   --text-3: #6b6b6b;
 
   /* The tiles' grade tag: indigo with a deep navy edge. */
-  --brand: #5b68c4;
-  --brand-hover: #4a56b0;
+  /* Iris, the brand book's colour of doing; data/accent.js swaps these for
+     the school's own colour (or the person's). */
+  --brand: #4c5af0;
+  --brand-hover: #3e4ae0;
+  --brand-deep: #2a36c2;
+  --brand-mid: #3b48dc;
+  --brand-light: #8a92f5;
+  --brand-rgb: 76 90 240;
   --brand-edge: #1d2366;
-  --brand-soft: #eceefa;
-  --brand-ring: rgba(91, 104, 196, 0.3);
-  --tag: #6b78c8;
+  --brand-soft: #eef0fe;
+  --brand-ring: rgb(var(--brand-rgb) / 0.3);
+  --tag: #5e6bf2;
+  /* Depth, from the brand book: cards, the hero card, a button's glow */
+  --shadow-card: 0 8px 24px -8px rgba(29, 35, 102, 0.06);
+  --shadow-lift: 0 14px 32px -10px rgb(var(--brand-rgb) / 0.4);
+  --shadow-glow: 0 6px 16px -4px rgb(var(--brand-rgb) / 0.35);
 
   --success: #5a7d0c;
   --success-soft: #f1f7e0;
@@ -157,12 +167,12 @@ a:hover {
 .btn-primary {
   background: var(--brand);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(91, 104, 196, 0.28);
+  box-shadow: 0 2px 8px rgb(var(--brand-rgb) / 0.28);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--brand-hover);
-  box-shadow: 0 4px 12px rgba(91, 104, 196, 0.34);
+  box-shadow: 0 4px 12px rgb(var(--brand-rgb) / 0.34);
 }
 
 /* Secondary: white with a hairline border instead of a floating shadow, so it
@@ -1420,7 +1430,7 @@ a:hover {
 }
 
 .chip button:hover {
-  background: rgba(91, 104, 196, 0.15);
+  background: rgb(var(--brand-rgb) / 0.15);
 }
 
 /* Inputs and selects match small buttons: same height, pill shape. */
@@ -4499,7 +4509,7 @@ a:hover {
 /* Students per village: red (few), amber, then indigo to navy (many). */
 .tier-1 { --tier: #e5533d; --tier-ink: #fff; }
 .tier-2 { --tier: #f0b429; --tier-ink: #3d2a00; }
-.tier-3 { --tier: #5b68c4; --tier-ink: #fff; }
+.tier-3 { --tier: #4c5af0; --tier-ink: #fff; }
 .tier-4 { --tier: #3a46a0; --tier-ink: #fff; }
 .tier-5 { --tier: #1d2366; --tier-ink: #fff; }
 
@@ -6750,7 +6760,7 @@ input[type="date"]::-webkit-date-and-time-value {
   min-width: 18px;
   padding: 0 6px;
   border-radius: 999px;
-  background: rgba(91, 104, 196, 0.12);
+  background: rgb(var(--brand-rgb) / 0.12);
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
@@ -9732,7 +9742,7 @@ h1.page-title {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.45));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 1),
-      inset 0 -1px 2px rgba(91, 104, 196, 0.12),
+      inset 0 -1px 2px rgb(var(--brand-rgb) / 0.12),
       0 4px 12px rgba(29, 35, 102, 0.12);
     transition: left 0.55s cubic-bezier(0.32, 1.35, 0.45, 1);
     animation: glass-stretch-a 0.55s cubic-bezier(0.3, 0.7, 0.4, 1);
@@ -10928,7 +10938,7 @@ button.report-row:hover {
   padding: 18px 20px;
   border-radius: 22px;
   background:
-    radial-gradient(70% 140% at 100% 0%, rgba(91, 104, 196, 0.45), transparent 60%),
+    radial-gradient(70% 140% at 100% 0%, rgb(var(--brand-rgb) / 0.45), transparent 60%),
     var(--brand-edge);
   box-shadow: 0 6px 20px rgba(29, 35, 102, 0.22);
   color: #fff;
@@ -12368,7 +12378,7 @@ button.achv-tag {
 :root {
   --k-holiday: #2e9d6a;
   --k-exam: #d9822b;
-  --k-event: #5b68c4;
+  --k-event: #4c5af0;
   --k-meeting: #1597a6;
   --k-other: #8a8fa8;
   --k-notice: #c2528b;
@@ -12556,7 +12566,7 @@ button.achv-tag {
 
 .cal-day.is-picked .cal-num {
   background: var(--brand);
-  box-shadow: 0 4px 10px rgba(91, 104, 196, 0.4);
+  box-shadow: 0 4px 10px rgb(var(--brand-rgb) / 0.4);
   color: #fff;
 }
 
@@ -13371,7 +13381,7 @@ button.achv-tag {
    ========================================================= */
 /* Tones follow the landing page's palette: brand indigo, violet, sky,
    lilac, peach, gold, green and coral. */
-.t-indigo { --c: #5b68c4; --c2: #8b97e6; --tint: #e9ecfb; }
+.t-indigo { --c: #4c5af0; --c2: #8a92f5; --tint: #eef0fe; }
 .t-violet { --c: #7b55e8; --c2: #b9a3fb; --tint: #f1ecff; }
 .t-teal { --c: #2f8ad0; --c2: #74bff2; --tint: #e2f2fd; }
 .t-pink { --c: #b052c4; --c2: #dea3ec; --tint: #f6eafb; }
@@ -19878,10 +19888,9 @@ button.class-face:hover {
 }
 
 /* =========================================================
-   Home (HomePage.jsx): the To do tasks on top as red cards with a shine,
-   then a bento of plain white cards.
-   Hairline borders, no shadows or colour; the accent only on hover and in
-   the one thin line and bar.
+   Home (HomePage.jsx), as in the phone app: the school's film, the main
+   card in the school's colour over its foot, the To do tasks, then a bento
+   of white cards (paper, a hairline and the brand book's card shadow).
    ========================================================= */
 .hc {
   display: flex;
@@ -19909,28 +19918,9 @@ button.class-face:hover {
   gap: 12px;
 }
 
-.hc-bento.is-office {
-  grid-template-areas:
-    "f1 f1 f2 f3"
-    "month month present coming"
-    "students today present coming";
-}
-
-.hc-bento.is-staff {
-  grid-template-areas:
-    "f1 f1 f2 f3"
-    "students today coming coming";
-}
-
-.hc-bento.is-staff.has-notices {
-  grid-template-areas:
-    "f1 f1 f2 f3"
-    "students notices notices coming"
-    "today notices notices coming";
-}
-
-.hc-bento.has-two .hc-f2 {
-  grid-column: span 2;
+/* Which cards sit where comes from HomePage.jsx (bentoAreas) */
+.hc-bento {
+  grid-template-areas: var(--areas);
 }
 
 .hc-f1 { grid-area: f1; }
@@ -19938,7 +19928,6 @@ button.class-face:hover {
 .hc-f3 { grid-area: f3; }
 .hc-month { grid-area: month; }
 .hc-present { grid-area: present; }
-.hc-students { grid-area: students; }
 .hc-today { grid-area: today; }
 .hc-coming { grid-area: coming; }
 .hc-notices { grid-area: notices; }
@@ -19952,20 +19941,11 @@ button.class-face:hover {
   margin: 0;
   padding: 18px 20px;
   overflow: hidden;
-  /* A fine gradient stroke: a soft brand tint along the top edge fading to
-     a neutral hairline (white inside, the gradient only in the border) */
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background:
-    linear-gradient(180deg, #fff, #fdfdff) padding-box,
-    linear-gradient(170deg, rgba(91, 104, 196, 0.3), rgba(17, 20, 45, 0.07) 45%, rgba(17, 20, 45, 0.12)) border-box;
-  /* Premium depth: a crisp contact shadow, a soft mid shadow and a wide,
-     faint ambient one, plus a 1px inner highlight on the top edge */
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(17, 20, 45, 0.04),
-    0 4px 12px -2px rgba(17, 20, 45, 0.05),
-    0 18px 40px -12px rgba(29, 35, 102, 0.1);
+  /* The brand book's card: paper, a soft hairline, a faint shadow */
+  border: 1px solid #ececf1;
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
   color: var(--text);
   font: inherit;
   text-align: left;
@@ -19984,14 +19964,8 @@ button.hc-card {
 }
 
 button.hc-card:hover {
-  background:
-    linear-gradient(180deg, #fff, #fdfdff) padding-box,
-    linear-gradient(170deg, rgba(91, 104, 196, 0.55), rgba(91, 104, 196, 0.14) 50%, rgba(17, 20, 45, 0.12)) border-box;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 4px rgba(17, 20, 45, 0.04),
-    0 10px 24px -6px rgba(17, 20, 45, 0.08),
-    0 30px 60px -18px rgba(29, 35, 102, 0.18);
+  border-color: rgb(var(--brand-rgb) / 0.28);
+  box-shadow: 0 18px 40px -16px rgb(var(--brand-rgb) / 0.3);
   transform: translateY(-3px);
 }
 
@@ -20186,7 +20160,7 @@ button.hc-card:hover .hc-value {
   border: 2px solid #fff;
   border-radius: 50%;
   background: var(--brand);
-  box-shadow: 0 0 0 3px rgba(91, 104, 196, 0.18);
+  box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / 0.18);
   translate: 0 -50%;
 }
 
@@ -20509,7 +20483,7 @@ button.hc-card:hover .hc-value {
 .hc-mini {
   flex: none;
   padding: 4px 12px;
-  border: 1px solid rgba(91, 104, 196, 0.25);
+  border: 1px solid rgb(var(--brand-rgb) / 0.25);
   border-radius: 999px;
   background: #fff;
   color: var(--brand);
@@ -20556,7 +20530,7 @@ button.hc-card:hover .hc-value {
 .hc-act.is-primary {
   border-color: var(--brand);
   background: var(--brand);
-  box-shadow: 0 4px 12px -4px rgba(91, 104, 196, 0.5);
+  box-shadow: 0 4px 12px -4px rgb(var(--brand-rgb) / 0.5);
   color: #fff;
 }
 
@@ -20573,7 +20547,7 @@ button.hc-card:hover .hc-value {
   border-radius: 12px;
   background:
     linear-gradient(180deg, #fff, #fdfdff) padding-box,
-    linear-gradient(170deg, rgba(91, 104, 196, 0.26), rgba(17, 20, 45, 0.07) 45%, rgba(17, 20, 45, 0.11)) border-box;
+    linear-gradient(170deg, rgb(var(--brand-rgb) / 0.26), rgba(17, 20, 45, 0.07) 45%, rgba(17, 20, 45, 0.11)) border-box;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 1px 2px rgba(17, 20, 45, 0.04),
@@ -20832,7 +20806,7 @@ button.hc-card:hover .hc-value {
   border-radius: 14px;
   background:
     linear-gradient(180deg, #fff, #fdfdff) padding-box,
-    linear-gradient(170deg, rgba(91, 104, 196, 0.3), rgba(17, 20, 45, 0.07) 45%, rgba(17, 20, 45, 0.12)) border-box;
+    linear-gradient(170deg, rgb(var(--brand-rgb) / 0.3), rgba(17, 20, 45, 0.07) 45%, rgba(17, 20, 45, 0.12)) border-box;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 1px 2px rgba(17, 20, 45, 0.04),
@@ -20864,7 +20838,7 @@ button.hc-card:hover .hc-value {
 .hc-act-card:hover {
   background:
     linear-gradient(180deg, #fff, #fdfdff) padding-box,
-    linear-gradient(170deg, rgba(91, 104, 196, 0.55), rgba(91, 104, 196, 0.14) 50%, rgba(17, 20, 45, 0.12)) border-box;
+    linear-gradient(170deg, rgb(var(--brand-rgb) / 0.55), rgb(var(--brand-rgb) / 0.14) 50%, rgba(17, 20, 45, 0.12)) border-box;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 2px 4px rgba(17, 20, 45, 0.04),
@@ -20917,33 +20891,9 @@ button.hc-card:hover .hc-value {
 
 /* Tablets: two columns, the big ones across */
 @media (max-width: 960px) {
-  .hc-bento.is-office {
+  .hc-bento {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      "f1 f1"
-      "f2 f3"
-      "month month"
-      "present coming"
-      "students today";
-  }
-
-  .hc-bento.is-staff,
-  .hc-bento.is-staff.has-notices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas:
-      "f1 f1"
-      "f2 f3"
-      "students today"
-      "coming coming"
-      "notices notices";
-  }
-
-  .hc-bento.is-staff {
-    grid-template-areas:
-      "f1 f1"
-      "f2 f3"
-      "students today"
-      "coming coming";
+    grid-template-areas: var(--areas-2);
   }
 }
 
@@ -20960,7 +20910,7 @@ button.hc-card:hover .hc-value {
 
   .hc-card {
     padding: 16px;
-    border-radius: 12px;
+    border-radius: 22px;
   }
 
   .hc-value {
@@ -21977,4 +21927,276 @@ button.hc-card:hover .hc-value {
   text-align: center;
   font-size: 22px;
   letter-spacing: 6px;
+}
+
+/* Home's film: the school's own, rounded, across the top */
+.hc-film {
+  position: relative;
+  height: clamp(220px, 34vw, 380px);
+  overflow: hidden;
+  border-radius: 28px;
+  background: #eceae6;
+}
+
+.hc-film video,
+.hc-film img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+}
+
+/* The main card over the film's foot; beside it on computers, what needs
+   doing, starting under the film */
+.hc-lead {
+  display: grid;
+  grid-template-columns: min(620px, 52%) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  margin-top: -112px;
+  padding-left: 24px;
+}
+
+.hc-lead-side {
+  padding-top: 128px;
+}
+
+.hc-lead-side .hc-checks {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 960px) {
+  .hc-lead {
+    margin-top: -96px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding-left: 0;
+  }
+
+  .hc-lead-side {
+    width: 100%;
+    padding-top: 0;
+  }
+}
+
+/* The main card: the school's colour, over the film's foot */
+.hc-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 24px 22px;
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(110% 120% at 95% -5%, rgba(255, 255, 255, 0.2), transparent 55%),
+    linear-gradient(135deg, var(--brand), var(--brand-mid) 55%, var(--brand-deep));
+  box-shadow: var(--shadow-lift);
+  color: #fff;
+  animation: hc-main-in 0.56s cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+
+@keyframes hc-main-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.hc-main-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.hc-main-top time {
+  flex: none;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hc-main-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hc-main-label {
+  flex-basis: 100%;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hc-main-figure strong {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -1.2px;
+}
+
+.hc-main-sub {
+  margin-left: auto;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.hc-main-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hc-main-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.12s ease;
+}
+
+.hc-main-tile:hover {
+  background: rgba(255, 255, 255, 0.17);
+}
+
+.hc-main-tile:active,
+.hc-main-figure:active {
+  transform: scale(0.97);
+}
+
+.hc-main-tile span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.hc-main-tile strong {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hc-main-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff8a7a;
+}
+
+.hc-main button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .hc-film {
+    height: 210px;
+    border-radius: 22px;
+  }
+
+  .hc-lead {
+    margin-top: -64px;
+  }
+
+  .hc-main {
+    width: auto;
+    margin: 0 8px;
+    padding: 18px;
+  }
+
+  .hc-main-figure strong {
+    font-size: 36px;
+  }
+
+  .hc-main-tile {
+    padding: 10px 12px;
+  }
+
+  .hc-main-tile strong {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-main {
+    animation: none;
+  }
+}
+
+/* The colour picker in the account menu (AccountMenu.jsx) */
+.menu-colours {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.menu-colours-label {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.menu-colours-row {
+  display: grid;
+  grid-template-columns: repeat(8, 26px);
+  gap: 8px;
+}
+
+.menu-colour {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--c), var(--c2)) padding-box;
+  box-shadow: 0 3px 8px -3px var(--c);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.menu-colour:hover {
+  transform: scale(1.1);
+}
+
+.menu-colour.is-on {
+  outline: 2px solid var(--c);
+  outline-offset: 2px;
 }

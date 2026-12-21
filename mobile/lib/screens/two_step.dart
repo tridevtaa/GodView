@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -14,10 +15,18 @@ Future<String> twoStepState() async {
   final aal = db.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal.currentLevel == AuthenticatorAssuranceLevels.aal2) return 'ok';
   if (aal.nextLevel == AuthenticatorAssuranceLevels.aal2) return 'code';
+  Future<String> ask() async => await db.rpc('two_step_required') == true ? 'setup' : 'ok';
   try {
-    return await db.rpc('two_step_required') == true ? 'setup' : 'ok';
+    return await ask();
   } catch (_) {
-    return 'ok';
+    // Opened after a while, the saved sign-in may have expired: renew it
+    // and ask again.
+    try {
+      await db.auth.refreshSession();
+      return await ask();
+    } catch (_) {
+      return 'ok';
+    }
   }
 }
 
@@ -26,8 +35,11 @@ Future<String> twoStepState() async {
 // the key), then a code to finish. Either way the session then counts as
 // two-step (aal2).
 class TwoStep extends StatefulWidget {
-  const TwoStep({super.key, required this.mode, required this.onDone, required this.onSignOut});
+  const TwoStep({super.key, required this.mode, required this.onDone, required this.onSignOut, this.sample});
   final String mode;
+  // Previews only: an otpauth link to show without setting one up.
+  @visibleForTesting
+  final String? sample;
   final VoidCallback onDone;
   final VoidCallback onSignOut;
 
@@ -46,7 +58,13 @@ class _TwoStepState extends State<TwoStep> {
   @override
   void initState() {
     super.initState();
-    if (setup) _enroll();
+    if (widget.sample != null) {
+      factorId = 'sample';
+      uri = widget.sample;
+      secret = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    } else if (setup) {
+      _enroll();
+    }
   }
 
   @override
@@ -116,12 +134,22 @@ class _TwoStepState extends State<TwoStep> {
             const SizedBox(height: 22),
             if (uri == null && error.isEmpty) const Text('Getting ready…', style: TextStyle(color: C.text3)),
             if (uri != null) ...[
-              FilledButton.tonal(
-                onPressed: () => launchUrl(Uri.parse(uri!), mode: LaunchMode.externalApplication),
-                child: const Text('Add to authenticator app'),
+              // Scan with the authenticator on another phone or tablet, or
+              // add it straight to the one on this phone.
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.border)),
+                  child: QrImageView(data: uri!, size: 176, padding: EdgeInsets.zero, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: C.text), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: C.text)),
+                ),
               ),
               const SizedBox(height: 14),
-              const Text('Or enter this key in the app:', style: TextStyle(fontSize: 13, color: C.text3)),
+              OutlinedButton(
+                onPressed: () => launchUrl(Uri.parse(uri!), mode: LaunchMode.externalApplication),
+                child: const Text('Open the authenticator app'),
+              ),
+              const SizedBox(height: 14),
+              const Text('Or enter this key in the app. Added Godview before? Use this new one.', style: TextStyle(fontSize: 13, color: C.text3)),
               const SizedBox(height: 4),
               Row(children: [
                 Expanded(child: SelectableText(key, style: const TextStyle(fontFamily: 'Menlo', fontSize: 13, letterSpacing: 0.5))),

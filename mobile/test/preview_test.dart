@@ -621,6 +621,10 @@ void main() {
     await shot(t, TwoStep(mode: 'code', onDone: () {}, onSignOut: () {}), 'two-step');
   });
 
+  testWidgets('two-step login: setup', skip: !preview, (t) async {
+    await shot(t, TwoStep(mode: 'setup', onDone: () {}, onSignOut: () {}, sample: 'otpauth://totp/Godview:owner@example.com?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Godview'), 'two-step-setup');
+  });
+
   testWidgets('parent: home, fees, homework, messages', skip: !preview, (t) async {
     await shot(t, parentApp(), 'parent-home');
     await t.tap(find.bySemanticsLabel(RegExp(r'^Fees(,|$)')).last);

@@ -31,15 +31,19 @@ abstract class GodviewCardWidget(private val kind: String) : HomeWidgetProvider(
         GodviewRefresh.schedule(context)
         for (id in appWidgetIds) {
             val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                RemoteViews(mapOf(SizeF(100f, 100f) to build(context, widgetData, true), SizeF(230f, 100f) to build(context, widgetData, false)))
+                RemoteViews(mapOf(
+                    SizeF(100f, 100f) to build(context, widgetData, true, false),
+                    SizeF(230f, 100f) to build(context, widgetData, false, false),
+                    SizeF(230f, 260f) to build(context, widgetData, false, true),
+                ))
             } else {
-                build(context, widgetData, false)
+                build(context, widgetData, false, false)
             }
             appWidgetManager.updateAppWidget(id, views)
         }
     }
 
-    private fun build(context: Context, data: SharedPreferences, narrow: Boolean): RemoteViews {
+    private fun build(context: Context, data: SharedPreferences, narrow: Boolean, tall: Boolean): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.godview_card)
         fun open(go: String) = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("in.godview.app://widget?homeWidget&go=${go.ifEmpty { "home" }}"))
         val json = data.getString("gv_card_$kind", null) ?: ""
@@ -52,11 +56,15 @@ abstract class GodviewCardWidget(private val kind: String) : HomeWidgetProvider(
             v.setViewVisibility(R.id.card_body, View.GONE)
             v.setViewVisibility(R.id.card_note, View.VISIBLE)
             v.setOnClickPendingIntent(R.id.card_root, open("home"))
+            WidgetLook.apply(v, data, false, false, false, R.id.card_updated)
             return v
         }
         v.setTextViewText(R.id.card_title, card.optString("title"))
         v.setTextColor(R.id.card_title, color)
         v.setOnClickPendingIntent(R.id.card_root, open(card.optString("go")))
+        v.setTextViewText(R.id.card_updated, if (narrow) "" else data.getString("gv_updated", null) ?: "")
+        v.setViewVisibility(R.id.card_updated, View.VISIBLE)
+        WidgetLook.apply(v, data, true, !narrow, tall, R.id.card_updated)
         val note = card.optString("note")
         val big = card.optString("big")
         if (big.isEmpty() && note.isNotEmpty()) {
@@ -70,7 +78,6 @@ abstract class GodviewCardWidget(private val kind: String) : HomeWidgetProvider(
         v.setViewVisibility(R.id.card_note, View.GONE)
         v.setTextViewText(R.id.card_big, big)
         v.setTextViewText(R.id.card_big_label, card.optString("big_label"))
-        v.setTextViewText(R.id.card_updated, if (narrow) "" else data.getString("gv_updated", null) ?: "")
         v.setViewVisibility(R.id.card_rows, if (narrow) View.GONE else View.VISIBLE)
         val rows = card.optJSONArray("rows")
         val ids = arrayOf(

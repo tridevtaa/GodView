@@ -43,6 +43,7 @@ import { useSchoolBranding } from "../pwa/branding.js";
 import UpdatePrompt from "./UpdatePrompt.jsx";
 import { useSwipeTabs } from "../pwa/swipeTabs.js";
 import ParentProfile from "./ParentProfile.jsx";
+import { followSchoolAccent } from "../data/accent.js";
 import { today } from "../data/dates.js";
 
 const TABS = [
@@ -138,6 +139,7 @@ export default function ParentApp({ phone }) {
   const child = children?.find((c) => c.id === childId);
   // The browser tab shows the chosen child's school (logo and name).
   useSchoolBranding(child?.school);
+  useEffect(() => followSchoolAccent(child?.school?.theme_color), [child?.school?.theme_color]);
   const school = child?.school ?? children?.[0]?.school;
   // New-item counts, shown like the Owner page's red number badges.
   const count = (id, section) => unread.get(`${id}:${section}`)?.unread ?? 0;

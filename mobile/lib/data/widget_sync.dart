@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 
 import '../env.dart';
@@ -89,6 +92,66 @@ class WidgetSync {
       }
     } catch (_) {
       _fetched = DateTime(2000);
+    }
+  }
+
+  static String _images = '';
+
+  // The school's logo (small, on every widget) and its building, cut out of
+  // its hero still on the phone (ios/Runner/AppDelegate.swift, Cutout.kt),
+  // small at the top right of medium and large widgets. The bundled building
+  // when the school has no film of its own. Saved as files the widgets read
+  // (gv_logo, gv_building), only when they change.
+  static Future<void> images(Map<String, dynamic> school) async {
+    if (_still || kIsWeb) return;
+    final logo = logoUrl(school['logo_path'] as String?);
+    final hero = heroUrl(school['hero_poster_path'] as String?);
+    final key = 'cut3|$logo|$hero';
+    if (key == _images) return;
+    try {
+      await HomeWidget.setAppGroupId(_group);
+      if (await HomeWidget.getWidgetData<String>('gv_images') == key) {
+        _images = key;
+        return;
+      }
+      if (logo != null) {
+        await HomeWidget.saveImage('gv_logo', ResizeImage(NetworkImage(logo), width: 120, height: 120, policy: ResizeImagePolicy.fit));
+      } else {
+        await HomeWidget.saveWidgetData<String>('gv_logo', '');
+      }
+      final building = hero == null ? null : await _cutout(hero);
+      // Not cut yet (Android may still be fetching its model): try again next time.
+      final done = hero == null || building != null;
+      final ImageProvider picture = building != null ? MemoryImage(building) : const AssetImage('assets/hero_building.png');
+      if (hero != null && building == null) {
+        await HomeWidget.saveWidgetData<String>('gv_building', '');
+      } else {
+        await HomeWidget.saveImage('gv_building', ResizeImage(picture, width: 480, height: 480, policy: ResizeImagePolicy.fit));
+      }
+      if (done) {
+        await HomeWidget.saveWidgetData<String>('gv_images', key);
+        _images = key;
+      }
+      await HomeWidget.updateWidget(iOSName: _ios, qualifiedAndroidName: _android);
+      for (final (ios, android) in _cards.values) {
+        await HomeWidget.updateWidget(iOSName: ios, qualifiedAndroidName: android);
+      }
+    } catch (_) {}
+  }
+
+  static const _cutter = MethodChannel('in.godview.app/cutout');
+
+  // PNG of the building alone, or null.
+  static Future<Uint8List?> _cutout(String url) async {
+    try {
+      final client = HttpClient();
+      final res = await (await client.getUrl(Uri.parse(url))).close();
+      if (res.statusCode != 200) return null;
+      final bytes = await consolidateHttpClientResponseBytes(res);
+      client.close();
+      return await _cutter.invokeMethod<Uint8List>('cut', bytes);
+    } catch (_) {
+      return null;
     }
   }
 

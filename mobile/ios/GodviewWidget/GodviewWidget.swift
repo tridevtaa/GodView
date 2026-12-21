@@ -4,8 +4,27 @@ import WidgetKit
 // The home screen widget: what the app's Home last showed (saved by
 // lib/data/widget_sync.dart into the shared App Group). Small: the ring.
 // Medium: the ring and up to three figures. A tap opens the app.
+// Every widget wears the school's logo; medium and large ones its building,
+// small, at the top right (both saved by the app as files).
 
 private let group = "group.in.godview.app"
+
+// The school's logo and its building, cut out of its hero still (saved by
+// lib/data/widget_sync.dart).
+struct Look {
+    let logo: UIImage?
+    let building: UIImage?
+    static let none = Look(logo: nil, building: nil)
+
+    static func load() -> Look {
+        let d = UserDefaults(suiteName: group)
+        func image(_ key: String) -> UIImage? {
+            guard let path = d?.string(forKey: key), !path.isEmpty else { return nil }
+            return UIImage(contentsOfFile: path)
+        }
+        return Look(logo: image("gv_logo"), building: image("gv_building"))
+    }
+}
 
 struct Day: TimelineEntry {
     let date: Date
@@ -16,6 +35,7 @@ struct Day: TimelineEntry {
     let stats: [(String, String, String)] // label, value, the page a tap opens
     let updated: String
     let color: Color
+    var look: Look = .none
 
     var signedOut: Bool { title.isEmpty }
 
@@ -33,7 +53,8 @@ struct Day: TimelineEntry {
         }
         return Day(
             date: Date(), title: s("gv_title"), ring: Double(s("gv_ring")), ringText: s("gv_ring_text"),
-            ringLabel: s("gv_ring_label"), stats: stats, updated: s("gv_updated"), color: Color(hex: s("gv_color")))
+            ringLabel: s("gv_ring_label"), stats: stats, updated: s("gv_updated"), color: Color(hex: s("gv_color")),
+            look: s("gv_title").isEmpty ? .none : .load())
     }
 }
 
@@ -154,6 +175,62 @@ struct Ring: View {
     }
 }
 
+// The logo, small, on a white tile (it reads on the photo too).
+struct Logo: View {
+    let image: UIImage?
+    let size: CGFloat
+    var body: some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFit()
+                .padding(size * 0.08)
+                .frame(width: size, height: size)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+        }
+    }
+}
+
+// A title with the logo before it.
+struct Titled: View {
+    let logo: UIImage?
+    let title: String
+    let color: Color
+    var size: CGFloat = 13
+    var body: some View {
+        HStack(spacing: 6) {
+            Logo(image: logo, size: size + 5)
+            Text(title).font(.system(size: size, weight: .bold)).foregroundColor(color).lineLimit(1).minimumScaleFactor(0.75)
+        }
+    }
+}
+
+// Medium and large: the title on the left (the logo before it, when it was
+// updated under it) and the school's building, small, on the right.
+struct Head: View {
+    let look: Look
+    let title: String
+    let color: Color
+    let updated: String
+    let height: CGFloat
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Titled(logo: look.logo, title: title, color: color, size: 14)
+                if !updated.isEmpty {
+                    Text(updated).font(.system(size: 9.5)).foregroundColor(ink3.opacity(0.8)).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if let b = look.building {
+                Image(uiImage: b).resizable().interpolation(.high).scaledToFit()
+                    .frame(maxWidth: height * 2.4, maxHeight: height, alignment: .trailing)
+                    .shadow(color: .black.opacity(0.12), radius: 3, y: 2)
+            }
+        }
+        .frame(height: height)
+    }
+}
+
 struct GodviewWidgetView: View {
     @Environment(\.widgetFamily) var family
     let day: Day
@@ -169,7 +246,7 @@ struct GodviewWidgetView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else if family == .systemSmall {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(day.title).font(.system(size: 13, weight: .bold)).foregroundColor(ink).lineLimit(1)
+                    Titled(logo: day.look.logo, title: day.title, color: ink)
                     Spacer(minLength: 6)
                     HStack { Spacer(); Ring(day: day, size: 72); Spacer() }
                     Spacer(minLength: 6)
@@ -178,36 +255,40 @@ struct GodviewWidgetView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(day.title).font(.system(size: 14, weight: .bold)).foregroundColor(ink).lineLimit(1)
-                    Spacer(minLength: 8)
-                    HStack(alignment: .center, spacing: 16) {
-                        Link(destination: page("attendance")) {
-                            VStack(spacing: 4) {
-                                Ring(day: day, size: 74)
-                                Text(day.ringLabel).font(.system(size: 10.5, weight: .semibold)).foregroundColor(ink3).lineLimit(1)
-                            }
-                        }
-                        VStack(alignment: .leading, spacing: 7) {
-                            ForEach(Array(day.stats.enumerated()), id: \.offset) { _, s in
-                                Link(destination: page(s.2)) {
-                                    HStack {
-                                        Text(s.0).font(.system(size: 12)).foregroundColor(ink3).lineLimit(1)
-                                        Spacer(minLength: 6)
-                                        Text(s.1).font(.system(size: 14, weight: .bold)).foregroundColor(ink).lineLimit(1)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    Head(look: day.look, title: day.title, color: ink, updated: day.updated, height: 38)
                     Spacer(minLength: 6)
-                    Text(day.updated).font(.system(size: 9.5)).foregroundColor(ink3.opacity(0.8))
+                    figures(ring: 60)
                 }
             }
         }
+        .padding(16)
         // Small: the whole widget is the ring, so attendance. Medium: the
         // ring and each figure are links; anywhere else opens Home.
         .widgetURL(page(day.signedOut ? "home" : family == .systemSmall ? "attendance" : "home"))
         .containerBackground(for: .widget) { Color.white }
+    }
+
+    // The ring (attendance) and up to three figures, each a link.
+    func figures(ring: CGFloat) -> some View {
+        HStack(alignment: .center, spacing: 16) {
+            Link(destination: page("attendance")) {
+                VStack(spacing: 4) {
+                    Ring(day: day, size: ring)
+                    Text(day.ringLabel).font(.system(size: 10.5, weight: .semibold)).foregroundColor(ink3).lineLimit(1)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(day.stats.enumerated()), id: \.offset) { _, s in
+                    Link(destination: page(s.2)) {
+                        HStack {
+                            Text(s.0).font(.system(size: 12)).foregroundColor(ink3).lineLimit(1)
+                            Spacer(minLength: 6)
+                            Text(s.1).font(.system(size: 14, weight: .bold)).foregroundColor(ink).lineLimit(1)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -230,6 +311,7 @@ struct GodviewWidget: Widget {
         .configurationDisplayName("Godview")
         .description("Today's attendance and what matters most, at a glance.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        .contentMarginsDisabled()
     }
 }
 
@@ -265,6 +347,7 @@ struct Card: TimelineEntry {
     let color: Color
     let updated: String
     let signedOut: Bool
+    var look: Look = .none
 
     static func load(_ kind: String) -> Card {
         let d = UserDefaults(suiteName: group)
@@ -282,7 +365,7 @@ struct Card: TimelineEntry {
         return Card(date: Date(), title: j["title"] as? String ?? "", big: j["big"] as? String ?? "",
                     bigLabel: j["big_label"] as? String ?? "", ring: j["ring"] as? Double, rows: rows,
                     go: j["go"] as? String ?? "home", note: j["note"] as? String ?? "", color: color,
-                    updated: updated, signedOut: false)
+                    updated: updated, signedOut: false, look: .load())
     }
 
     static func sample(_ kind: String) -> Card {
@@ -327,44 +410,61 @@ struct CardView: View {
     @Environment(\.widgetFamily) var family
     let card: Card
 
-    var rowsShown: Int { family == .systemLarge ? 6 : family == .systemMedium ? 4 : 0 }
+    var rowsShown: Int { family == .systemLarge ? 6 : family == .systemMedium ? 3 : 0 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(card.title).font(.system(size: 13, weight: .bold)).foregroundColor(card.signedOut ? ink : card.color).lineLimit(1)
-            if card.signedOut || (card.big.isEmpty && !card.note.isEmpty) {
-                Spacer(minLength: 6)
-                Text(card.note).font(.system(size: 13)).foregroundColor(ink3).lineLimit(3)
-                Spacer(minLength: 0)
-            } else if family == .systemSmall {
-                Spacer(minLength: 4)
-                headline(compact: true)
-                Spacer(minLength: 0)
-            } else if family == .systemLarge {
-                // The figure near the top, the list right under it.
-                headline(compact: false).padding(.top, 12)
-                list.padding(.top, 18)
-                Spacer(minLength: 4)
-                Text(card.updated).font(.system(size: 9.5)).foregroundColor(ink3.opacity(0.8))
+        Group {
+            if family == .systemSmall || card.signedOut {
+                small
             } else {
-                Spacer(minLength: 6)
-                HStack(alignment: .center, spacing: 14) {
-                    headline(compact: false).frame(width: 112, alignment: .leading)
-                    list
+                VStack(alignment: .leading, spacing: 0) {
+                    Head(look: card.look, title: card.title, color: card.color, updated: card.updated, height: family == .systemLarge ? 66 : 38)
+                    if card.big.isEmpty && !card.note.isEmpty {
+                        Spacer(minLength: 6)
+                        Text(card.note).font(.system(size: 13)).foregroundColor(ink3).lineLimit(3)
+                        Spacer(minLength: 0)
+                    } else if family == .systemLarge {
+                        // The figure near the top, the list right under it.
+                        headline(ring: 76).padding(.top, 16)
+                        list.padding(.top, 16)
+                        Spacer(minLength: 0)
+                    } else {
+                        Spacer(minLength: 6)
+                        HStack(alignment: .center, spacing: 14) {
+                            headline(ring: 58).frame(width: 112, alignment: .leading)
+                            list
+                        }
+                        Spacer(minLength: 0)
+                    }
                 }
-                Spacer(minLength: 4)
-                Text(card.updated).font(.system(size: 9.5)).foregroundColor(ink3.opacity(0.8))
             }
         }
+        .padding(16)
         .widgetURL(page(card.signedOut ? "home" : card.go))
         .containerBackground(for: .widget) { Color.white }
     }
 
+    // Small, or signed out: the title, then the figure (or a note).
+    var small: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Titled(logo: card.signedOut ? nil : card.look.logo, title: card.title, color: card.signedOut ? ink : card.color)
+            if card.signedOut || (card.big.isEmpty && !card.note.isEmpty) {
+                Spacer(minLength: 6)
+                Text(card.note).font(.system(size: 13)).foregroundColor(ink3).lineLimit(3)
+                Spacer(minLength: 0)
+            } else {
+                Spacer(minLength: 4)
+                headline(ring: 70, compact: true)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
     // The big figure: in a ring when it's a share (attendance).
-    @ViewBuilder func headline(compact: Bool) -> some View {
+    @ViewBuilder func headline(ring size: CGFloat, compact: Bool = false) -> some View {
         if let r = card.ring {
             VStack(alignment: compact ? .center : .leading, spacing: 4) {
-                Ring(share: r, text: card.big, color: card.color, size: compact ? 70 : 76)
+                Ring(share: r, text: card.big, color: card.color, size: size)
                 Text(card.bigLabel).font(.system(size: 10.5, weight: .semibold)).foregroundColor(ink3).lineLimit(1)
             }
             .frame(maxWidth: compact ? .infinity : nil)
@@ -405,6 +505,7 @@ func cardWidget(_ kind: String, _ name: String, _ about: String, large: Bool = f
     .configurationDisplayName(name)
     .description(about)
     .supportedFamilies(large ? [.systemSmall, .systemMedium, .systemLarge] : [.systemSmall, .systemMedium])
+    .contentMarginsDisabled()
 }
 
 struct FeesWidget: Widget {

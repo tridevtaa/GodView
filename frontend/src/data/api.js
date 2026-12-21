@@ -873,6 +873,9 @@ export const adminDeleteSchool = async (id, slug) => must(await supabase.rpc("ad
 // The owner's school profile; contact details are saved by updateSchoolContact.
 export const SCHOOL_FIELDS = ["name", "short_name", "board", "affiliation_no", "udise_code", "principal_name", "staff_policy"];
 
+// Owner only: the school's colour (data/accent.js), for everyone there.
+export const setThemeColor = async (schoolId, key) => must(await supabase.from("schools").update({ theme_color: key }).eq("id", schoolId).select("id, theme_color").single());
+
 // Owner only (enforced by RLS and column grants). Returns the saved school.
 export async function updateSchool(schoolId, fields) {
   const row = Object.fromEntries(
@@ -1631,7 +1634,7 @@ export async function parentFamily() {
   );
   const schoolIds = [...new Set(kids.map((k) => k.school_id))];
   const schools = schoolIds.length
-    ? must(await supabase.from("schools").select("id, name, short_name, logo_path, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng").in("id", schoolIds))
+    ? must(await supabase.from("schools").select("id, name, short_name, logo_path, theme_color, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng").in("id", schoolIds))
     : [];
   const bySchool = new Map(schools.map((s) => [s.id, s]));
   const children = kids.map((k) => {

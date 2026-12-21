@@ -731,7 +731,7 @@ function LeafletMap({ groups, home, school, selected, placing, onSelect, onPlace
         weight: 1.5,
         opacity: 0.55,
         dashArray: "6 6",
-        fillColor: "#5b68c4",
+        fillColor: "#4c5af0",
         fillOpacity: 0.05,
         interactive: false,
       }).addTo(map.current);
