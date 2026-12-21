@@ -417,3 +417,6 @@ enabled = true
 # Parent login with mobile + password (called before sign-in, so no JWT).
 [functions.parent-password-login]
 verify_jwt = false
+
+[functions.widget]
+verify_jwt = false

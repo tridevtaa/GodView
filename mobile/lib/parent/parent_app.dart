@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../widgets/ph.dart';
 
 import '../push.dart' as push;
+import '../data/format.dart';
+import '../data/widget_sync.dart';
+import '../data/models.dart' show DbRow;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kept_nav.dart';
@@ -56,6 +59,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       if (!mounted) return;
       state.load();
       push.Push.start(onOpen: _open, onShown: _shown);
+      widgetTaps = WidgetSync.listen(_open);
     });
     // The red counts: every minute, and when the app comes back.
     timer = Timer.periodic(const Duration(minutes: 1), (_) => state.loadUnread());
@@ -71,6 +75,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
     push.Push.stopListening();
+    widgetTaps?.cancel();
     super.dispose();
   }
 
@@ -90,6 +95,8 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     if (section.isNotEmpty) state.enter(section);
   }
 
+  StreamSubscription<Uri?>? widgetTaps;
+
   void _open(push.PushTarget to) {
     if (!mounted) return;
     if (to.thread != null) {
@@ -108,6 +115,16 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       case 'calendar':
         go('home');
         return openCalendar(context, state);
+      case 'attendance':
+        // This month's days, as from the attendance card on Home.
+        go('home');
+        final child = state.child;
+        if (child == null) return;
+        void show(List<DbRow> days) {
+          if (mounted) _nav.currentState?.push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days)));
+        }
+        attendanceMonth(child.id, localDay()).then(show, onError: (_) => show(const []));
+        return;
     }
     go(switch (to.go) {
       'fees' => 'fees',

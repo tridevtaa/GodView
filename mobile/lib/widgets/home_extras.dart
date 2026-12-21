@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../data/format.dart';
 
 import '../screens/notices.dart' show noticeWhen;
 import '../data/models.dart';
@@ -24,20 +28,65 @@ class AlertItem {
   final VoidCallback onTap;
 }
 
-// One long card. More than one: they take turns, and a swipe moves along.
+// What's been cleared today (a long press on a notification), kept on the
+// phone until tomorrow.
+class ClearedAlerts {
+  static final seen = ValueNotifier<Set<String>>({});
+  static const _key = 'godview.cleared-alerts';
+  static bool _loaded = false;
+
+  static String keyOf(AlertItem a) => '${a.bold}${a.rest}';
+
+  static Future<void> load() async {
+    if (_loaded || _still) return;
+    _loaded = true;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final today = localDay();
+      final list = p.getStringList(_key) ?? const [];
+      seen.value = {for (final x in list) if (x.startsWith('$today|')) x.substring(today.length + 1)};
+    } catch (_) {}
+  }
+
+  static Future<void> clear(Iterable<AlertItem> items) async {
+    seen.value = {...seen.value, for (final a in items) keyOf(a)};
+    if (_still) return;
+    try {
+      final today = localDay();
+      (await SharedPreferences.getInstance()).setStringList(_key, [for (final k in seen.value) '$today|$k']);
+    } catch (_) {}
+  }
+}
+
+// Notifications, as on an iPhone's lock screen: one card, or a stack whose
+// front card flips to the next every few seconds. A tap on the stack opens
+// it into a list; a tap on a card goes where it leads; a long press offers
+// Clear.
 class AlertStrip extends StatefulWidget {
   const AlertStrip({super.key, required this.items});
   final List<AlertItem> items;
   static const height = 62.0;
+  static const _peek = 8.0; // how much of each card behind shows
+
+  // Its height when stacked, for the layout around it.
+  static double stackHeight(int n) => n == 0 ? 0 : height + _peek * (math.min(n, 3) - 1);
 
   @override
   State<AlertStrip> createState() => _AlertStripState();
 }
 
-class _AlertStripState extends State<AlertStrip> {
-  final pages = PageController();
-  int at = 0;
+class _AlertStripState extends State<AlertStrip> with SingleTickerProviderStateMixin {
+  int front = 0, next = 0;
+  bool open = false;
+  String? clearing; // the card showing Clear
   Timer? turn;
+  late final AnimationController flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed && mounted) {
+        setState(() => front = next);
+        flip.value = 0;
+      }
+    });
 
   @override
   void initState() {
@@ -49,7 +98,8 @@ class _AlertStripState extends State<AlertStrip> {
   void didUpdateWidget(AlertStrip old) {
     super.didUpdateWidget(old);
     if (old.items.length != widget.items.length) {
-      if (at >= widget.items.length) at = 0;
+      if (front >= widget.items.length) front = next = 0;
+      if (widget.items.length < 2) open = false;
       _start();
     }
   }
@@ -57,84 +107,212 @@ class _AlertStripState extends State<AlertStrip> {
   void _start() {
     turn?.cancel();
     if (_still || widget.items.length < 2) return;
-    turn = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!pages.hasClients) return;
-      final next = (at + 1) % widget.items.length;
-      pages.animateToPage(next, duration: const Duration(milliseconds: 520), curve: Curves.easeOutCubic);
+    turn = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!mounted || open || clearing != null || flip.isAnimating || widget.items.length < 2) return;
+      next = (front + 1) % widget.items.length;
+      flip.forward(from: 0);
     });
   }
 
   @override
   void dispose() {
     turn?.cancel();
-    pages.dispose();
+    flip.dispose();
     super.dispose();
+  }
+
+  void _hold(AlertItem a) {
+    HapticFeedback.mediumImpact();
+    setState(() => clearing = ClearedAlerts.keyOf(a));
+  }
+
+  void _clear(List<AlertItem> which) {
+    HapticFeedback.lightImpact();
+    setState(() => clearing = null);
+    ClearedAlerts.clear(which);
+  }
+
+  void _tap(AlertItem a, {bool stack = false}) {
+    if (clearing != null) return setState(() => clearing = null);
+    if (stack) {
+      HapticFeedback.selectionClick();
+      return setState(() => open = true);
+    }
+    a.onTap();
+  }
+
+  Widget _card(AlertItem a, {bool stack = false, int count = 0}) {
+    final k = ClearedAlerts.keyOf(a);
+    return _AlertRow(
+      item: a,
+      count: count,
+      clearing: clearing == k,
+      onTap: () => _tap(a, stack: stack),
+      onHold: () => _hold(a),
+      onClear: () => _clear([a]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    return Container(
-      height: AlertStrip.height,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.94),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white),
-        boxShadow: const [BoxShadow(color: Color(0x1F0F172A), blurRadius: 18, offset: Offset(0, 6), spreadRadius: -6)],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: pages,
-              itemCount: items.length,
-              onPageChanged: (i) {
-                setState(() => at = i);
-                _start(); // a swipe restarts the wait
-              },
-              itemBuilder: (context, i) => _AlertRow(item: items[i], count: items.length > 1 ? '${i + 1}/${items.length}' : null),
-            ),
-            if (items.length > 1)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 6,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < items.length; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutCubic,
-                        margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                        width: i == at ? 14 : 5,
-                        height: 5,
-                        decoration: BoxDecoration(color: i == at ? C.brand : C.text3.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(3)),
-                      ),
-                  ],
-                ),
-              ),
-          ],
+    if (items.isEmpty) return const SizedBox.shrink();
+    final at = front.clamp(0, items.length - 1);
+    // The pile becomes the list in place (no cross-fade, so the closed pile
+    // never shows through behind it): the front card stays where it is and
+    // the rest come down from under it.
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: open && items.length > 1 ? _list(items, at) : _stack(items, at),
+    );
+  }
+
+  // Opened: every card, the one in front first, then Clear all and Show less.
+  Widget _list(List<AlertItem> items, int at) {
+    final order = [items[at], for (final (i, a) in items.indexed) if (i != at) a];
+    return Column(
+      key: const ValueKey('list'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, a) in order.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+            child: _Rise(i, child: _Shell(child: _card(a))),
+          ),
+        const SizedBox(height: 8),
+        _Rise(order.length, child: Row(children: [
+          const Spacer(),
+          _Pill('Clear all', onTap: () => _clear(items)),
+          const SizedBox(width: 6),
+          _Pill('Show less', onTap: () => setState(() {
+            open = false;
+            clearing = null;
+          })),
+        ])),
+      ],
+    );
+  }
+
+  // Closed: the front card, with up to two peeking out underneath.
+  Widget _stack(List<AlertItem> items, int at) {
+    final n = items.length;
+    final behind = math.min(n, 3) - 1;
+    return SizedBox(
+      key: const ValueKey('stack'),
+      height: AlertStrip.stackHeight(n),
+      child: Stack(clipBehavior: Clip.none, children: [
+        for (var b = behind; b >= 1; b--)
+          Positioned(
+            left: 10.0 * b,
+            right: 10.0 * b,
+            top: AlertStrip._peek * b,
+            height: AlertStrip.height,
+            child: _Shell(shade: b, child: const SizedBox()),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: AlertStrip.height,
+          child: AnimatedBuilder(
+            animation: flip,
+            builder: (context, _) {
+              // Flips over on its long side: the old card away, the next in.
+              final v = Curves.easeInOutCubic.transform(flip.value);
+              final second = v >= 0.5;
+              final angle = second ? (v - 1) * math.pi : v * math.pi;
+              final a = items[(second ? next : at).clamp(0, n - 1)];
+              return Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0016)
+                  ..rotateX(angle),
+                child: _Shell(child: _card(a, stack: n > 1, count: n > 1 ? n : 0)),
+              );
+            },
+          ),
         ),
-      ),
+      ]),
     );
   }
 }
 
+// The card itself: white glass, softly lifted. Cards behind are a little
+// greyer.
+class _Shell extends StatelessWidget {
+  const _Shell({required this.child, this.shade = 0});
+  final Widget child;
+  final int shade;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: AlertStrip.height,
+    decoration: BoxDecoration(
+      color: Color.lerp(Colors.white, const Color(0xFFE9EAF0), shade * 0.35)!.withValues(alpha: 0.96 - shade * 0.06),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: shade > 0 ? const Color(0xFFE2E4EC) : Colors.white),
+      boxShadow: [BoxShadow(color: Color(shade > 0 ? 0x140F172A : 0x1F0F172A), blurRadius: shade > 0 ? 10 : 18, offset: const Offset(0, 6), spreadRadius: -6)],
+    ),
+    child: ClipRRect(borderRadius: BorderRadius.circular(20), child: child),
+  );
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill(this.label, {required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white.withValues(alpha: 0.9),
+    shape: const StadiumBorder(),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Text(label, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: C.text2)),
+      ),
+    ),
+  );
+}
+
+// Cards in the opened list come down one after another (the first, the
+// card that was in front, stays put).
+class _Rise extends StatelessWidget {
+  const _Rise(this.i, {required this.child});
+  final int i;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => i == 0 ? child : TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: _still ? Duration.zero : Duration(milliseconds: 320 + 60 * i),
+    curve: Curves.easeOutCubic,
+    builder: (_, v, c) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * -14.0 * (i + 1)), child: c)),
+    child: child,
+  );
+}
+
 class _AlertRow extends StatelessWidget {
-  const _AlertRow({required this.item, this.count});
+  const _AlertRow({required this.item, required this.onTap, required this.onHold, required this.onClear, this.count = 0, this.clearing = false});
   final AlertItem item;
-  final String? count;
+  final int count; // a stack's size, shown on its front card
+  final bool clearing;
+  final VoidCallback onTap, onHold, onClear;
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: '${item.bold}${item.rest}',
+    onLongPressHint: 'Clear',
     child: InkWell(
-      onTap: item.onTap,
+      onTap: onTap,
+      onLongPress: onHold,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 10, 4),
+        padding: const EdgeInsets.fromLTRB(12, 0, 10, 0),
         child: Row(
           children: [
             Container(
@@ -165,7 +343,32 @@ class _AlertRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            Icon(Icons.chevron_right_rounded, color: C.brand, size: 22),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: FadeTransition(opacity: a, child: c)),
+              child: clearing
+                  ? Material(
+                      key: const ValueKey('clear'),
+                      color: C.danger,
+                      shape: const StadiumBorder(),
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: onClear,
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          child: Text('Clear', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    )
+                  : count > 1
+                      ? Container(
+                          key: const ValueKey('count'),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(color: C.brand, borderRadius: BorderRadius.circular(999)),
+                          child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                        )
+                      : Icon(Icons.chevron_right_rounded, key: const ValueKey('go'), color: C.brand, size: 22),
+            ),
           ],
         ),
       ),

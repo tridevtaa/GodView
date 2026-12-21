@@ -54,3 +54,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The home screen widget refreshes itself every 15 minutes (GodviewWidget.kt).
+    implementation("androidx.work:work-runtime-ktx:2.11.2")
+}

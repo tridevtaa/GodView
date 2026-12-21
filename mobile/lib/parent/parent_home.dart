@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../data/widget_sync.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -89,6 +90,32 @@ class _HomeBodyState extends State<_HomeBody> {
           .then((r) => _set(() => results = r), onError: (_) => _set(() => results = const [])),
       childTimetable(child.id).then((r) => _set(() => timetable = r), onError: (_) => _set(() => timetable = const [])),
     ]);
+    _syncWidget();
+  }
+
+  // The home screen widget: the child's attendance this month, fees due and
+  // the next exam.
+  void _syncWidget() {
+    if (!mounted) return;
+    final today = localDay();
+    final list = days ?? const <DbRow>[];
+    final here = list.where((d) => d['status'] == 'present' || d['status'] == 'late').length;
+    final fees = dues == null ? null : FeeView(dues!, today);
+    final next = ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()
+          ..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}')))
+        .firstOrNull;
+    WidgetSync.save(
+      title: child.name,
+      ringLabel: 'Present this month',
+      ring: list.isEmpty ? null : here / list.length,
+      ringText: '$here/${list.length}', // days present out of days marked
+      color: C.brand.toARGB32(),
+      stats: [
+        if (fees != null) WidgetStat('Fees due', fees.dueTotal > 0 ? rupees(fees.dueTotal) : 'None', 'fees'),
+        if (next != null) WidgetStat('Next exam', '${next['subject']} · ${shortDay('${next['exam_date']}', 'd MMM')}', 'datesheet'),
+      ],
+    );
+    WidgetSync.link(schoolId: child.schoolId, studentId: child.id);
   }
 
   // The child's periods today (none on Sunday).
@@ -147,11 +174,9 @@ class _HomeBodyState extends State<_HomeBody> {
     return out;
   }
 
-  // This month's attendance, fees paid this year and the latest exam's score.
+  // Fees paid this year and the latest exam's score.
   List<RingData>? _rings() {
-    if (days == null || (dues == null && !feesFailed) || results == null) return null;
-    final marked = days!;
-    final present = marked.where((d) => d['status'] == 'present' || d['status'] == 'late').length;
+    if ((dues == null && !feesFailed) || results == null) return null;
     final billed = (dues ?? const <Due>[]).fold<num>(0, (t, d) => t + d.amount - d.concession);
     final paid = (dues ?? const <Due>[]).fold<num>(0, (t, d) => t + d.paid);
     // The exam with the newest marks
@@ -169,18 +194,26 @@ class _HomeBodyState extends State<_HomeBody> {
         outOf += x;
       }
     }
+    // (Attendance has its own card below.)
     return [
-      if (marked.isNotEmpty)
-        RingData(
-          label: 'Attendance',
-          done: present,
-          total: marked.length,
-          sub: '$present of ${marked.length} days this month',
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days))),
-        ),
       if (billed > 0) RingData(label: 'Fees paid', done: paid, total: billed, sub: '${rupees(paid)} of ${rupees(billed)}', onTap: () => ParentShell.goTo(context, 'fees')),
       if (outOf > 0) RingData(label: 'Results', done: got, total: outOf, sub: latest!.key, onTap: () => ParentShell.goTo(context, 'results')),
     ];
+  }
+
+  // This month: the share present, a bar by mark and a square for each day.
+  Widget _attendance() {
+    final list = days == null ? null : ([...days!]..sort((a, b) => '${a['day']}'.compareTo('${b['day']}')));
+    int n(String s) => (list ?? const <DbRow>[]).where((d) => d['status'] == s).length;
+    final m = list == null ? null : Marks(present: n('present'), late: n('late'), absent: n('absent'), leave: n('leave'));
+    return AttendanceCard(
+      title: '${child.first}’s attendance',
+      marks: m,
+      headline: m == null ? '' : 'Present ${m.here} of ${plural(m.marked, 'day')}',
+      note: 'This month',
+      days: [for (final d in list ?? const <DbRow>[]) '${d['status']}'],
+      onMore: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days))),
+    );
   }
 
   String _inDays(String iso, String today) {
@@ -205,6 +238,7 @@ class _HomeBodyState extends State<_HomeBody> {
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, homework: homework, days: days),
       children: [
         RingsCard(rings: _rings()),
+        _attendance(),
         PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
         AgendaCard(
           items: exams == null || calendar == null

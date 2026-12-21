@@ -35,8 +35,18 @@ const _fade = 40.0; // where the band above fades into the film
 class _HeroHomeState extends State<HeroHome> {
   final scroll = ScrollController();
 
+  void _cleared() => mounted ? setState(() {}) : null;
+
+  @override
+  void initState() {
+    super.initState();
+    ClearedAlerts.load();
+    ClearedAlerts.seen.addListener(_cleared);
+  }
+
   @override
   void dispose() {
+    ClearedAlerts.seen.removeListener(_cleared);
     scroll.dispose();
     super.dispose();
   }
@@ -53,7 +63,8 @@ class _HeroHomeState extends State<HeroHome> {
     final heroHeight = videoTop + videoHeight;
     // Where the cards start: over the film's faded bottom edge, or, with a
     // strip of alerts, below the film so the strip doesn't cover the school.
-    final cardsTop = widget.alerts.isEmpty ? heroHeight - 40 : heroHeight - 12 + AlertStrip.height + 10;
+    final alerts = [for (final a in widget.alerts) if (!ClearedAlerts.seen.value.contains(ClearedAlerts.keyOf(a))) a];
+    final cardsTop = alerts.isEmpty ? heroHeight - 40 : heroHeight - 12 + AlertStrip.stackHeight(alerts.length) + 10;
     final video = heroUrl(school['hero_video_path'] as String?);
     final poster = heroUrl(school['hero_poster_path'] as String?);
 
@@ -110,11 +121,15 @@ class _HeroHomeState extends State<HeroHome> {
               padding: const EdgeInsets.only(bottom: 180),
               children: [
                 // The strip sits just under the film; the cards move down for it.
-                SizedBox(height: cardsTop - (widget.alerts.isEmpty ? 0 : AlertStrip.height + 10)),
-                if (widget.alerts.isNotEmpty)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  height: cardsTop - (alerts.isEmpty ? 0 : AlertStrip.stackHeight(alerts.length) + 10),
+                ),
+                if (alerts.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                    child: Rise(child: AlertStrip(items: widget.alerts)),
+                    child: Rise(child: AlertStrip(items: alerts)),
                   ),
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: widget.card),
                 Padding(
