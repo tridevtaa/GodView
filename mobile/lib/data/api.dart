@@ -750,3 +750,10 @@ Future<List<DbRow>> Function(String studentId) loadThread = _loadThread;
 
 // The school's colour for the app (owners only; the database checks).
 Future<void> Function(String schoolId, String key) setThemeColor = (schoolId, key) => db.from('schools').update({'theme_color': key}).eq('id', schoolId);
+
+// The school's UPI ID for fees (owners only; see UpiSettingTile).
+Future<DbRow> Function(String schoolId, String upiId, String upiName) setSchoolUpi = (schoolId, upiId, upiName) async {
+  final id = upiId.trim();
+  final name = upiName.trim();
+  return Map<String, dynamic>.from(await db.from('schools').update({'upi_id': id.isEmpty ? null : id, 'upi_name': id.isEmpty || name.isEmpty ? null : name}).eq('id', schoolId).select('id, upi_id, upi_name').single());
+};

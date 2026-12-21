@@ -26,6 +26,7 @@ import 'package:godview/theme.dart';
 import 'package:godview/widgets/home_extras.dart';
 import 'package:godview/widgets/home_more.dart';
 import 'package:godview/widgets/logo_splash.dart';
+import 'package:godview/screens/account.dart';
 import 'package:godview/widgets/upi_claims.dart' as upic;
 import 'package:godview/parent/upi_pay.dart' as upip;
 import 'package:intl/date_symbol_data_local.dart';
@@ -639,6 +640,14 @@ void main() {
     await t.tap(find.bySemanticsLabel(RegExp(r'^Fees(,|$)')));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-staff.png'));
+  });
+
+  testWidgets('account: UPI setting (owner)', skip: !preview, (t) async {
+    final app = sample('owner');
+    await shot(t, AppScope(state: app, child: const AccountScreen()), 'account-upi');
+    await t.tap(find.text('Set up UPI'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account-upi-sheet.png'));
   });
 
   testWidgets('parent: sign in', skip: !preview, (t) async {
