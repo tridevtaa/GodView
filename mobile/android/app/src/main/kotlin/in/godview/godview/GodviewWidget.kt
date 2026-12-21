@@ -8,6 +8,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.work.Constraints
@@ -47,6 +48,18 @@ class GodviewWidget : HomeWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
         GodviewRefresh.schedule(context)
         for (id in appWidgetIds) {
+            // Wide: the school's building too, at the top right (WidgetLook).
+            val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                RemoteViews(mapOf(SizeF(110f, 100f) to build(context, widgetData, false), SizeF(230f, 100f) to build(context, widgetData, true)))
+            } else {
+                build(context, widgetData, true)
+            }
+            appWidgetManager.updateAppWidget(id, views)
+        }
+    }
+
+    private fun build(context: Context, widgetData: SharedPreferences, wide: Boolean): RemoteViews {
+        run {
             val v = RemoteViews(context.packageName, R.layout.godview_widget)
             fun s(key: String) = widgetData.getString(key, null) ?: ""
             val title = s("gv_title")
@@ -57,8 +70,8 @@ class GodviewWidget : HomeWidgetProvider() {
                 v.setTextViewText(R.id.title, "Godview")
                 v.setViewVisibility(R.id.body, View.GONE)
                 v.setViewVisibility(R.id.signed_out, View.VISIBLE)
-                appWidgetManager.updateAppWidget(id, v)
-                continue
+                WidgetLook.apply(v, widgetData, false, false, false, R.id.updated)
+                return v
             }
             v.setViewVisibility(R.id.body, View.VISIBLE)
             v.setViewVisibility(R.id.signed_out, View.GONE)
@@ -66,6 +79,8 @@ class GodviewWidget : HomeWidgetProvider() {
             v.setTextViewText(R.id.ring_text, s("gv_ring_text"))
             v.setTextViewText(R.id.ring_label, s("gv_ring_label"))
             v.setTextViewText(R.id.updated, s("gv_updated"))
+            v.setViewVisibility(R.id.updated, View.VISIBLE)
+            WidgetLook.apply(v, widgetData, true, wide, false, R.id.updated)
             val share = s("gv_ring").toDoubleOrNull() ?: 0.0
             v.setOnClickPendingIntent(R.id.ring_box, open("attendance"))
             v.setProgressBar(R.id.ring, 100, Math.round(share * 100).toInt(), false)
@@ -83,7 +98,7 @@ class GodviewWidget : HomeWidgetProvider() {
                 v.setTextViewText(values[i], s("gv_s${i + 1}_value"))
                 v.setOnClickPendingIntent(rows[i], open(s("gv_s${i + 1}_go").ifEmpty { "home" }))
             }
-            appWidgetManager.updateAppWidget(id, v)
+            return v
         }
     }
 }

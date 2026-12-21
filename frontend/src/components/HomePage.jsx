@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { admissionFollowUpsDue, listDatesheet, listHomework, resultKeys, staffInbox } from "../data/api.js";
+import { admissionFollowUpsDue, heroUrl, listDatesheet, listHomework, resultKeys, staffInbox } from "../data/api.js";
+import { useAuth } from "./AuthGate.jsx";
 import { peek, swr } from "../data/cache.js";
 import { rupeesShort } from "../data/money.js";
 import { NEEDS } from "../data/needs.js";
@@ -17,10 +18,11 @@ const n = (v) => Number(v || 0).toLocaleString("en-IN");
 const pl = (count, one, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`;
 const dayLabel = (d, todayIso) => (d <= todayIso ? "Today" : new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }));
 
-// Home, kept calm: what needs doing at the very top as red cards (tap one
-// to open it in place: the detail and the button that deals with it), then a bento of plain
-// white cards: the numbers that matter to this person (the first one big)
-// and what's coming up. Every card and row opens its page.
+// Home, as in the phone app: the school's film with the main card in the
+// school's colour over its foot (the greeting and the one number that
+// matters to this person), then what needs doing (tap one to open it in
+// place: the detail and the button that deals with it), then a bento of
+// white cards with the rest. Every card and row opens its page.
 // Sundays and calendar holidays are days off: no attendance to chase.
 export default function HomePage({ school, role, students, loading, session, today, pendingCount, actions = [], onAction, onGo, onNeed }) {
   const isAdmin = role === "owner" || role === "admin";
@@ -154,17 +156,15 @@ export default function HomePage({ school, role, students, loading, session, tod
     action: !leads && !today?.marked && !dayOff ? "Take attendance" : "Open register",
     onClick: go("attendance"),
   };
-  const feesSeg = { key: "fees", label: "Fees remaining", value: loading ? undefined : rupeesShort(due), action: "View fees", onClick: go("fees") };
-  // Accountants: fees only, what's left and who's late
-  const overdueSeg = { key: "overdue", label: "Overdue", value: loading ? undefined : pl(overdue, "student"), action: "See who owes", onClick: go("fees") };
+  // The main card already shows fees remaining and who's overdue.
   const focus = isAccountant
-    ? seesFees ? [feesSeg, overdueSeg] : []
+    ? []
     : isAcademicHead
     ? [perms.results >= 1 && testsSeg, seesAtt && attSeg].filter(Boolean)
     : isReceptionist
     ? [perms.admissions >= 1 && admSeg, perms.students >= 1 && docsSeg].filter(Boolean)
     : seesFees
-      ? [feesSeg, docsSeg, resultsSeg]
+      ? [docsSeg, resultsSeg]
       : leads
       ? [seesAtt && attSeg, resultsSeg, perms.students >= 1 ? docsSeg : { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean)
       : [seesAtt && attSeg, resultsSeg, { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean);
@@ -239,65 +239,90 @@ export default function HomePage({ school, role, students, loading, session, tod
   const latest = isAdmin ? [] : (notices ?? []).slice(0, 3);
 
   const tasks = todo.map((t) => ({ ...t, id: t.key }));
+  const classes = new Set(active.map((p) => `${p.class}|${p.section ?? ""}`)).size;
+  const unreadCard = !seesFees && !isAcademicHead && !isReceptionist;
+  const areas = bentoAreas({ office: seesFees, focus: focus.length, present: seesFees && seesAtt, today: unreadCard, notices: latest.length > 0 });
   return (
     <div className="hc">
-      {tasks.length === 0 ? (
-        <p className="hc-line hc-caught">
-          <Icon name="check" size={14} weight="bold" />
-          You're all caught up.
-        </p>
-      ) : (
-        <ul className="hc-checks" aria-label="To do">
-          {tasks.map((t, i) => {
-            return (
-              <li key={t.id} className={`hc-line${openTask === t.id ? " is-open" : ""}`} style={{ "--i": i }}>
-                <div className="hc-line-row">
-                  <button type="button" className="hc-task" aria-expanded={openTask === t.id} onClick={() => setOpenTask((cur) => (cur === t.id ? null : t.id))}>
-                    <span>{t.text}</span>
-                    <Icon name="chevronDown" size={15} />
-                  </button>
-                </div>
-                <div className="hc-more" aria-hidden={openTask !== t.id}>
-                  <div className="hc-more-inner">
-                    {t.info && <p className="hc-info">{t.info}</p>}
-                    {t.rows?.length > 0 && (
-                      <ul className="hc-rows">
-                        {t.rows.map((r) => (
-                          <li key={r.key}>
-                            <span>{r.label}</span>
-                            <em className={r.quiet ? "is-quiet" : ""}>{r.value}</em>
-                            {r.onClick && (
-                              <button type="button" className="hc-mini" onClick={r.onClick} tabIndex={openTask === t.id ? 0 : -1}>
-                                {r.cta}
+      <HeroFilm school={school} />
+      {/* Computers: what needs doing beside the main card, under the film */}
+      <div className="hc-lead">
+        <MainCard
+          figure={
+            seesFees
+              ? { label: "Collected today", value: todayIn === undefined ? undefined : rupeesShort(todayIn), sub: dayOff ? "School's closed" : "so far today", onClick: go("collection") }
+              : { label: leads ? "Students" : "My students", value: loading ? undefined : n(active.length), sub: loading ? "" : pl(classes, "class", "classes"), onClick: go("students") }
+          }
+          tiles={
+            seesFees
+              ? [
+                  { key: "due", label: "Due now", value: loading ? undefined : rupeesShort(due), onClick: go("fees") },
+                  { key: "overdue", label: "Overdue", value: loading ? undefined : n(overdue), alert: overdue > 0, onClick: go("fees") },
+                  { key: "students", label: "Students", value: loading ? undefined : n(active.length), onClick: go("students") },
+                ]
+              : []
+          }
+        />
+        <div className="hc-lead-side">
+          {tasks.length === 0 ? (
+            <p className="hc-line hc-caught">
+              <Icon name="check" size={14} weight="bold" />
+              You're all caught up.
+            </p>
+          ) : (
+            <ul className="hc-checks" aria-label="To do">
+              {tasks.map((t, i) => {
+                return (
+                  <li key={t.id} className={`hc-line${openTask === t.id ? " is-open" : ""}`} style={{ "--i": i }}>
+                    <div className="hc-line-row">
+                      <button type="button" className="hc-task" aria-expanded={openTask === t.id} onClick={() => setOpenTask((cur) => (cur === t.id ? null : t.id))}>
+                        <span>{t.text}</span>
+                        <Icon name="chevronDown" size={15} />
+                      </button>
+                    </div>
+                    <div className="hc-more" aria-hidden={openTask !== t.id}>
+                      <div className="hc-more-inner">
+                        {t.info && <p className="hc-info">{t.info}</p>}
+                        {t.rows?.length > 0 && (
+                          <ul className="hc-rows">
+                            {t.rows.map((r) => (
+                              <li key={r.key}>
+                                <span>{r.label}</span>
+                                <em className={r.quiet ? "is-quiet" : ""}>{r.value}</em>
+                                {r.onClick && (
+                                  <button type="button" className="hc-mini" onClick={r.onClick} tabIndex={openTask === t.id ? 0 : -1}>
+                                    {r.cta}
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {t.actions?.length > 0 && (
+                          <div className="hc-actions">
+                            {t.actions.map((x, i) => (
+                              <button type="button" key={x.label} className={`hc-act${x.primary || (i === 0 && t.actions.length === 1) ? " is-primary" : ""}`} onClick={x.onClick} tabIndex={openTask === t.id ? 0 : -1}>
+                                {x.label}
                               </button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {t.actions?.length > 0 && (
-                      <div className="hc-actions">
-                        {t.actions.map((x, i) => (
-                          <button type="button" key={x.label} className={`hc-act${x.primary || (i === 0 && t.actions.length === 1) ? " is-primary" : ""}`} onClick={x.onClick} tabIndex={openTask === t.id ? 0 : -1}>
-                            {x.label}
-                          </button>
-                        ))}
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
 
       {wide && <QuickActions actions={actions} onAction={onAction} />}
 
       {role !== "owner" && <CheckInCard schoolId={school.id} />}
       {!isAccountant && !isAcademicHead && !isReceptionist && <NotifyPrompt text="Get notified when parents write." />}
 
-      <div className={`hc-bento ${seesFees ? "is-office" : "is-staff"}${latest.length ? " has-notices" : ""}${focus.length < 3 ? " has-two" : ""}`}>
+      <div className="hc-bento" style={{ "--areas": areas.wide, "--areas-2": areas.narrow }}>
         {focus.map((f, i) => (
           <button type="button" key={f.key} className={`hc-card hc-pick hc-f${i + 1}${i === 0 ? " is-lead" : ""}`} onClick={f.onClick}>
             <span className="hc-label">{f.label}</span>
@@ -336,19 +361,8 @@ export default function HomePage({ school, role, students, loading, session, tod
           </button>
         )}
 
-        <button type="button" className="hc-card hc-students is-center" onClick={go("students")}>
-          <span className="hc-label">{leads ? "Students" : "My students"}</span>
-          <Pic name="backpack" big />
-          <strong className="hc-value">{loading ? "…" : n(active.length)}</strong>
-        </button>
 
-        {seesFees ? (
-          <button type="button" className="hc-card hc-today is-center" onClick={go("collection")}>
-            <span className="hc-label">Collected today</span>
-            <strong className="hc-value hc-glow">{todayIn === undefined ? "…" : rupeesShort(todayIn)}</strong>
-            <span className="hc-sub">{dayOff ? "School's closed" : "so far today"}</span>
-          </button>
-        ) : isAcademicHead || isReceptionist ? null : (
+        {unreadCard && (
           <button type="button" className="hc-card hc-today is-center" onClick={go("requests")}>
             <span className="hc-label">Unread messages</span>
             <Pic name="speech-balloon" big />
@@ -446,8 +460,8 @@ function Ring({ pct, empty = false }) {
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <defs>
           <linearGradient id="hc-ring-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#7c8cf0" />
-            <stop offset="1" stopColor="#4c58c4" />
+            <stop offset="0" style={{ stopColor: "var(--brand-light)" }} />
+            <stop offset="1" style={{ stopColor: "var(--brand-deep)" }} />
           </linearGradient>
         </defs>
         <circle className="hc-ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
@@ -499,8 +513,8 @@ function Area({ chart }) {
       <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
         <defs>
           <linearGradient id="hc-area-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#5b68c4" stopOpacity="0.26" />
-            <stop offset="1" stopColor="#5b68c4" stopOpacity="0" />
+            <stop offset="0" style={{ stopColor: "var(--brand)" }} stopOpacity="0.26" />
+            <stop offset="1" style={{ stopColor: "var(--brand)" }} stopOpacity="0" />
           </linearGradient>
         </defs>
         {prev.length > 1 && <polyline className="hc-area-prev" points={path(prev)} vectorEffect="non-scaling-stroke" />}
@@ -517,5 +531,79 @@ function Area({ chart }) {
         </span>
       )}
     </span>
+  );
+}
+
+// Where each card sits: four columns on computers, two on tablets and
+// phones, for whichever cards this person has.
+function bentoAreas({ office, focus, present, today, notices }) {
+  const rows = (list) => list.filter(Boolean).map((r) => `"${r}"`).join(" ");
+  // The to-do figures: one across, two side by side, or one big and two small.
+  const narrowF = [[], ["f1 f1"], ["f1 f2"], ["f1 f1", "f2 f3"]][focus];
+  if (office) {
+    const right = present ? "present coming" : "coming coming";
+    const left = focus ? [focus === 1 ? "f1 f1" : "f1 f2", "month month"] : ["month month"];
+    return {
+      wide: rows(left.map((l) => `${l} ${right}`)),
+      narrow: rows([...narrowF, "month month", right]),
+    };
+  }
+  const topRow = ["", "f1 f1 f1 f1", "f1 f1 f2 f2", "f1 f1 f2 f3"][focus];
+  const second = today ? (notices ? "today notices notices coming" : "today today coming coming") : notices ? "notices notices coming coming" : "coming coming coming coming";
+  return {
+    wide: rows([topRow, second]),
+    narrow: rows([...narrowF, today && "today today", "coming coming", notices && "notices notices"]),
+  };
+}
+
+// The school's own film across the top (its poster first; the still alone
+// when motion is reduced), or Godview's.
+function HeroFilm({ school }) {
+  const video = school.hero_video_path ? heroUrl(school.hero_video_path) : "/hero/hero.mp4";
+  const poster = school.hero_poster_path ? heroUrl(school.hero_poster_path) : "/hero/hero.jpg";
+  const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  return (
+    <div className="hc-film" aria-hidden="true">
+      {still ? <img src={poster} alt="" /> : <video key={video} src={video} poster={poster} muted loop autoPlay playsInline preload="auto" />}
+    </div>
+  );
+}
+
+const hello = () => {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+};
+
+// The card over the film's foot, in the school's colour: the greeting and
+// the one number that matters to this person, then up to three smaller.
+function MainCard({ figure, tiles }) {
+  const { user } = useAuth();
+  const first = (user?.displayName || "").split(" ")[0];
+  const day = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  return (
+    <section className="hc-main">
+      <div className="hc-main-top">
+        <span>{first ? `${hello()}, ${first}` : hello()}</span>
+        <time>{day}</time>
+      </div>
+      <button type="button" className="hc-main-figure" onClick={figure.onClick}>
+        <span className="hc-main-label">{figure.label}</span>
+        <strong>{figure.value ?? "…"}</strong>
+        {figure.sub && <span className="hc-main-sub">{figure.sub}</span>}
+      </button>
+      {tiles.length > 0 && (
+        <div className="hc-main-tiles">
+          {tiles.map((t) => (
+            <button type="button" key={t.key} className="hc-main-tile" onClick={t.onClick}>
+              <span>
+                {t.alert && <i className="hc-main-dot" />}
+                {t.label}
+              </span>
+              <strong>{t.value ?? "…"}</strong>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

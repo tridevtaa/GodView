@@ -132,7 +132,9 @@ class _HomeBodyState extends State<_HomeBody> {
         if (periods != null && periods > 0) WidgetStat('Periods today', '$periods', 'timetable'),
         if (app.classroom) WidgetStat('Messages waiting', '${app.inboxCount}', 'inbox'),
       ].take(3).toList(),
-    );    WidgetSync.link(schoolId: app.school.id);
+    );
+    WidgetSync.link(schoolId: app.school.id);
+    WidgetSync.images(app.school.raw);
   }
 
   Future<void> _loadWeek() async {

@@ -439,7 +439,7 @@ function CountUp({ to, delay = 900, ms = 1600 }) {
 
 const HOME_TABS = ["Home", "Students", "Fees", "Academics", "Planner", "Staff", "Transport"];
 const HOME_QUICK = [
-  ["scholar", "Add student", "#eef0ff", "#5b68c4"],
+  ["scholar", "Add student", "#eef0ff", "#4c5af0"],
   ["newAdmission", "New enquiry", "#e0f2fe", "#0369a1"],
   ["rupee", "Collect fee", "#fef3c7", "#b45309"],
   ["notice", "Post notice", "#ffedd5", "#c2410c"],
