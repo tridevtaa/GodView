@@ -30,7 +30,8 @@ version code.
 | 2 | 1.1 | 20 Nov 2026 | Closed testing | Privacy and delete-account pages |
 | 3 | 1.2 | 14 Dec 2026 | **Production** | First public release |
 | 4 | 1.3 | 14 Dec 2026 (built) | Production | Godview app icon and loading screen (were Capacitor's) |
-| **5** | **1.4** | | | **← next** |
+| 5 | 1.4 | 22 Dec 2026 | Production | Built from master ef08d34: UPI fee payments, new Home cards, receptionist role, parent portal, school colours |
+| **6** | **1.5** | | | **← next** |
 
 ## Private files
 
