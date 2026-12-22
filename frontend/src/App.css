@@ -23081,3 +23081,16 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
     animation: none;
   }
 }
+
+.hc-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.hc-details:empty { display: none; }
+.hc-detail { align-items: stretch; min-width: 0; padding: 16px; text-align: start; }
+.hc-detail header, .hc-detail li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.hc-detail h2 { margin: 0; font-size: 16px; }
+.hc-detail p { margin: 8px 0 0; }
+.hc-detail ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.hc-detail li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.hc-detail-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 4px; margin: 10px 0; }
+.hc-detail-bars > div { display: grid; justify-items: center; gap: 3px; }
+.hc-detail-bars span { background: var(--brand); border-radius: 4px; width: 16px; }
+.hc-detail-bars small { font-size: 10px; overflow-wrap: anywhere; text-align: center; }

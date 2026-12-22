@@ -1157,6 +1157,8 @@ export default function App() {
             feesAt={feesAt}
             today={today}
             pendingCount={pendingCount}
+            structureCount={structureCount}
+            onOpenStudent={openStudent}
             routes={routes}
             actions={plusActions}
             onAction={runAction}

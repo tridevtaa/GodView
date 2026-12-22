@@ -68,7 +68,19 @@ export function useFeeTrend(schoolId, enabled, feesAt) {
   const lastByNow = prev[byDay - 1] ?? 0;
   const month = (k, opts = { month: "short" }) => new Date(y, m + k, 1).toLocaleDateString("en-IN", opts);
 
+  const methods = new Map();
+  for (const row of rows) {
+    if (row.paid_on !== iso(now)) continue;
+    methods.set(row.method || "other", (methods.get(row.method || "other") || 0) + Number(row.amount));
+  }
+
   return {
+    methods: [...methods].sort((a, b) => b[1] - a[1]),
+    week: Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(y, m, today - 6 + index);
+      const values = date.getMonth() === m ? daily : lastDaily;
+      return { day: iso(date), amount: values[date.getDate() - 1] ?? 0 };
+    }),
     label: "Collected this month",
     value: rupees(collected),
     note: compare(collected, lastByNow, { fmt: rupeesShort, than: "this time last month" }),

@@ -6,6 +6,7 @@ import {
   listResults,
   logoUrl,
   markParentSeen,
+  parentUpiClaims,
   parentFamily,
   parentFees,
   childHomework,
@@ -365,6 +366,22 @@ const plural = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
 // as its data arrives.
 function ParentHome({ child, news, onGo }) {
   const [fees, setFees] = useState(null);
+  const [upiClaims, setUpiClaims] = useState(null);
+  const [previousAttendance, setPreviousAttendance] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (child.school?.upi_id) parentUpiClaims(child.id).then((rows) => {
+      if (active) setUpiClaims(rows);
+    }, () => {});
+    const date = new Date();
+    const previous = localDay(new Date(date.getFullYear(), date.getMonth() - 1, 1));
+    attendanceMonth(child.id, previous).then((rows) => {
+      if (active) setPreviousAttendance(attendanceRate(rows));
+    }, () => {});
+    return () => { active = false; };
+  }, [child.id, child.school?.upi_id]);
+  const pendingUpi = (upiClaims ?? []).filter((row) => row.status === "pending");
+  const pendingUpiAmount = pendingUpi.reduce((sum, row) => sum + Number(row.amount), 0);
   const [results, setResults] = useState(null);
   const [homework, setHomework] = useState(null);
   const [attDays, setAttDays] = useState(null);
@@ -476,6 +493,16 @@ function ParentHome({ child, news, onGo }) {
   const lastResult = (results || []).reduce((t, r) => (!t || r.updated_at > t ? r.updated_at : t), null);
   const lastHomework = hw.reduce((t, h) => (!t || h.created_at > t.created_at ? h : t), null);
   const rawTiles = [
+    pendingUpiAmount > 0 && {
+      key: "upi-pending",
+      label: "UPI verification",
+      icon: "rupee",
+      tone: "amber",
+      value: rupees(pendingUpiAmount),
+      sub: "Awaiting school confirmation",
+      onClick: go("fees"),
+    },
+
     fees !== false && prio !== "fees" && {
       key: "fees",
       icon: "rupee",
@@ -528,7 +555,7 @@ function ParentHome({ child, news, onGo }) {
       tone: attPct === null ? "indigo" : attPct >= 90 ? "green" : attPct >= 75 ? "amber" : "red",
       label: "Attendance",
       value: attDays === null ? undefined : attPct === null ? "–" : `${attPct}%`,
-      sub: todayMark ? `Today: ${MARK_TEXT[todayMark.status]}` : attDays?.length ? "Today: not marked yet" : null,
+      sub: previousAttendance != null ? `Last month: ${previousAttendance}% present` : todayMark ? `Today: ${MARK_TEXT[todayMark.status]}` : attDays?.length ? "Today: not marked yet" : null,
       facts: [attPct !== null && "This month"],
       onClick: go("attendance"),
     },
