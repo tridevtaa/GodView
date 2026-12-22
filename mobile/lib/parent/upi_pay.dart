@@ -26,6 +26,14 @@ String upiReference() {
   return 'GV${List.generate(10, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 }
 
+// Whether to offer app buttons and our QR code, or just the UPI ID to copy.
+// They need the school's merchant code, and Punjab & Sind Bank (@psbpay)
+// refused every link we tried, even its own QR's details (Dec 2026).
+bool takesLinks(DbRow school) =>
+    RegExp(r'^[0-9]{4}$').hasMatch('${school['upi_mcc'] ?? ''}') &&
+    school['upi_mcc'] != '0000' &&
+    !'${school['upi_id'] ?? ''}'.trim().toLowerCase().endsWith('@psbpay');
+
 String upiLink({required String upiId, required String name, required num amount, String? merchantCode, String? reference}) {
   final payee = name.trim().replaceAll(RegExp(r'\s+'), ' ');
   final code = merchantCode?.trim() ?? '';
@@ -221,6 +229,7 @@ class _PaySheetState extends State<_PaySheet> {
   String qrReference = upiReference();
   bool noApp = false;
   bool qrVisible = false;
+  bool copied = false;
   String get address => '${school['upi_id'] ?? ''}'.trim();
   String paymentLink([String? reference]) =>
       upiLink(upiId: address, name: '${school['upi_name'] ?? school['name'] ?? 'School'}', merchantCode: school['upi_mcc'] as String?, amount: n, reference: reference);
@@ -293,10 +302,45 @@ class _PaySheetState extends State<_PaySheet> {
     );
   }
 
+  // The school's UPI ID to copy into any UPI app.
+  List<Widget> _payById() => [
+    Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SelectableText(address, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        Text('${school['upi_name'] ?? school['name']}', style: const TextStyle(color: C.text3, fontSize: 13)),
+      ]),
+    ),
+    const SizedBox(height: 12),
+    FilledButton.icon(
+      onPressed: () async {
+        await Clipboard.setData(ClipboardData(text: address));
+        if (mounted) setState(() => copied = true);
+      },
+      icon: Icon(copied ? Icons.check_rounded : Icons.copy_rounded, size: 18),
+      label: Text(copied ? 'Copied' : 'Copy UPI ID'),
+    ),
+    const SizedBox(height: 10),
+    Text('In your UPI app, choose to pay a UPI ID, paste it and pay ${n > 0 ? rupees(n) : 'the amount'}.', style: const TextStyle(color: C.text2, fontSize: 13.5)),
+    const SizedBox(height: 10),
+    OutlinedButton(
+      onPressed: n > 0
+          ? () => setState(() {
+              paid = true;
+              error = null;
+            })
+          : null,
+      child: const Text('I’ve paid · Enter UTR'),
+    ),
+  ];
+
+  bool get links => takesLinks(school);
+
   List<Widget> _payStep() => [
     const Text('Pay by UPI', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
     const SizedBox(height: 4),
-    SelectableText('To ${school['upi_name'] ?? school['name']} · ${school['upi_id']}', style: const TextStyle(color: C.text3, fontSize: 13)),
+    if (links) SelectableText('To ${school['upi_name'] ?? school['name']} · ${school['upi_id']}', style: const TextStyle(color: C.text3, fontSize: 13)),
     const SizedBox(height: 18),
     TextField(
       controller: amount,
@@ -317,6 +361,10 @@ class _PaySheetState extends State<_PaySheet> {
         child: Text(error!, style: const TextStyle(color: C.danger, fontSize: 13)),
       ),
     const SizedBox(height: 18),
+    if (!links) ..._payById() else ..._payByApp(),
+  ];
+
+  List<Widget> _payByApp() => [
     if (noApp) const Text('No UPI app was found on this device. Use another phone to scan the code or copy the school’s UPI ID.'),
     if (android)
       FilledButton.icon(

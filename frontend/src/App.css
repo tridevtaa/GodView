@@ -21996,6 +21996,11 @@ button.hc-card:hover .hc-value {
 }
 
 /* Paying the school's UPI ID (UpiPay.jsx, the parent's Fees) */
+.upi-id { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); }
+.upi-id > span { display: grid; min-width: 0; }
+.upi-id strong { font-size: 17px; overflow-wrap: anywhere; user-select: all; }
+.upi-id span span { color: var(--text-3); font-size: 13px; }
+.upi-id .row-sub { flex-basis: 100%; margin: 0; }
 .upi-pay-row {
   display: flex;
   flex-wrap: wrap;
