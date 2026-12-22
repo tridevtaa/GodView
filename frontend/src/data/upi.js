@@ -10,6 +10,12 @@ export function upiReference() {
   return "GV" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Whether to offer app buttons and our QR code, or just the UPI ID to copy.
+// They need the school's merchant code, and Punjab & Sind Bank (@psbpay)
+// refused every link we tried, even its own QR's details (Dec 2026).
+export const takesLinks = (school) =>
+  /^[0-9]{4}$/.test(school?.upi_mcc ?? "") && school.upi_mcc !== "0000" && !/@psbpay\s*$/i.test(school.upi_id ?? "");
+
 export function upiLink({ upiId, name, amount, merchantCode, reference = upiReference() }) {
   const payee = Array.from(name?.trim().replace(/\s+/g, " ") || "School").slice(0, 50).join("");
   const code = merchantCode?.trim();

@@ -3,7 +3,7 @@ import qrcode from "qrcode-generator";
 import { claimUpiPayment, parentUpiClaims } from "../data/api.js";
 import { rupees } from "../data/money.js";
 import { today } from "../data/dates.js";
-import { apps, providerLink, upiLink, upiReference } from "../data/upi.js";
+import { apps, providerLink, takesLinks, upiLink, upiReference } from "../data/upi.js";
 import Icon from "./Icon.jsx";
 
 function UpiApps({ link }) {
@@ -56,6 +56,26 @@ function CopyUpi({ address }) {
     <span role="status">{message}</span>
     <p className="row-sub">If an app declines, check your bank first. If no money was debited, pay manually using the UPI ID above. Verify the recipient before paying.</p>
   </>;
+}
+
+// The school's UPI ID to copy into any UPI app.
+function PayById({ school, amount }) {
+  const [copied, setCopied] = useState(null); // true, or false when it couldn't
+  const copy = () => navigator.clipboard.writeText(school.upi_id.trim()).then(() => setCopied(true), () => setCopied(false));
+  return (
+    <div className="upi-id">
+      <span>
+        <strong>{school.upi_id}</strong>
+        <span>{school.upi_name || school.name}</span>
+      </span>
+      <button type="button" className="btn btn-primary" onClick={copy}>
+        <Icon name={copied ? "check" : "copy"} /> {copied ? "Copied" : "Copy UPI ID"}
+      </button>
+      <p className="row-sub" role="status">
+        {copied === false ? "Couldn’t copy it. Type the UPI ID above into your UPI app" : "In your UPI app, choose to pay a UPI ID, paste it"} and pay {amount > 0 ? rupees(amount) : "the amount"}.
+      </p>
+    </div>
+  );
 }
 
 export function UpiPay({ child, due: balance, onRefresh }) {
@@ -157,9 +177,15 @@ export function UpiPay({ child, due: balance, onRefresh }) {
                   }} aria-label="Amount in rupees" />
                 </span>
               </label>
-              <p className="row-sub">To {school.upi_name || school.name} · {school.upi_id}</p>
-              {n > 0 && <UpiApps link={link} />}
-              <CopyUpi address={school.upi_id} />
+              {takesLinks(school) ? (
+                <>
+                  <p className="row-sub">To {school.upi_name || school.name} · {school.upi_id}</p>
+                  {n > 0 && <UpiApps link={link} />}
+                  <CopyUpi address={school.upi_id} />
+                </>
+              ) : (
+                <PayById school={school} amount={n} />
+              )}
               <div className="upi-foot">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStep("idle")}>
                   Cancel

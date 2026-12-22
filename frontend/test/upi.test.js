@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { apps, upiLink, providerLink } from "../src/data/upi.js";
+import { apps, takesLinks, upiLink, providerLink } from "../src/data/upi.js";
 
 const data = { upiId: " demo@bank ", name: " A & B ", amount: 7360.25 };
 test("UPI fields survive all four Android and iOS routes", () => {
@@ -27,4 +27,9 @@ test("Each request has a fresh reference and no invented merchant code", () => {
   const b = new URL(upiLink({ ...data, merchantCode: "0000" })).searchParams;
   assert.notEqual(a.get("tr"), b.get("tr"));
   assert.ok(!a.has("mc") && !b.has("mc"));
+});
+test("Links only for a school with its merchant code", () => {
+  assert.ok(takesLinks({ upi_id: "demo@bank", upi_mcc: "8211" }));
+  assert.ok(!takesLinks({ upi_id: "demo@psbpay", upi_mcc: "8299" }));
+  for (const upi_mcc of [null, undefined, "", "0000", "82"]) assert.ok(!takesLinks({ upi_mcc }));
 });

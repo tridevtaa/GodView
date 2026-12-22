@@ -39,7 +39,7 @@ void main() {
       if (requests.length == 1) throw PlatformException(code: 'no_app');
       return true;
     });
-    final child = Child(student: Student({'id': '1', 'name': 'Sam'}, {}, null), school: {'upi_id': 'demo@bank', 'name': 'A & B'});
+    final child = Child(student: Student({'id': '1', 'name': 'Sam'}, {}, null), school: {'upi_id': 'demo@bank', 'upi_mcc': '8211', 'name': 'A & B'});
     await t.pumpWidget(
       MaterialApp(
         home: Scaffold(body: UpiPayCard(child: child, due: 200)),
@@ -69,5 +69,37 @@ void main() {
     await t.tap(find.text('I’ve paid · Enter UTR'));
     await t.pumpAndSettle();
     expect(find.text('Send to school'), findsOneWidget);
+  });
+  testWidgets('no merchant code: copy the UPI ID, no app buttons or QR', (t) async {
+    final old = loadUpiClaims;
+    addTearDown(() => loadUpiClaims = old);
+    loadUpiClaims = (_) async => [];
+    String? copied;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    final child = Child(student: Student({'id': '1', 'name': 'Sam'}, {}, null), school: {'upi_id': 'demo@bank', 'name': 'A & B'});
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: UpiPayCard(child: child, due: 200))));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('by UPI').last);
+    await t.pumpAndSettle();
+    expect(find.text('Choose a UPI app'), findsNothing);
+    expect(find.text('Show QR'), findsNothing);
+    await t.tap(find.text('Copy UPI ID'));
+    await t.pumpAndSettle();
+    expect(copied, 'demo@bank');
+    expect(find.text('Copied'), findsOneWidget);
+    await t.ensureVisible(find.text('I’ve paid · Enter UTR'));
+    await t.tap(find.text('I’ve paid · Enter UTR'));
+    await t.pumpAndSettle();
+    expect(find.text('Send to school'), findsOneWidget);
+  });
+
+  test('links need a merchant code and a bank that takes them', () {
+    expect(takesLinks({'upi_id': 'demo@bank', 'upi_mcc': '8211'}), isTrue);
+    expect(takesLinks({'upi_id': 'demo@bank', 'upi_mcc': null}), isFalse);
+    expect(takesLinks({'upi_id': 'demo@PSBpay ', 'upi_mcc': '8299'}), isFalse);
   });
 }
