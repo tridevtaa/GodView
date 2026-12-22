@@ -9,6 +9,7 @@ import { useNotices } from "./NoticeBoard.jsx";
 import Icon from "./Icon.jsx";
 import { picUrl } from "../data/icons.js";
 import { NotifyPrompt } from "./Notify.jsx";
+import { classText } from "./PersonCard.jsx";
 import { useFeeTrend, useWide } from "./HomeTrend.jsx";
 import { usePerms } from "../data/permissions.js";
 import CheckInCard from "./CheckIn.jsx";
@@ -402,20 +403,16 @@ export default function HomePage({ school, role, students, loading, session, tod
         )}
 
         {seesFees && seesAtt && (
-          <button type="button" className="hc-card hc-present is-center" onClick={go("attendance")}>
-            <CardHead pic="attendance" title="Present today" action="Attendance" />
+          <button type="button" className="hc-card hc-present" onClick={go("attendance")}>
+            <CardHead pic="attendance" title="Attendance today" action="Attendance" />
             {dayOff ? (
-              <>
+              <div className="hc-att-off">
                 <Pic name="sun" big />
                 <strong className="hc-value">Closed</strong>
                 <span className="hc-sub">{dayOff}</span>
-              </>
+              </div>
             ) : (
-              <>
-                <Ring pct={attPct ?? 0} empty={!today?.marked} />
-                <strong className="hc-value">{today === null ? "…" : today?.marked ? `${n(today.present)} / ${n(today.marked)}` : "Not marked"}</strong>
-                <span className="hc-sub">{today?.marked ? "students in" : "No class has marked yet"}</span>
-              </>
+              <AttendanceToday today={today} />
             )}
           </button>
         )}
@@ -593,6 +590,128 @@ function WeekStrip({ items, todayIso, onClick }) {
         );
       })}
     </button>
+  );
+}
+
+// Today's attendance, as in the app: a half-moon gauge with the share
+// present, what needs a look, then a pill for each class (not marked first,
+// then the lowest).
+const tone = (share) => (share >= 0.75 ? "good" : share >= 0.5 ? "mid" : "low");
+function AttendanceToday({ today }) {
+  if (today === null || today === undefined) return <div className="hc-att is-loading" />;
+  const rows = today.rows ?? [];
+  const total = rows.length ? rows.reduce((t, r) => t + Number(r.students), 0) : 0;
+  const marked = today.marked ?? 0;
+  const waiting = marked === 0;
+  const share = marked ? today.present / marked : 0;
+  const unmarked = rows.reduce((t, r) => t + Number(r.unmarked), 0);
+  const late = rows.reduce((t, r) => t + Number(r.late), 0);
+  const parts = [
+    ["late", late, "late"],
+    ["leave", today.leave ?? 0, "on leave"],
+    ["absent", today.absent ?? 0, "absent"],
+  ].filter((p) => p[1] > 0);
+  const classes = rows
+    .map((r) => {
+      const m = Number(r.students) - Number(r.unmarked);
+      return { key: `${r.class}|${r.section ?? ""}`, label: classText(r.class, r.section), marked: m, share: m ? (Number(r.present) + Number(r.late)) / m : 0 };
+    })
+    .sort((a, b) => (!a.marked !== !b.marked ? (a.marked ? 1 : -1) : a.share - b.share));
+  const done = classes.filter((c) => c.marked > 0).length;
+  const MOST = 12;
+  const n = (x) => Number(x).toLocaleString("en-IN");
+  return (
+    <div className="hc-att">
+      <div className="hc-att-top">
+        <Gauge share={waiting ? null : share} tone={tone(share)} center={`${Math.round(share * 100)}%`} caption={waiting ? "marked" : "present"} />
+        <div className="hc-att-text">
+          <strong>{waiting ? "Not marked yet" : `${n(today.present)} of ${n(marked)} present`}</strong>
+          {waiting || unmarked > 0 ? (
+            <span className="hc-att-live">
+              <i aria-hidden="true" />
+              {waiting ? "Waiting for the first class" : `${n(unmarked)} not marked yet`}
+            </span>
+          ) : (
+            <span className="hc-sub">Everyone marked{total ? `, ${n(total)} students` : ""}</span>
+          )}
+          {parts.length > 0 && (
+            <span className="hc-att-legend">
+              {parts.map(([k, v, label]) => (
+                <span key={k} className={`m-${k}`}>
+                  <i aria-hidden="true" />
+                  {n(v)} {label}
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+      </div>
+      {classes.length > 1 && (
+        <div className="hc-att-classes">
+          <div className="hc-att-head">
+            <span>Classes</span>
+            <span>
+              {done} of {classes.length} marked
+            </span>
+          </div>
+          <span className="hc-att-bar">
+            <span style={{ width: `${(done / classes.length) * 100}%` }} />
+          </span>
+          <div className="hc-att-pills">
+            {classes.slice(0, MOST).map((c) => (
+              <span key={c.key} className={`hc-att-pill${c.marked ? ` t-${tone(c.share)}` : ""}`}>
+                <i aria-hidden="true" />
+                {c.label}
+                {c.marked > 0 && <b>{Math.round(c.share * 100)}%</b>}
+              </span>
+            ))}
+            {classes.length > MOST && <span className="hc-att-pill is-more">+{classes.length - MOST}</span>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A half-moon gauge: a gradient arc with a knob at its end. While nothing is
+// marked a soft light sweeps the empty track.
+function Gauge({ share, tone: t, center, caption }) {
+  const W = 128;
+  const S = 12;
+  const r = W / 2 - S / 2;
+  const c = W / 2;
+  const len = Math.PI * r;
+  const arc = `M ${c - r} ${c} A ${r} ${r} 0 0 1 ${c + r} ${c}`;
+  const a = Math.PI + Math.PI * (share ?? 0);
+  const kx = c + r * Math.cos(a);
+  const ky = c + r * Math.sin(a);
+  return (
+    <span className={`hc-gauge t-${t}`} role="img" aria-label={share === null ? "Not marked yet" : `${center} present`}>
+      <svg width={W} height={W / 2 + S / 2 + 2} viewBox={`0 0 ${W} ${W / 2 + S / 2 + 2}`}>
+        <defs>
+          <linearGradient id={`hc-gauge-${t}`} x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="var(--g-light)" />
+            <stop offset="1" stopColor="var(--g)" />
+          </linearGradient>
+        </defs>
+        <path d={arc} className="hc-gauge-track" strokeWidth={S} />
+        {share === null ? (
+          <path d={arc} className="hc-gauge-scan" strokeWidth={S} style={{ "--len": len }} strokeDasharray={`${len * 0.26} ${len}`} />
+        ) : (
+          share > 0 && (
+            <>
+              <path d={arc} className="hc-gauge-fill" stroke={`url(#hc-gauge-${t})`} strokeWidth={S} strokeDasharray={`${len * share} ${len}`} style={{ "--len": len }} />
+              <circle className="hc-gauge-knob" cx={kx} cy={ky} r={S * 0.62} />
+              <circle className="hc-gauge-dot" cx={kx} cy={ky} r={S * 0.32} />
+            </>
+          )
+        )}
+      </svg>
+      <span className="hc-gauge-label">
+        <strong>{center}</strong>
+        <em>{caption}</em>
+      </span>
+    </span>
   );
 }
 
