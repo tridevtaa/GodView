@@ -279,21 +279,20 @@ class _HomeBodyState extends State<_HomeBody> {
     if (rows == null) return const AttendanceCard(title: 'Attendance today', marks: null, headline: '');
     final all = rows.fold(const Marks(), (t, r) => t + r.marks);
     if (app.leads) {
-      // The classes to look at: lowest share present, among those marked.
-      final low = rows.where((r) => r.marks.marked > 0 && r.marks.share < 1).toList()..sort((a, b) => a.marks.share.compareTo(b.marks.share));
       return AttendanceCard(
         title: 'Attendance today',
         marks: all,
-        headline: all.marked == 0 ? plural(all.unmarked, 'student') : '${all.here} of ${all.marked} present',
-        rows: rows.length > 1 ? low : const [],
+        headline: all.marked == 0 ? 'Not marked yet' : '${all.here} of ${all.marked} present',
+        classes: rows,
         onMore: open,
       );
     }
     return AttendanceCard(
       title: rows.length == 1 ? '${rows.first.label} today' : 'Your classes today',
       marks: all,
-      headline: all.marked == 0 ? plural(all.unmarked, 'student') : '${all.here} of ${all.marked} present',
-      rows: rows.length > 1 ? rows : const [],
+      headline: all.marked == 0 ? 'Not marked yet' : '${all.here} of ${all.marked} present',
+      waitingNote: 'Tap to mark the register',
+      classes: rows,
       onMore: open,
     );
   }

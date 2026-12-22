@@ -404,6 +404,17 @@ void main() {
     await tapMid(t, find.byType(AttendanceCard), tap: false);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/att-owner.png'));
     await t.pumpWidget(const SizedBox());
+    // Before anyone has marked
+    final overview = api.attendanceOverview;
+    api.attendanceOverview = (_, _) async => [
+          for (final (k, sec, n) in [('4', 'A', 38), ('4', 'B', 36), ('5', 'A', 41), ('6', 'A', 40), ('7', 'A', 39), ('KG 2', '', 30)])
+            {'class': k, 'section': sec, 'students': n, 'present': 0, 'late': 0, 'absent': 0, 'on_leave': 0, 'unmarked': n, 'class_teacher': null},
+        ];
+    await shot(t, AppScope(state: sample('owner'), child: const Shell()), 'att-pre0');
+    await tapMid(t, find.byType(AttendanceCard), tap: false);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/att-waiting.png'));
+    api.attendanceOverview = overview;
+    await t.pumpWidget(const SizedBox());
     final was = api.loadAttendance;
     api.loadAttendance = (_, _) async => [
           {'student_id': 'st0', 'status': 'present'},

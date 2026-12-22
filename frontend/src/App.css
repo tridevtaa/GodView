@@ -22734,3 +22734,350 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
     font-size: 14px;
   }
 }
+
+/* Home's attendance today, as in the app: a half-moon gauge, then a pill
+   for each class */
+.hc-att {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.hc-att.is-loading {
+  min-height: 80px;
+}
+
+.hc-att-off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: auto;
+}
+
+.hc-att-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.hc-att-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hc-att-text > strong {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+}
+
+.hc-att-live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.hc-att-live i {
+  position: relative;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f0b429;
+}
+
+.hc-att-live i::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: rgba(240, 180, 41, 0.45);
+  animation: hc-att-breathe 1.6s ease-out infinite;
+}
+
+@keyframes hc-att-breathe {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
+.hc-att-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hc-att-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hc-att-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b9bcd0;
+}
+
+.hc-att-legend .m-late i {
+  background: #f0b429;
+}
+
+.hc-att-legend .m-absent i {
+  background: #e5533d;
+}
+
+/* The gauge */
+.hc-gauge {
+  --g: var(--success);
+  --g-light: color-mix(in srgb, var(--success) 55%, #fff);
+  position: relative;
+  flex: none;
+  display: block;
+}
+
+.hc-gauge.t-mid {
+  --g: var(--warning);
+  --g-light: color-mix(in srgb, var(--warning) 55%, #fff);
+}
+
+.hc-gauge.t-low {
+  --g: var(--danger);
+  --g-light: color-mix(in srgb, var(--danger) 55%, #fff);
+}
+
+.hc-gauge svg {
+  display: block;
+  overflow: visible;
+}
+
+.hc-gauge path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.hc-gauge-track {
+  stroke: #eef0f6;
+}
+
+.hc-gauge-scan {
+  stroke: rgba(var(--brand-rgb), 0.3);
+  animation: hc-gauge-scan 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes hc-gauge-scan {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: calc(var(--len) * -0.74px);
+  }
+}
+
+.hc-gauge-fill {
+  animation: hc-gauge-draw 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes hc-gauge-draw {
+  from {
+    stroke-dasharray: 0 999;
+  }
+}
+
+.hc-gauge-knob {
+  fill: #fff;
+  filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--g) 45%, transparent));
+  animation: hc-gauge-pop 0.4s 0.9s both;
+}
+
+.hc-gauge-dot {
+  fill: var(--g);
+  animation: hc-gauge-pop 0.4s 0.9s both;
+}
+
+@keyframes hc-gauge-pop {
+  from {
+    opacity: 0;
+  }
+}
+
+.hc-gauge-label {
+  position: absolute;
+  inset: auto 26px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  line-height: 1;
+}
+
+.hc-gauge-label strong {
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+}
+
+.hc-gauge-label em {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* The classes */
+.hc-att-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hc-att-head span:first-child {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hc-att-bar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eef0f6;
+}
+
+.hc-att-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--brand);
+  transition: width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hc-att-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.hc-att-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.hc-att-pill i {
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border: 1.4px solid var(--text-3);
+  border-radius: 50%;
+}
+
+.hc-att-pill b {
+  font-weight: 700;
+}
+
+.hc-att-pill.t-good,
+.hc-att-pill.t-mid,
+.hc-att-pill.t-low {
+  border-color: transparent;
+  color: var(--text);
+}
+
+.hc-att-pill.t-good {
+  background: var(--success-soft);
+}
+
+.hc-att-pill.t-mid {
+  background: var(--warning-soft);
+}
+
+.hc-att-pill.t-low {
+  background: var(--danger-soft);
+}
+
+.hc-att-pill.t-good i,
+.hc-att-pill.t-good b {
+  border: 0;
+  background: var(--success);
+  color: var(--success);
+}
+
+.hc-att-pill.t-mid i,
+.hc-att-pill.t-mid b {
+  border: 0;
+  background: var(--warning);
+  color: var(--warning);
+}
+
+.hc-att-pill.t-low i,
+.hc-att-pill.t-low b {
+  border: 0;
+  background: var(--danger);
+  color: var(--danger);
+}
+
+.hc-att-pill b {
+  background: none !important;
+}
+
+.hc-att-pill.is-more {
+  border-color: transparent;
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+
+/* A narrow card (computers' bento): the gauge above the words */
+@container (max-width: 340px) {
+  .hc-att-top {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .hc-att-text {
+    align-items: center;
+  }
+
+  .hc-att-legend {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-gauge-scan,
+  .hc-att-live i::after {
+    animation: none;
+  }
+}
