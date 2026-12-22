@@ -98,6 +98,7 @@ const attendanceTotals = (rows) => ({
 // (sessionStorage: one per browser tab, gone when it closes).
 const PAGE_KEY = "godview.page";
 const lastPage = (() => {
+  if (window.location.hash === "#upi-statement") return { mode: "fees", feesView: "overview" };
   try {
     return JSON.parse(sessionStorage.getItem(PAGE_KEY) ?? "{}") ?? {};
   } catch {

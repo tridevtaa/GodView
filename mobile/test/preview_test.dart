@@ -698,8 +698,7 @@ void main() {
     await t.tap(find.textContaining('by UPI').last);
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-sheet.png'));
-    await t.ensureVisible(find.text('I’ve paid · Enter UTR'));
-    await t.tap(find.text('I’ve paid · Enter UTR'));
+    await t.tap(find.text('I’ve paid'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-utr.png'));
     await t.pumpWidget(const SizedBox());

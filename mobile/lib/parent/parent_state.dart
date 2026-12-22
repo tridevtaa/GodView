@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException, AuthRetryableFetchException, PostgrestException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/api.dart';
@@ -42,17 +47,32 @@ class ParentState extends ChangeNotifier {
 
   static const _childKey = 'godview.child';
 
+  static bool _temporary(Object e) =>
+      e is SocketException || e is TimeoutException || e is AuthRetryableFetchException ||
+      (e is PostgrestException && const {'502', '503', '504', 'PGRST000', 'PGRST001', 'PGRST002', 'PGRST003'}.contains(e.code));
+
   Future<void> load() async {
     final request = ++_familyRequest;
     error = null;
     notifyListeners();
     try {
-      final kids = await parentFamily();
+      // Retry this read only. A newer refresh always wins.
+      Future<List<Child>> fetch() => parentFamily().timeout(const Duration(seconds: 12));
+      List<Child> kids;
+      try {
+        kids = await fetch();
+      } catch (e) {
+        if (!_temporary(e)) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 750));
+        if (request != _familyRequest) return;
+        kids = await fetch();
+      }
+      if (request != _familyRequest) return;
       final schools = kids.map((k) => k.schoolId).toSet();
       final labels = await Future.wait(
         schools.map((id) async {
           try {
-            final grades = await listGrades(id);
+            final grades = await listGrades(id).timeout(const Duration(seconds: 4));
             return MapEntry(id, {for (final g in grades) g.code: g});
           } catch (_) {
             return MapEntry(id, gradesBySchool[id] ?? <String, Grade>{});
@@ -67,9 +87,24 @@ class ParentState extends ChangeNotifier {
       children = kids;
       childId = kids.any((k) => k.id == (childId ?? kept)) ? (childId ?? kept) : kids.firstOrNull?.id;
       useAccent(child?.school['theme_color'] as String?);
-    } catch (_) {
+    } catch (e, stack) {
       if (request != _familyRequest) return;
-      error = 'Couldn’t load your children’s details. Check your internet and try again.';
+      if (kDebugMode) {
+        // Never log account data, request URLs, response bodies or tokens.
+        final code = switch (e) {
+          PostgrestException() => e.code,
+          AuthException() => e.statusCode,
+          SocketException() => e.osError?.errorCode,
+          _ => null,
+        };
+        final location = stack.toString().split('\n').where((line) => line.contains('package:godview/')).take(2).join(' ');
+        debugPrint('Parent load failed: ${e.runtimeType} code=$code $location');
+      }
+      error = switch (e) {
+        _ when _temporary(e) => 'Couldn’t reach GodView. Please try again.',
+        AuthException() => 'Couldn’t verify your sign-in. Please try again.',
+        _ => 'Couldn’t load your children’s details. Please try again.',
+      };
     }
     notifyListeners();
     await loadUnread();
