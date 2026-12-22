@@ -1,3 +1,12 @@
+import java.util.Properties
+
+// Upload key for Play: key.properties (git ignores it) names the key file and
+// its passwords, the same key as the Capacitor app (see docs/android-release.md).
+// Without it, release builds fall back to the debug keys.
+val keyProps = Properties()
+val keyFile = rootProject.file("key.properties")
+if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
@@ -31,6 +40,17 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keyFile.exists()) {
+            create("upload") {
+                storeFile = file(keyProps.getProperty("storeFile"))
+                storePassword = keyProps.getProperty("storePassword")
+                keyAlias = keyProps.getProperty("keyAlias")
+                keyPassword = keyProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Installs next to the Play app while this is being built.
@@ -38,9 +58,7 @@ android {
             manifestPlaceholders["appLabel"] = "Godview Dev"
         }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("upload") ?: signingConfigs.getByName("debug")
         }
     }
 }
