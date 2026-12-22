@@ -269,14 +269,26 @@ Fact familyFees(List<({String id, String name})> children, List<DbRow> dues, Str
   return Fact(money(total), 'due for the family', [for (final c in list) row(c.$1, money(c.$2), share: c.$2 / total)]);
 }
 
-// Birthdays today, and how many on each of the next seven days.
-Fact birthdays(List<({String id, String name, String? dob, String klass})> students, DateTime today) {
+// Whose birthday is today, or whose is next, then the ones after them in the
+// next seven days.
+// lead: up to three ids, all on one day. soon: an id and its day, "Wed".
+typedef Born = ({bool today, String text, List<String> lead, List<({String id, String day})> soon});
+
+Born birthdays(List<({String id, String name, String? dob})> students, DateTime today) {
   final week = _week(today);
-  List<({String id, String name, String? dob, String klass})> on(DateTime d) => students.where((s) => s.dob?.endsWith(_iso(d).substring(4)) ?? false).toList();
-  final art = BarsArt([for (final d in week) on(d).length], _letters(week), 0);
-  final list = on(today);
-  if (list.isEmpty) return Fact.none('No birthdays today', const [], art);
-  return Fact('${list.length}', '${_s(list.length, 'birthday')} today', [for (final s in list.take(3)) row(s.name, s.klass, student: s.id)], art);
+  String name(DateTime d) => const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d.weekday - 1];
+  final list = [
+    for (final d in week) students.where((s) => s.dob?.endsWith(_iso(d).substring(4)) ?? false).toList()..sort((a, b) => a.name.compareTo(b.name)),
+  ];
+  final at = list.indexWhere((l) => l.isNotEmpty);
+  if (at < 0) return (today: false, text: 'No birthdays in the next 7 days', lead: const [], soon: const []);
+  final n = list[at].length;
+  return (
+    today: at == 0,
+    text: '${n == 1 ? 'Birthday' : '$n birthdays'} ${at == 0 ? 'today' : at == 1 ? 'tomorrow' : 'on ${name(week[at])}'}',
+    lead: [for (final s in list[at].take(3)) s.id],
+    soon: [for (var i = at + 1; i < 7; i++) for (final s in list[i]) (id: s.id, day: name(week[i]).substring(0, 3))].take(5).toList(),
+  );
 }
 
 // Homework due tomorrow, and on each of the next seven days.

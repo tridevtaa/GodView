@@ -1144,7 +1144,7 @@ export default function App() {
                 <h1 className="page-title">Staff attendance</h1>
               </div>
             </div>
-            <StaffCheckins school={school} canEdit={perms.staff >= 2} canLocate={isAdmin} canDownload={isOwner} />
+            <StaffCheckins school={school} canEdit={perms.staff >= 2} canLocate={isAdmin} canDownload={isOwner} setUp={quick.kind === "checkin-setup"} />
           </>
         ) : mode === "home" ? (
           <HomePage
@@ -1166,7 +1166,11 @@ export default function App() {
             routes={routes}
             actions={plusActions}
             onAction={runAction}
-            onGo={switchMode}
+            onGo={(to) => {
+              if (to !== "checkin-setup") return switchMode(to);
+              switchMode("staff-attendance");
+              setQuick({ kind: to, at: Date.now() });
+            }}
             onNeed={(need) => {
               openStudents("active");
               setNeedPick(need);

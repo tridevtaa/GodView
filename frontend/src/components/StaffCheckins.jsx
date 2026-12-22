@@ -15,12 +15,13 @@ const ROLE = { admin: "Admin", principal: "Principal", accountant: "Accountant",
 // Staff attendance from the app's check-in: who's in today, and each
 // person's month. Settings (on/off, radius, late time) for Staff Edit;
 // the school's location for owners and admins.
-export default function StaffCheckins({ school, canEdit, canLocate, canDownload }) {
+// setUp: opens on its settings, ready to turn on (from Home).
+export default function StaffCheckins({ school, canEdit, canLocate, canDownload, setUp = false }) {
   const [view, setView] = useState("today");
   const [month, setMonth] = useState(monthKey());
   const [rows, setRows] = useState(null);
   const [settings, setSettings] = useState(null);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(setUp);
   const [error, setError] = useState("");
   const today = dayKey();
 
@@ -91,7 +92,7 @@ export default function StaffCheckins({ school, canEdit, canLocate, canDownload 
         </p>
       )}
 
-      {editing && settings && <Settings school={school} settings={settings} canLocate={canLocate} onSaved={() => (setEditing(false), checkinSettings(school.id).then(setSettings, () => {}))} />}
+      {editing && settings && <Settings school={school} settings={settings} turnOn={setUp} canLocate={canLocate} onSaved={() => (setEditing(false), checkinSettings(school.id).then(setSettings, () => {}))} />}
 
       {error && <p className="notice notice-error">{error}</p>}
 
@@ -218,8 +219,8 @@ function Month({ people, lateAfter }) {
   );
 }
 
-function Settings({ school, settings, canLocate, onSaved }) {
-  const [enabled, setEnabled] = useState(settings.checkin_enabled);
+function Settings({ school, settings, turnOn, canLocate, onSaved }) {
+  const [enabled, setEnabled] = useState(turnOn || settings.checkin_enabled);
   const [radius, setRadius] = useState(settings.checkin_radius_m ?? 100);
   const [late, setLate] = useState((settings.checkin_late_after ?? "").slice(0, 5));
   const [located, setLocated] = useState(settings.lat != null);

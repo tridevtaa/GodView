@@ -73,9 +73,10 @@ test("Parent cards", () => {
 test("The charts", () => {
   const day = "2026-12-22"; // a Tuesday
   const born = f.birthdays([{ id: "a", name: "Asha", dob: "2016-12-22", klass: "4" }, { id: "b", name: "Bir", dob: "2015-12-24", klass: "5" }], day);
-  assert.equal(born.value, 1);
-  assert.deepEqual(born.art.values, [1, 0, 1, 0, 0, 0, 0]);
-  assert.equal(born.art.labels.join(""), "TWTFSSM");
+  assert.deepEqual(born, { today: true, text: "Birthday today", lead: ["a"], soon: [{ id: "b", day: "Thu" }] });
+  const next = f.birthdays([{ id: "c", name: "Cyrus", dob: "2016-12-24" }, { id: "b", name: "Bir", dob: "2015-12-24" }, { id: "z", name: "Zoya", dob: "2015-12-29" }], day);
+  assert.deepEqual(next, { today: false, text: "2 birthdays on Thursday", lead: ["b", "c"], soon: [] });
+  assert.equal(f.birthdays([{ id: "n", name: "No date", dob: null }], day).text, "No birthdays in the next 7 days");
   const hw = f.homeworkDue([{ id: 1, due_date: "2026-12-23", label: "Maths", klass: "4" }], day);
   assert.equal(hw.value, 1);
   assert.equal(hw.art.values[1], 1);

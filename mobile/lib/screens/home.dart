@@ -432,7 +432,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
       ?own['fleet'],
       ?own['approvals'],
       ?own['records'],
-      if (app.level('staff') >= 1) (key: 'staff', label: 'Staff today', card: StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app)),
+      if (details.showsStaff) (key: 'staff', label: 'Staff today', card: StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app, onChanged: details.load)),
       ?own['punctual'],
       (key: 'coming', label: 'Coming up', card: PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app)),
       if (app.seesNotices) (key: 'notices', label: 'Notices', card: _notices()),

@@ -11,7 +11,7 @@ import '../data/models.dart';
 import '../widgets/customise_home.dart';
 import '../widgets/fact_card.dart';
 import '../widgets/upi_claims.dart';
-import 'checkin.dart' show StaffAttendanceScreen, isLate;
+import 'checkin.dart' show StaffAttendanceScreen, checkinIsOn, isLate;
 import 'fees.dart' show short;
 import 'account.dart' show AccountScreen;
 import 'home_cards.dart';
@@ -75,6 +75,10 @@ class StaffDetails {
     'punctual': 'staff', 'fleet': 'transport', 'certs': 'certificates', 'visitors': 'admissions', 'admitted': 'admissions', 'admission-tests': 'admissions',
     'exams': 'results', 'spread': 'results', 'improvement': 'results', 'awards': 'students',
   };
+  // Whether Home has a card for staff check-in. Off: owners can turn it on,
+  // and nobody else needs to know.
+  bool get showsStaff => app.level('staff') >= 1 && (checkinSet == null ? failed.contains('checkinSet') : checkinIsOn(checkinSet) || app.role == 'owner');
+
   static const _open = {'schools', 'strength', 'teaching', 'week', 'handed-in', 'syllabus'}; // the role is enough
 
   bool _has(String key) {
@@ -127,10 +131,8 @@ class StaffDetails {
       if (_has('syllabus')) read('units', () => homeSyllabus(session!), (rows) => units = rows),
       if (_has('awards')) read('won', () => listAwards(schoolId: id, since: app.session?.startsOn), (rows) => won = rows),
       if (_has('punctual'))
-        read('checkins', () => Future.wait<Object>([checkinSettings(id), checkinRegister(id, ago(6), ago(0))]), (got) {
-          checkinSet = got[0] as DbRow;
-          checkins = got[1] as List<DbRow>;
-        }),
+        read('checkins', () => checkinRegister(id, ago(6), ago(0)), (rows) => checkins = rows),
+      if (app.level('staff') >= 1) read('checkinSet', () => checkinSettings(id), (row) => checkinSet = row),
       if (_has('handed-in'))
         read('handIns', () async => listHandIns([for (final h in _dueLately(await listHomework(id, session!))) '${h['id']}']), (rows) => handIns = rows),
       if (_has('class-fees')) read('byClass', () => homeClassFees(session!), (rows) => byClass = rows),
@@ -246,8 +248,7 @@ class StaffDetails {
     add('cancelled', 'Cancelled payments', _has('cancelled'), cancelled, () => cancelledPayments(cancelled!, rupees), to('fees'), source: 'cancelled');
     add('schools', 'Your schools', _has('schools') && (schools?.length ?? 0) > 1, schools, () => schoolsBeside(schools!, count), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const AccountScreen()))));
     add('strength', 'Student strength', _has('strength'), loaded, () => strength([for (final s in app.students!) (joined: s.admissionDate ?? '', active: s.active)], app.session?.startsOn ?? today), to('students'));
-    add('punctual', 'Late arrivals', _has('punctual'), checkins, () {
-      if (checkinSet?['checkin_enabled'] != true) return const Fact.none('Staff check-in is off');
+    add('punctual', 'Late arrivals', _has('punctual') && checkinIsOn(checkinSet), checkins, () {
       return punctual([for (final r in checkins!) if (r['in_at'] != null) (day: '${r['day']}', name: '${r['name'] ?? r['email']}', late: isLate('${r['in_at']}', checkinSet?['checkin_late_after'] as String?))], today);
     }, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const StaffAttendanceScreen()))), source: 'checkins');
     add('fleet', 'Transport health', _has('fleet'), buses, () {
