@@ -19,6 +19,8 @@ import 'parent_api.dart';
 import 'parent_app.dart';
 import 'parent_more.dart';
 import 'parent_state.dart';
+import 'upi_pay.dart' show loadUpiClaims;
+import 'package:shared_preferences/shared_preferences.dart';
 
 // Home for a parent, as for staff: the school's film, the child's card on
 // it (today's mark, fees, attendance, homework, messages), then smaller
@@ -106,6 +108,56 @@ class _HomeBodyState extends State<_HomeBody> {
   List<Due>? dues;
   List<DbRow>? homework;
   List<DbRow>? days;
+  List<DbRow> upiClaims = [];
+  int? previousAttendance;
+  Set<String> hidden = {};
+  static const homeCards = {
+    'progress': 'Progress rings', 'upi': 'UPI verification', 'attendance': 'Attendance',
+    'periods': 'Today’s periods', 'agenda': 'Coming up', 'results': 'Results',
+    'notices': 'Notices', 'contact': 'Call school',
+  };
+
+  String preferenceKey(String account) => 'godview.parent.home.cards.$account';
+
+  Future<void> loadLayout() async {
+    final key = preferenceKey(ParentScope.of(context).me);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) setState(() => hidden = prefs.getStringList(key)?.toSet() ?? {});
+    } catch (_) {}
+  }
+
+  Future<void> customise(String account) async {
+    final next = {...hidden};
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => StatefulBuilder(builder: (context, update) => ListView(
+        shrinkWrap: true,
+        children: [
+          const ListTile(title: Text('Customise Home')),
+          for (final card in homeCards.entries)
+            SwitchListTile(
+              title: Text(card.value),
+              value: !next.contains(card.key),
+              onChanged: (enabled) => update(() {
+                if (enabled) { next.remove(card.key); } else { next.add(card.key); }
+              }),
+            ),
+          TextButton(onPressed: () => update(next.clear), child: const Text('Show all')),
+          FilledButton(onPressed: () => Navigator.pop(sheet, true), child: const Text('Done')),
+        ],
+      )),
+    );
+    if (!mounted || saved != true) return;
+    setState(() => hidden = next);
+    try {
+      await (await SharedPreferences.getInstance()).setStringList(preferenceKey(account), next.toList());
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Home preferences couldn’t be saved on this device.')));
+    }
+  }
   List<Notice>? notices;
   List<DbRow>? exams;
   List<DbRow>? calendar;
@@ -119,6 +171,7 @@ class _HomeBodyState extends State<_HomeBody> {
   void initState() {
     super.initState();
     _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) loadLayout(); });
   }
 
   int _request = 0;
@@ -139,8 +192,11 @@ class _HomeBodyState extends State<_HomeBody> {
       }
     }
 
+    final now = DateTime.now();
     await Future.wait([
-      read('fees', studentLedger(child.schoolId, child.id), (r) => dues = r.$1),
+      if (child.school['upi_id'] != null) read('UPI verification', loadUpiClaims(child.id), (r) => upiClaims = r),
+      read('previous attendance', attendanceMonth(child.id, localDay(DateTime(now.year, now.month - 1))), (r) => previousAttendance = attendanceRate(r)),
+      read('fees',  studentLedger(child.schoolId, child.id), (r) => dues = r.$1),
       read('homework', childHomework(child.id), (r) => homework = r),
       read('attendance', attendanceMonth(child.id, localDay()), (r) => days = r),
       read('notices', listNotices(child.schoolId), (r) => notices = r.where((n) => n.forParents).toList()),
@@ -316,12 +372,21 @@ class _HomeBodyState extends State<_HomeBody> {
       alerts: _alerts(st, next, today),
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, failed: failed, homework: homework, days: days),
       children: [
+        Align(alignment: Alignment.centerRight, child: TextButton.icon(
+          onPressed: () => customise(st.me), icon: const Icon(Icons.tune_rounded), label: const Text('Customise Home'),
+        )),
+        if (!hidden.contains('upi') && upiClaims.any((row) => row['status'] == 'pending'))
+          HomeCard(pic: 'rupee', title: 'UPI verification', action: 'Fees', onTap: () => ParentShell.goTo(context, 'fees'), child: Text(
+            '${rupees(upiClaims.where((row) => row['status'] == 'pending').fold<num>(0, (total, row) => total + (num.tryParse('${row['amount']}') ?? 0)))} awaiting school confirmation',
+          )),
         if (failed.isNotEmpty) ErrorNote('Couldn’t refresh ${failed.join(', ')}. Some details may be out of date.', onRetry: _load),
-        if (results != null || !failed.contains('results')) RingsCard(rings: _rings()),
-        if (days != null || !failed.contains('attendance')) _attendance(),
-        if (timetable != null || !failed.contains('timetable'))
+        if (!hidden.contains('progress') && (results != null || !failed.contains('results'))) RingsCard(rings: _rings()),
+        if (!hidden.contains('attendance') && (days != null || !failed.contains('attendance'))) _attendance(),
+        if (!hidden.contains('attendance') && previousAttendance != null)
+          Padding(padding: const EdgeInsets.only(top: 6, left: 16), child: Text('Last month · $previousAttendance% present', style: const TextStyle(color: C.text2))),
+        if (!hidden.contains('periods') && (timetable != null || !failed.contains('timetable')))
           PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
-        AgendaCard(
+        if (!hidden.contains('agenda')) AgendaCard(
           items: parentAgenda(
             today: today,
             homework: homework ?? const [],
@@ -345,10 +410,10 @@ class _HomeBodyState extends State<_HomeBody> {
           badge: st.count('datesheet'),
           onMore: () => openCalendar(context, st),
         ),
-        if (results != null || !failed.contains('results')) _results(),
-        if (notices != null || !failed.contains('notices'))
+        if (!hidden.contains('results') && (results != null || !failed.contains('results'))) _results(),
+        if (!hidden.contains('notices') && (notices != null || !failed.contains('notices')))
           NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
-        if (phone != null)
+        if (!hidden.contains('contact') && phone != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Tile(

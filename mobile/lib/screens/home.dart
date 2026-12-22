@@ -17,6 +17,7 @@ import '../data/widget_sync.dart';
 import '../theme.dart';
 import 'student_profile.dart';
 import 'home_cards.dart';
+import 'home_details.dart';
 import 'notices.dart';
 import 'planner.dart';
 import 'shell.dart';
@@ -55,6 +56,9 @@ class _HomeBodyState extends State<_HomeBody> {
   List<Notice>? notices;
   List<DbRow>? timetable;
   List<DbRow>? results;
+  int detailsRefresh = 0;
+  String? collectionComparison;
+  Map<String, num> methodsToday = {};
   List<DayAmount>? week; // fees collected each of the last seven days
 
   AppState get app => widget.app;
@@ -140,15 +144,35 @@ class _HomeBodyState extends State<_HomeBody> {
   Future<void> _loadWeek() async {
     final now = DateTime.now();
     final days = [for (var i = 6; i >= 0; i--) DateTime(now.year, now.month, now.day - i)];
+    final lastMonth = DateTime(now.year, now.month - 1);
+    final lastMonthDays = DateTime(now.year, now.month, 0).day;
+    final comparisonDay = now.day < lastMonthDays ? now.day : lastMonthDays;
     try {
-      final got = await feeCollection(app.school.id, localDay(days.first), localDay(days.last));
+      final got = await feeCollection(app.school.id, localDay(lastMonth), localDay(now));
       final by = <String, num>{};
       for (final p in got) {
         by['${p['paid_on']}'] = (by['${p['paid_on']}'] ?? 0) + ((p['amount'] as num?) ?? 0);
       }
-      _set(() => week = [for (final d in days) DayAmount(d, by[localDay(d)] ?? 0)]);
+      final methods = <String, num>{};
+      final today = localDay(now);
+      for (final payment in got.where((row) => row['paid_on'] == today)) {
+        final method = payment['method'] as String? ?? 'other';
+        methods[method] = (methods[method] ?? 0) + ((payment['amount'] as num?) ?? 0);
+      }
+      final monthStart = localDay(DateTime(now.year, now.month));
+      final lastCutoff = localDay(DateTime(lastMonth.year, lastMonth.month, comparisonDay));
+      final current = by.entries.where((entry) => entry.key.compareTo(monthStart) >= 0).fold<num>(0, (total, entry) => total + entry.value);
+      final previous = by.entries.where((entry) => entry.key.compareTo(lastCutoff) <= 0).fold<num>(0, (total, entry) => total + entry.value);
+      final change = current - previous;
+      _set(() {
+        methodsToday = methods;
+        week = [for (final d in days) DayAmount(d, by[localDay(d)] ?? 0)];
+        collectionComparison = change == 0
+            ? 'Same as this time last month'
+            : '${rupees(change.abs())} ${change > 0 ? "more" : "less"} than this time last month';
+      });
     } catch (_) {
-      _set(() => week = null);
+      _set(() { week = null; collectionComparison = null; methodsToday = {}; });
     }
   }
 
@@ -379,6 +403,7 @@ class _HomeBodyState extends State<_HomeBody> {
       school: app.school.raw,
       onRefresh: () async {
         await Future.wait([app.load(), _load()]);
+        _set(() => detailsRefresh++);
       },
       alerts: _alerts(),
       account: AccountBubble(
@@ -394,6 +419,17 @@ class _HomeBodyState extends State<_HomeBody> {
         PeriodsCard(title: 'Today’s periods', periods: _periods(), onMore: () => openPlanner(context, app, 'timetable')),
         PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app),
         if (app.seesFees) WeekBarsCard(days: week, format: rupees, onMore: () => Shell.goTo(context, 'fees')),
+        if (app.seesFees && collectionComparison != null)
+          Padding(padding: const EdgeInsets.only(top: 6, left: 16), child: Text(collectionComparison!, style: const TextStyle(color: C.text2))),
+        if (app.seesFees && methodsToday.isNotEmpty)
+          HomeCard(pic: 'rupee', title: 'Payments today', action: 'Fees', onTap: () => Shell.goTo(context, 'fees'), child: Column(children: [
+            for (final entry in (methodsToday.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
+              Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+                Expanded(child: Text(methodLabel[entry.key] ?? 'Other')),
+                Text(rupees(entry.value), style: const TextStyle(fontWeight: FontWeight.w600)),
+              ])),
+          ])),
+        StaffHomeDetails(app: app, results: results, refresh: detailsRefresh),
         if (app.seesResults) _results(),
         if (app.level('staff') >= 1) StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app),
         BirthdaysTile(app: app),

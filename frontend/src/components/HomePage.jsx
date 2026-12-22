@@ -11,6 +11,7 @@ import Icon from "./Icon.jsx";
 import { picUrl } from "../data/icons.js";
 import { NotifyPrompt } from "./Notify.jsx";
 import { classText } from "./PersonCard.jsx";
+import HomeDetails from "./HomeDetails.jsx";
 import { useFeeTrend, useWide } from "./HomeTrend.jsx";
 import { usePerms } from "../data/permissions.js";
 import CheckInCard from "./CheckIn.jsx";
@@ -26,7 +27,7 @@ const dayLabel = (d, todayIso) => (d <= todayIso ? "Today" : new Date(`${d}T12:0
 // place: the detail and the button that deals with it), then a bento of
 // white cards with the rest. Every card and row opens its page.
 // Sundays and calendar holidays are days off: no attendance to chase.
-export default function HomePage({ school, role, students, loading, session, feeSessionId, feesAt, today, pendingCount, actions = [], onAction, onGo, onNeed }) {
+export default function HomePage({ school, me, role, students, loading, session, feeSessionId, feesAt, today, pendingCount, structureCount, actions = [], onAction, onGo, onNeed, onOpenStudent }) {
   const isAdmin = role === "owner" || role === "admin";
   const isAccountant = role === "accountant";
   // Academic head: checks results; no parent chats or classroom screens
@@ -36,7 +37,7 @@ export default function HomePage({ school, role, students, loading, session, fee
   const leads = isAdmin || role === "principal" || isAccountant || isAcademicHead || isReceptionist;
   const isOwner = role === "owner";
   const perms = usePerms();
-  const seesFees = (isAdmin || isAccountant) && perms.fees >= 1;
+  const seesFees = leads && perms.fees >= 1;
   const seesAtt = leads ? perms.attendance >= 1 : Boolean(today);
   const go = (to) => () => onGo(to);
   // Quick actions show on computers; phones have the + beside search
@@ -58,11 +59,14 @@ export default function HomePage({ school, role, students, loading, session, fee
     admissionFollowUpsDue(school.id, iso(new Date())).then((c) => setAdmissionsDue(Number(c) || 0), () => {});
   }, [school.id, leads, perms.admissions]);
   // UPI payments parents say they made, for those who can confirm them
-  const [upiWaiting, setUpiWaiting] = useState(0);
+  const [claims, setClaims] = useState(null);
+  const upiWaiting = perms.fees >= 2 ? claims?.length ?? 0 : 0;
   useEffect(() => {
     if (perms.fees < 2) return;
-    listUpiClaims(school.id).then((r) => setUpiWaiting(r.length), () => {});
-  }, [school.id, perms.fees]);
+    let active = true;
+    listUpiClaims(school.id).then((rows) => { if (active) setClaims(rows); }, () => { if (active) setClaims(null); });
+    return () => { active = false; };
+  }, [school.id, perms.fees, feesAt]);
   const [notices] = useNotices(school.id);
   const upcoming = useUpcoming(school.id, true, 14);
   const feeTrend = useFeeTrend(school.id, seesFees, feesAt);
@@ -70,12 +74,12 @@ export default function HomePage({ school, role, students, loading, session, fee
   const examsKey = session ? `home:results:${session.id}` : null;
   const [exams, setExams] = useState(() => (examsKey ? peek(examsKey) ?? null : null));
   useEffect(() => {
-    if (!examsKey) return;
+    if (!examsKey || perms.results < 1) return;
     swr(examsKey, () => Promise.all([listDatesheet(school.id, session.id), resultKeys(session.id)]).then(([sheet, keys]) => ({ sheet, keys })), setExams, {
       persist: true,
       maxAge: 300000,
     }).catch(() => setExams({ sheet: [], keys: [] }));
-  }, [examsKey, school.id, session]);
+  }, [examsKey, school.id, session, perms.results]);
 
   // This session's billed and collected, for the Fees ring
   const loadFees = useCallback(() => feeSessionSummary(feeSessionId), [feeSessionId]);
@@ -113,7 +117,7 @@ export default function HomePage({ school, role, students, loading, session, fee
   // Papers already held (on the datesheet) whose marks aren't in yet, for
   // the classes this person can see
   const pendingPapers = (() => {
-    if (!exams) return null;
+    if (!exams || perms.results < 1) return null;
     const inClass = new Map();
     for (const p of active) {
       const k = `${p.class}|${p.section ?? ""}`;
@@ -129,7 +133,8 @@ export default function HomePage({ school, role, students, loading, session, fee
       if (seen.has(key)) continue;
       seen.add(key);
       const ids = [...inClass].filter(([k]) => k.split("|")[0] === e.class && (!e.section || k.split("|")[1] === e.section)).flatMap(([, list]) => list);
-      if (ids.length && !ids.some((id) => has.has(`${id}|${e.exam_name}|${e.subject}`))) out.push(e);
+      const entered = ids.filter((id) => has.has(`${id}|${e.exam_name}|${e.subject}`)).length;
+      if (ids.length && entered < ids.length) out.push({ ...e, entered, total: ids.length });
     }
     return out;
   })();
@@ -137,7 +142,7 @@ export default function HomePage({ school, role, students, loading, session, fee
     key: "results",
     label: "Results pending",
     value: pendingPapers === null ? undefined : n(pendingPapers.length),
-    action: "Enter marks",
+    action: perms.results >= 2 ? "Enter marks" : "Check results",
     onClick: go("marks"),
   };
   // Academic heads: the tests entered so far this session (a class's
@@ -176,10 +181,10 @@ export default function HomePage({ school, role, students, loading, session, fee
     : isReceptionist
     ? [perms.admissions >= 1 && admSeg, perms.students >= 1 && docsSeg].filter(Boolean)
     : seesFees
-      ? [docsSeg, resultsSeg]
+      ? [perms.students >= 1 && docsSeg, perms.results >= 1 && resultsSeg].filter(Boolean)
       : leads
-      ? [seesAtt && attSeg, resultsSeg, perms.students >= 1 ? docsSeg : { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean)
-      : [seesAtt && attSeg, resultsSeg, { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean);
+      ? [seesAtt && attSeg, perms.results >= 1 && resultsSeg, perms.students >= 1 ? docsSeg : { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean)
+      : [seesAtt && attSeg, perms.results >= 1 && resultsSeg, { key: "hw", label: "Homework due tomorrow", value: homework === null ? undefined : n(dueTomorrow), action: "See homework", onClick: go("homework") }].filter(Boolean);
 
   // To do: what's waiting on this person, most pressing first
   // Each task opens in place: a line of context, the rows behind it, and
@@ -197,9 +202,14 @@ export default function HomePage({ school, role, students, loading, session, fee
   const todo = [
     isOwner && pendingCount > 0 && {
       key: "access",
-      text: `${pl(pendingCount, "person", "people")} waiting for app access`,
-      info: "They've asked to use GodView. Approve each one and pick what they can see.",
+      text: `${pl(pendingCount, "approval")} to review`,
+      info: "Review staff access, class allocation and data export requests.",
       actions: [{ label: "Review requests", onClick: go("access") }],
+    },
+    isOwner && structureCount > 0 && {
+      key: "fee-approvals",
+      text: `${pl(structureCount, "fee structure request")} to review`,
+      actions: [{ label: "Review fee changes", onClick: go("structure") }],
     },
     upiWaiting > 0 && {
       key: "upi",
@@ -382,6 +392,15 @@ export default function HomePage({ school, role, students, loading, session, fee
           ))}
         </section>
       )}
+
+      <HomeDetails
+        key={`${school.id}:${session?.id}:${me}`}
+        schoolId={school.id} sessionId={session?.id} me={me} role={role}
+        staffAccess={perms.staff >= 1} studentAccess={leads ? perms.students >= 1 : role === "teacher"}
+        students={active} feeTrend={seesFees ? feeTrend : null}
+        claims={upiWaiting > 0 ? claims : null} pendingPapers={pendingPapers}
+        onGo={onGo} onOpenStudent={onOpenStudent}
+      />
 
       <div className="hc-bento" style={{ "--areas": areas.wide, "--areas-2": areas.narrow }}>
         {focus.map((f, i) => (

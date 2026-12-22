@@ -1055,7 +1055,7 @@ export async function feeCollection(schoolId, from, to) {
 }
 
 export async function paymentsSince(schoolId, day) {
-  return all(() => supabase.from("fee_payments").select("amount, paid_on").eq("school_id", schoolId).eq("status", "success").gte("paid_on", day));
+  return all(() => supabase.from("fee_payments").select("amount, paid_on, method").eq("school_id", schoolId).eq("status", "success").gte("paid_on", day));
 }
 
 // ------------------------------------------------- UPI to the school ---
