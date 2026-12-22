@@ -422,7 +422,7 @@ class _PaySheetState extends State<_PaySheet> {
         ),
       const SizedBox(height: 12),
       FilledButton.icon(
-        style: _actionStyle(),
+        style: _actionStyle().copyWith(backgroundColor: const WidgetStatePropertyAll(Color(0xFF0B7D55))), // green for paid
         onPressed: saving ? null : () => _switchStep(true),
         icon: const Icon(Icons.check_circle_outline_rounded, size: 21),
         label: const Text('I’ve paid'),
