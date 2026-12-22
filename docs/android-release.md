@@ -31,7 +31,7 @@ version code.
 | 3 | 1.2 | 14 Dec 2026 | **Production** | First public release |
 | 4 | 1.3 | 14 Dec 2026 (built) | Never uploaded | Godview app icon and loading screen (were Capacitor's); replaced by code 5 |
 | 5 | 1.3 | 22 Dec 2026 | Production | Built from master ef08d34: UPI fee payments, new Home cards, receptionist role, parent portal, school colours |
-| 6 | 2.0 | 22 Dec 2026 | Closed testing | **Flutter app** (`mobile/`), first build; same package and upload key. Production stays on the Capacitor app until the Flutter app has every feature |
+| 6 | 2.0 | 22 Dec 2026 | **Production** | **Flutter app** (`mobile/`) replaces the Capacitor app; same package and upload key. Transport, admissions, fee setup, certificates, staff management and Excel reports are on godview.in only for now |
 | **7** | | | | **← next** (Capacitor or Flutter) |
 
 ## Private files
@@ -159,17 +159,17 @@ wrong (step 4 of the setup).
 
 ## The Flutter app (`mobile/`)
 
-The new app, being built in Flutter, will replace the Capacitor app under the
-same package name. Until it has every feature it goes to **closed testing**
-only. It shares the version codes with the Capacitor app, so always take the
-next code from the table above.
+Since 2.0 (code 6, 22 Dec 2026) the Play app is the Flutter app, under the
+same package name. The Capacitor app (`frontend/android/`) is no longer
+uploaded; an upload of it now would replace the Flutter app for everyone.
+Version codes carry on from the table above.
 
 1. Link the upload key once: `ln -s ~/godview-signing/keystore.properties mobile/android/key.properties`
    (git ignores it; without it the build is signed with debug keys and Play rejects it).
 2. Set `version:` in `mobile/pubspec.yaml`, e.g. `2.0.0+6` (name + code).
 3. `cd mobile && flutter build appbundle --release --dart-define-from-file=env.json`
 4. Upload `mobile/build/app/outputs/bundle/release/app-release.aab` to
-   **Test and release → Testing → Closed testing (Alpha)**.
+   **Test and release → Production** (steps as in [Upload to Play](#4-upload-to-play)).
 
 ## Testing a build before release (optional)
 
