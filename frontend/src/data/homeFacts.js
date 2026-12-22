@@ -209,15 +209,23 @@ export function familyFees(children, dues, today, money) {
   return { value: money(total), text: "due for the family", rows: list.map((c) => ({ key: c.key, label: c.label, value: money(c.due), share: c.due / total })) };
 }
 
-// Birthdays today, and how many on each of the next seven days.
-// students: [{ id, name, dob, klass }]
+// Whose birthday is today, or whose is next, then the ones after them in the
+// next seven days. students: [{ id, name, dob }]
+// lead: up to three ids, all on one day. soon: [{ id, day: "Wed" }].
 export function birthdays(students, today) {
   const week = Array.from({ length: 7 }, (_, i) => daysBefore(today, -i));
-  const on = (d) => students.filter((p) => p.dob?.slice(5) === d.slice(5));
-  const art = bars(week.map((d) => on(d).length), week.map(weekday), 0);
-  const list = on(today);
-  if (!list.length) return none("No birthdays today", art);
-  return { value: list.length, text: `${s(list.length, "birthday")} today`, art, rows: list.slice(0, 3).map((p) => ({ key: p.id, label: p.name, value: p.klass, student: p.id })) };
+  const name = (d, weekday = "short") => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-IN", { weekday, timeZone: "UTC" });
+  const list = week.map((d) => students.filter((p) => p.dob?.slice(5) === d.slice(5)).sort((a, b) => a.name.localeCompare(b.name)));
+  const at = list.findIndex((l) => l.length);
+  if (at < 0) return { today: false, text: "No birthdays in the next 7 days", lead: [], soon: [] };
+  const n = list[at].length;
+  const what = n === 1 ? "Birthday" : `${n} birthdays`;
+  return {
+    today: at === 0,
+    text: `${what} ${at === 0 ? "today" : at === 1 ? "tomorrow" : `on ${name(week[at], "long")}`}`,
+    lead: list[at].slice(0, 3).map((p) => p.id),
+    soon: list.flatMap((l, i) => (i > at ? l.map((p) => ({ id: p.id, day: name(week[i]) })) : [])).slice(0, 5),
+  };
 }
 
 // Homework due tomorrow, and on each of the next seven days.

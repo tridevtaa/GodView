@@ -237,10 +237,14 @@ List<_Person> _people(List<DbRow> rows) {
   return map.values.toList();
 }
 
-// Home, for whoever can see Staff: how many are in today.
+bool checkinIsOn(DbRow? settings) => settings?['checkin_enabled'] == true && settings?['lat'] != null;
+
+// Home, for whoever can see Staff: how many are in today. While check-in is
+// off, a button to turn it on (Home shows that to owners only).
 class StaffTodayTile extends StatefulWidget {
-  const StaffTodayTile({super.key, required this.app});
+  const StaffTodayTile({super.key, required this.app, this.onChanged});
   final AppState app;
+  final VoidCallback? onChanged; // check-in was turned on
 
   @override
   State<StaffTodayTile> createState() => _StaffTodayTileState();
@@ -273,16 +277,32 @@ class _StaffTodayTileState extends State<StaffTodayTile> {
     }
   }
 
+  Future<void> _turnOn() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _Settings(schoolId: widget.app.school.id, settings: settings!, canLocate: widget.app.isAdmin, turnOn: true)),
+    );
+    if (saved != true) return;
+    _load();
+    widget.onChanged?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final on = settings?['checkin_enabled'] == true && settings?['lat'] != null;
+    final on = checkinIsOn(settings);
     final list = people;
+    if (settings != null && !on) {
+      final button = FilledButton(onPressed: _turnOn, style: FilledButton.styleFrom(visualDensity: VisualDensity.compact), child: const Text('Turn on'));
+      const text = FactText('Staff check-in is off');
+      return HomeTile(
+        child: SmallCard.of(context)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [text, const SizedBox(height: 10), button])
+            : Row(children: [const Expanded(child: text), const SizedBox(width: 12), button]),
+      );
+    }
     final late = (list ?? const <_Person>[]).where((p) => p.days.isNotEmpty && isLate(p.days.first['in_at'] as String?, settings?['checkin_late_after'] as String?)).length;
     return FactCard(
       failed || list == null
           ? null
-          : !on
-          ? const Fact.none('Staff check-in is off')
           : staffIn(list.where((p) => p.days.isNotEmpty).length, list.length, late: late),
       failed: failed ? 'staff check-ins' : null,
       onTap: () async {
@@ -365,7 +385,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
     final app = AppScope.of(context);
     final canEdit = app.level('staff') >= 2;
     final s = settings;
-    final on = s?['checkin_enabled'] == true && s?['lat'] != null;
+    final on = checkinIsOn(s);
     final lateAfter = s?['checkin_late_after'] as String?;
     final people = _people(rows ?? const []);
     final thisMonth = DateTime(DateTime.now().year, DateTime.now().month);
@@ -622,7 +642,8 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
 // On or off, the school's location (owners and admins pin it standing at
 // school), how near counts, and when a check-in counts as late.
 class _Settings extends StatefulWidget {
-  const _Settings({required this.schoolId, required this.settings, required this.canLocate});
+  const _Settings({required this.schoolId, required this.settings, required this.canLocate, this.turnOn = false});
+  final bool turnOn; // opened to turn it on
   final String schoolId;
   final DbRow settings;
   final bool canLocate;
@@ -632,7 +653,7 @@ class _Settings extends StatefulWidget {
 }
 
 class _SettingsState extends State<_Settings> {
-  late bool enabled = widget.settings['checkin_enabled'] == true;
+  late bool enabled = widget.turnOn || widget.settings['checkin_enabled'] == true;
   late int radius = (widget.settings['checkin_radius_m'] as num?)?.toInt() ?? 100;
   late String late = '${widget.settings['checkin_late_after'] ?? ''}'.padRight(5).substring(0, 5).trim();
   late bool located = widget.settings['lat'] != null;

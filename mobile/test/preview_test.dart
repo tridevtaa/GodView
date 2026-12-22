@@ -16,6 +16,8 @@ import 'package:godview/parent/parent_api.dart' as papi;
 import 'package:godview/parent/parent_app.dart';
 import 'package:godview/parent/parent_state.dart';
 import 'package:godview/screens/checkin.dart';
+import 'package:godview/screens/home_cards.dart';
+import 'package:godview/widgets/fact_card.dart';
 import 'package:godview/screens/goddess.dart';
 import 'package:godview/screens/messages.dart';
 import 'package:godview/screens/two_step.dart';
@@ -778,6 +780,45 @@ void main() {
       await t.pumpWidget(const SizedBox());
     });
   }
+
+  // Birthdays today, next and none; check-in off for an owner; half width.
+  testWidgets('birthday and check-in cards', skip: !preview, (t) async {
+    final now = DateTime.now();
+    AppState born(List<int> days) {
+      final app = sample('owner');
+      for (final (i, s) in app.students!.indexed) {
+        s.raw['dob'] = i < days.length ? '2016-${localDay(DateTime(now.year, now.month, now.day + days[i])).substring(5)}' : null;
+      }
+      return app;
+    }
+
+    final was = api.checkinSettings;
+    api.checkinSettings = (_) async => {'checkin_enabled': false, 'checkin_radius_m': 100, 'lat': null, 'lng': null};
+    final today = born([0, 1, 1, 3, 4, 5]), staff = StaffTodayTile(app: born([]));
+    await shot(
+      t,
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            BirthdaysTile(app: today),
+            BirthdaysTile(app: born([0, 0, 0, 0, 2])),
+            BirthdaysTile(app: born([2, 4])),
+            BirthdaysTile(app: born([])),
+            staff,
+            SmallCard(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: BirthdaysTile(app: today)), const SizedBox(width: 12), Expanded(child: StaffTodayTile(app: today))])),
+          ]),
+        ),
+      ),
+      'birthday-cards',
+      size: const Size(390, 1100),
+    );
+    await t.tap(find.text('Turn on').first);
+    await t.pumpAndSettle();
+    expect(find.text('Check-in settings'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    api.checkinSettings = was;
+  });
 
   testWidgets('parent: home, fees, homework, messages', skip: !preview, (t) async {
     await shot(t, parentApp(), 'parent-home');

@@ -69,10 +69,14 @@ void main() {
 
   test('The charts', () {
     final day = DateTime(2026, 12, 22); // a Tuesday
-    final born = birthdays(const [(id: 'a', name: 'Asha', dob: '2016-12-22', klass: '4'), (id: 'b', name: 'Bir', dob: '2015-12-24', klass: '5')], day);
-    expect(born.value, '1');
-    expect((born.art as BarsArt).values, [1, 0, 1, 0, 0, 0, 0]);
-    expect((born.art as BarsArt).labels!.join(), 'TWTFSSM');
+    final born = birthdays(const [(id: 'a', name: 'Asha', dob: '2016-12-22'), (id: 'b', name: 'Bir', dob: '2015-12-24')], day);
+    expect((born.today, born.text), (true, 'Birthday today'));
+    expect(born.lead, ['a']);
+    expect(born.soon, [(id: 'b', day: 'Thu')]);
+    final next = birthdays(const [(id: 'c', name: 'Cyrus', dob: '2016-12-24'), (id: 'b', name: 'Bir', dob: '2015-12-24')], day);
+    expect((next.today, next.text), (false, '2 birthdays on Thursday'));
+    expect(next.lead, ['b', 'c']);
+    expect(birthdays(const [(id: 'n', name: 'No date', dob: null)], day).text, 'No birthdays in the next 7 days');
     final hw = homeworkDue(const [(due: '2026-12-23', label: 'Maths', klass: '4')], day);
     expect(hw.value, '1');
     expect((hw.art as BarsArt).values[1], 1);

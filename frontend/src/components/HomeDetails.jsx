@@ -11,6 +11,7 @@ import * as facts from "../data/homeFacts.js";
 import * as more from "../data/homeFactsMore.js";
 import { METHODS, rupees, rupeesShort } from "../data/money.js";
 import { isLate } from "./CheckIn.jsx";
+import BirthdayCard from "./BirthdayCard.jsx";
 import FactCard from "./FactCard.jsx";
 import { classText } from "./PersonCard.jsx";
 
@@ -88,10 +89,10 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
   const byClass = useList(`home:class-fees:${sessionId}:${feesAt ?? ""}`, has("class-fees", feesAccess), () => feeClassSummary(sessionId));
   const payments = useList(`home:latest-payments:${schoolId}:${feesAt ?? ""}`, has("latest-payments", feesAccess), () => latestPaymentRows(schoolId), 60000);
   const periods = useList(`home:timetable:${sessionId}`, role === "teacher" && Boolean(sessionId), () => listTimetable(schoolId, sessionId));
-  const staff = useList(`home:staff:${schoolId}:${date}`, perms.staff >= 1, async () => {
-    const settings = await checkinSettings(schoolId);
-    return settings.checkin_enabled && settings.lat != null ? checkinRegister(schoolId, date, date) : "off";
-  }, 60000);
+  // Staff check-in: undefined while loading, null if it failed
+  const checkin = useList(`home:checkin:${schoolId}`, perms.staff >= 1, () => checkinSettings(schoolId), 0);
+  const checkinOn = checkin && Boolean(checkin.checkin_enabled && checkin.lat != null);
+  const staff = useList(`home:staff:${schoolId}:${date}`, checkinOn, () => checkinRegister(schoolId, date, date), 60000);
 
   const month = facts.daysBefore(date, 30);
   const soon = useList(`home:due-soon:${sessionId}:${date}:${feesAt ?? ""}`, has("due-soon", feesAccess), () => upcomingDues(sessionId, date, facts.daysBefore(date, -30)));
@@ -106,9 +107,7 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
   const sheet = useList(`home:sheet:${sessionId}`, has("exams", sees.res), () => listDatesheet(schoolId, sessionId));
   const units = useList(`home:syllabus:${sessionId}`, has("syllabus", role === "teacher" || sees.res), () => syllabusProgress(sessionId), 0);
   const won = useList(`home:awards:${schoolId}:${sessionStart ?? ""}`, has("awards", studentAccess), () => listAwards({ schoolId, since: sessionStart }), 0);
-  const checkins = useList(`home:punctual:${schoolId}:${date}`, has("punctual", perms.staff >= 1), () =>
-    Promise.all([checkinSettings(schoolId), checkinRegister(schoolId, facts.daysBefore(date, 6), date)])
-  );
+  const checkins = useList(`home:punctual:${schoolId}:${date}`, has("punctual", checkinOn), () => checkinRegister(schoolId, facts.daysBefore(date, 6), date));
   // Homework due in the last week, for who handed it in
   const recent = useMemo(() => (homework || []).filter((h) => h.due_date && h.due_date <= date && h.due_date > facts.daysBefore(date, 7)), [homework, date]);
   const handIns = useList(`home:hand-ins:${sessionId}:${recent.map((h) => h.id).join()}`, has("handed-in", Boolean(homework)), () => listHandIns(recent.map((h) => h.id)), 0);
@@ -125,11 +124,10 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
   };
   const paid = (methods) => facts.paidToday(methods.map(([m, sum]) => [METHODS[m] ?? "Other", sum]), rupees);
   const inToday = (rows) => {
-    if (rows === "off") return none("Staff check-in is off");
     const count = (list) => new Set(list.map((r) => r.email)).size;
     return facts.staffIn(count(rows.filter((r) => r.in_at)), count(rows));
   };
-  const born = () => facts.birthdays(students.map((p) => ({ id: p.id, name: p.name, dob: p.dob, klass: classText(p.class, p.section) })), date);
+  const kids = useMemo(() => new Map(students.map((p) => [p.id, { ...p, klass: classText(p.class, p.section) }])), [students]);
   const taken = () => {
     const out = new Map();
     for (const p of students) out.set(p.class, (out.get(p.class) ?? 0) + 1);
@@ -198,8 +196,8 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
     has("cancelled", feesAccess) && card("cancelled", "Cancelled payments", from(cancelled, (rows) => more.cancelledPayments(rows, rupees)), "fees"),
     has("schools", schools > 1) && card("schools", "Your schools", from(mine, more.schoolsBeside), "home", { width: 2 }),
     has("strength", true) && card("strength", "Student strength", more.strength(everyone.map((p) => ({ joined: p.admission_date ?? "", active: (p.status || "active") === "active" })), sessionStart ?? date), "students"),
-    has("punctual", perms.staff >= 1) &&
-      card("punctual", "Late arrivals", from(checkins, ([set, rows]) => (set.checkin_enabled ? more.punctual(rows.filter((r) => r.in_at).map((r) => ({ day: r.day, name: r.name || r.email, late: isLate(r.in_at, set.checkin_late_after) })), date) : none("Staff check-in is off"))), "staff-attendance"),
+    has("punctual", checkinOn) &&
+      card("punctual", "Late arrivals", from(checkins, (rows) => more.punctual(rows.filter((r) => r.in_at).map((r) => ({ day: r.day, name: r.name || r.email, late: isLate(r.in_at, checkin.checkin_late_after) })), date)), "staff-attendance"),
     seesBuses && card("fleet", "Transport health", from(buses, ([b, r]) => more.fleet(b, r, riders(), date)), "transport"),
     has("certs", perms.certificates >= 1) && card("certs", "Certificates", from(certs, (rows) => more.certificates(rows, date, names, kindName)), "certificates"),
     has("visitors", sees.adm) && card("visitors", "Visitors", from(visitors, more.onCampus), "visitors"),
@@ -219,8 +217,21 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
     has("class-marks", sees.res) && card("class-marks", "Class performance", from(results, (rows) => facts.classMarks(rows, (id) => classes.get(id) ?? null)), "marks"),
     has("subject-marks", sees.res) && card("subject-marks", "Subject performance", from(results, facts.subjectMarks), "marks"),
     has("support", sees.res) && card("support", "Students needing support", from(results, (rows) => facts.needSupport(rows, names)), "marks"),
-    perms.staff >= 1 && card("staff", "Staff today", from(staff, inToday), "staff-attendance"),
-    studentAccess && card("birthdays", "Birthdays", born(), "students"),
+    // Off: owners can turn it on, and nobody else needs to know
+    (checkinOn || checkin === null) && card("staff", "Staff today", checkin && from(staff, inToday), "staff-attendance"),
+    checkinOn === false && role === "owner" && {
+      key: "staff",
+      label: "Staff today",
+      node: (
+        <section className="hc-card hc-fact is-none">
+          <span className="hc-fact-top hc-off">
+            <span className="hc-fact-text">Staff check-in is off</span>
+            <button type="button" className="hc-mini" onClick={go("checkin-setup")}>Turn on</button>
+          </span>
+        </section>
+      ),
+    },
+    studentAccess && { key: "birthdays", label: "Birthdays", node: <BirthdayCard born={facts.birthdays(students, date)} people={kids} onClick={go("students")} onStudent={onOpenStudent} /> },
   ].filter(Boolean);
   return Object.fromEntries(cards.map((c) => [c.key, c]));
 }
