@@ -3,7 +3,11 @@ import 'package:intl/intl.dart';
 
 import '../data/app_state.dart';
 import '../data/format.dart';
+import '../data/home_facts.dart';
 import '../widgets/common.dart';
+import '../widgets/customise_home.dart';
+import '../widgets/fact_card.dart';
+import '../widgets/home_art.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
 import '../widgets/home_more.dart';
@@ -44,7 +48,7 @@ class _HomeBody extends StatefulWidget {
   State<_HomeBody> createState() => _HomeBodyState();
 }
 
-class _HomeBodyState extends State<_HomeBody> {
+class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
   List<DbRow>? classesToday; // leads: every class's attendance today
   int? myMarked; // a class teacher: their students marked today
   Map<String, String>? myMarks; // a class teacher: today's marks they can see, by student
@@ -56,9 +60,11 @@ class _HomeBodyState extends State<_HomeBody> {
   List<Notice>? notices;
   List<DbRow>? timetable;
   List<DbRow>? results;
-  int detailsRefresh = 0;
-  String? collectionComparison;
-  Map<String, num> methodsToday = {};
+  late final details = StaffDetails(app, _set);
+  bool resultsFailed = false;
+  (num, num, List<num>, List<num>)? collected; // this month, last month by the same day, and each one's running total by day
+  Map<String, num>? methodsToday;
+  bool collectionFailed = false;
   List<DayAmount>? week; // fees collected each of the last seven days
 
   AppState get app => widget.app;
@@ -67,7 +73,14 @@ class _HomeBodyState extends State<_HomeBody> {
   void initState() {
     super.initState();
     _load();
+    details.load();
+    loadLayout();
   }
+
+  @override
+  String get layoutScope => 'home:cards:${app.school.id}:${app.role}';
+  @override
+  String get layoutAccount => app.email;
 
   void _set(VoidCallback f) {
     if (mounted) setState(f);
@@ -98,12 +111,15 @@ class _HomeBodyState extends State<_HomeBody> {
           feeSum = r;
           feesLoaded = true;
         }), onError: (_) => _set(() => feesLoaded = true)),
-      if (session != null && app.givesHomework)
+      if (session != null && (app.givesHomework || app.role == 'principal'))
         listHomework(app.school.id, session.id).then((r) => _set(() => homework = r), onError: (_) => _set(() => homework = const [])),
       if (app.seesNotices) listNotices(app.school.id).then((r) => _set(() => notices = r), onError: (_) => _set(() => notices = const [])),
       if (session != null && app.classroom)
         listTimetable(app.school.id, session.id).then((r) => _set(() => timetable = r), onError: (_) => _set(() => timetable = const [])),
-      if (session != null && app.seesResults) sessionResults(session.id).then((r) => _set(() => results = r), onError: (_) => _set(() => results = const [])),
+      if (session != null && app.seesResults) sessionResults(session.id).then((r) => _set(() {
+        results = r;
+        resultsFailed = false;
+      }), onError: (_) => _set(() => resultsFailed = true)),
       if (app.seesFees) _loadWeek(),
     ]);
     loaded = true;
@@ -163,16 +179,19 @@ class _HomeBodyState extends State<_HomeBody> {
       final lastCutoff = localDay(DateTime(lastMonth.year, lastMonth.month, comparisonDay));
       final current = by.entries.where((entry) => entry.key.compareTo(monthStart) >= 0).fold<num>(0, (total, entry) => total + entry.value);
       final previous = by.entries.where((entry) => entry.key.compareTo(lastCutoff) <= 0).fold<num>(0, (total, entry) => total + entry.value);
-      final change = current - previous;
+      List<num> running(DateTime month, int days) {
+        num t = 0;
+        return [for (var i = 0; i < days; i++) t += by[localDay(DateTime(month.year, month.month, i + 1))] ?? 0];
+      }
+
       _set(() {
         methodsToday = methods;
         week = [for (final d in days) DayAmount(d, by[localDay(d)] ?? 0)];
-        collectionComparison = change == 0
-            ? 'Same as this time last month'
-            : '${rupees(change.abs())} ${change > 0 ? "more" : "less"} than this time last month';
+        collected = (current, previous, running(DateTime(now.year, now.month), now.day), running(lastMonth, lastMonthDays));
+        collectionFailed = false;
       });
     } catch (_) {
-      _set(() { week = null; collectionComparison = null; methodsToday = {}; });
+      _set(() => collectionFailed = true);
     }
   }
 
@@ -191,40 +210,6 @@ class _HomeBodyState extends State<_HomeBody> {
       for (final r in today)
         if (r['class'] == c['class'] && '${r['section'] ?? ''}' == '${c['section'] ?? ''}') Period((r['period_no'] as num).toInt(), '${r['subject']}', app.classText('${r['class']}', r['section'] as String?)),
     ];
-  }
-
-  // The latest exam's marks: the average, and a bar a class (or a subject,
-  // with one class).
-  Widget _results() {
-    final rows = results;
-    final kids = {for (final s in app.students ?? const <Student>[]) s.id: s};
-    if (rows == null || rows.isEmpty || kids.isEmpty) return const SizedBox.shrink();
-    final latest = rows.reduce((a, b) => '${b['updated_at'] ?? ''}'.compareTo('${a['updated_at'] ?? ''}') > 0 ? b : a)['exam'];
-    final got = rows.where((r) => r['exam'] == latest && r['marks'] != null && ((r['max_marks'] as num?) ?? 0) > 0 && kids.containsKey(r['student_id'])).toList();
-    if (got.isEmpty) return const SizedBox.shrink();
-    final byClass = <String, (num, num)>{}, bySubject = <String, (num, num)>{};
-    void add(Map<String, (num, num)> m, String k, DbRow r) {
-      final o = m[k] ?? (0, 0);
-      m[k] = (o.$1 + (r['marks'] as num), o.$2 + (r['max_marks'] as num));
-    }
-    num sum = 0, max = 0;
-    for (final r in got) {
-      final s = kids[r['student_id']]!;
-      add(byClass, app.classText(s.klass, s.section), r);
-      add(bySubject, '${r['subject']}', r);
-      sum += r['marks'] as num;
-      max += r['max_marks'] as num;
-    }
-    final use = byClass.length > 1 ? byClass : bySubject;
-    final list = [for (final e in use.entries) ScoreRow(e.key, (e.value.$1 / e.value.$2).toDouble())]..sort((a, b) => b.share.compareTo(a.share));
-    final students = {for (final r in got) r['student_id']}.length;
-    return ResultsCard(
-      exam: '$latest',
-      average: (sum / max).toDouble(),
-      sub: 'Average · ${plural(students, 'student')} · ${plural(bySubject.length, 'subject')}',
-      rows: list,
-      onMore: () => Shell.goTo(context, 'academics', 'results'),
-    );
   }
 
   // A class teacher's own students (ids), for their class's attendance.
@@ -297,24 +282,23 @@ class _HomeBodyState extends State<_HomeBody> {
   }
 
   Widget _attendance() {
-    if (!app.seesAttendance || app.session == null || DateTime.now().weekday == DateTime.sunday) return const SizedBox.shrink();
+    if (!app.seesAttendance || app.session == null ) return const FactCard(Fact.none('Attendance not marked yet'));
     void open() => Shell.goTo(context, 'academics', 'attendance');
+    if (DateTime.now().weekday == DateTime.sunday) return FactCard(const Fact.none('School’s closed today: Sunday'), onTap: open);
     final rows = _markRows();
-    if (rows == null) return const AttendanceCard(title: 'Attendance today', marks: null, headline: '');
+    if (rows == null) return const AttendanceCard(marks: null, headline: '');
     final all = rows.fold(const Marks(), (t, r) => t + r.marks);
     if (app.leads) {
       return AttendanceCard(
-        title: 'Attendance today',
         marks: all,
-        headline: all.marked == 0 ? 'Not marked yet' : '${all.here} of ${all.marked} present',
+        headline: all.marked == 0 ? 'Attendance not marked yet' : '${all.here} of ${all.marked} present',
         classes: rows,
         onMore: open,
       );
     }
     return AttendanceCard(
-      title: rows.length == 1 ? '${rows.first.label} today' : 'Your classes today',
       marks: all,
-      headline: all.marked == 0 ? 'Not marked yet' : '${all.here} of ${all.marked} present',
+      headline: all.marked == 0 ? 'Attendance not marked yet' : '${all.here} of ${all.marked} present',
       waitingNote: 'Tap to mark the register',
       classes: rows,
       onMore: open,
@@ -398,12 +382,125 @@ class _HomeBodyState extends State<_HomeBody> {
     return _home();
   }
 
+  // Every card this person can have, in the recommended order.
+  List<HomeEntry> _cards() {
+    final own = details.cards(context, results: results, resultsFailed: resultsFailed, marksToday: myMarks, classesToday: classesToday, homework: homework, timetable: timetable, daily: collected?.$3, dailyFailed: collectionFailed);
+    final rings = app.seesFees || app.seesResults || app.givesHomework;
+    return [
+      if (rings) (key: 'rings', label: 'Progress rings', card: RingsCard(rings: _rings())),
+      if (app.seesAttendance) (key: 'attendance', label: 'Attendance today', card: _attendance()),
+      ?own['schools'],
+      ?own['attendance-trend'],
+      if (app.classroom) (key: 'periods', label: 'Today’s periods', card: _periodsCard()),
+      ?own['week'],
+      ?own['absent-today'],
+      ?own['absentees'],
+      if (!app.leads && app.givesHomework) (key: 'hw', label: 'Homework due tomorrow', card: _homework()),
+      ?own['handed-in'],
+      ?own['followups'],
+      ?own['admission-tests'],
+      ?own['admitted'],
+      ?own['visitors'],
+      ?own['teaching'],
+      ?own['class-marks'],
+      ?own['subject-marks'],
+      ?own['support'],
+      ?own['improvement'],
+      ?own['spread'],
+      ?own['exams'],
+      ?own['syllabus'],
+      ?own['awards'],
+      ?own['marks'],
+      if (app.seesFees) ...[
+        (key: 'fees-month', label: 'Collected this month', card: _month()),
+        (key: 'fees-week', label: 'Fees this week', card: _week()),
+        (key: 'payments', label: 'Payments today', card: _payments()),
+      ],
+      ?own['upi'],
+      ?own['fees-ageing'],
+      ?own['class-fees'],
+      ?own['latest-payments'],
+      ?own['due-soon'],
+      ?own['fee-days'],
+      ?own['transport-dues'],
+      ?own['concessions'],
+      ?own['cancelled'],
+      ?own['funnel'],
+      ?own['seats'],
+      ?own['strength'],
+      ?own['certs'],
+      ?own['fleet'],
+      ?own['approvals'],
+      ?own['records'],
+      if (app.level('staff') >= 1) (key: 'staff', label: 'Staff today', card: StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app)),
+      ?own['punctual'],
+      (key: 'coming', label: 'Coming up', card: PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app)),
+      if (app.seesNotices) (key: 'notices', label: 'Notices', card: _notices()),
+      if (app.leads ? app.level('students') >= 1 : true) (key: 'birthdays', label: 'Birthdays', card: BirthdaysTile(app: app)),
+    ];
+  }
+
+  Widget _periodsCard() {
+    final list = _periods();
+    return FactCard(
+      list == null
+          ? null
+          : list.isEmpty
+          ? const Fact.none('No periods today', [], StepsArt(6, 0))
+          : Fact('${list.length}', '${list.length == 1 ? 'period' : 'periods'} today', [for (final p in list.take(4)) row('${p.no}. ${p.subject}', p.sub)], StepsArt(list.length, list.length)),
+      onTap: () => openPlanner(context, app, 'timetable'),
+    );
+  }
+
+  Widget _homework() => FactCard(
+    homework == null ? null : homeworkDue([for (final h in homework!) (due: h['due_date'] as String?, label: '${h['subject'] ?? 'Homework'}', klass: app.classText('${h['class']}', h['section'] as String?))], DateTime.now()),
+    onTap: () => Shell.goTo(context, 'academics', 'homework'),
+  );
+
+  // This month's fees, beside last month's by the same day.
+  Widget _month() => FactCard(
+    collected == null ? null : Fact(short(collected!.$1), 'collected in ${DateFormat('MMMM').format(DateTime.now())}', [row('This time last month', short(collected!.$2))]),
+    failed: collectionFailed ? 'this month’s fees' : null,
+    onTap: () => Shell.goTo(context, 'fees'),
+    child: collected == null ? null : MonthLine(now: collected!.$3, last: collected!.$4),
+  );
+
+  Widget _week() {
+    final days = week, total = days?.fold<num>(0, (t, d) => t + d.amount) ?? 0;
+    final art = BarsArt([for (final d in days ?? const <DayAmount>[]) d.amount], [for (final d in days ?? const <DayAmount>[]) 'MTWTFSS'[d.day.weekday - 1]], 6);
+    return FactCard(
+      days == null
+          ? null
+          : total == 0
+          ? Fact.none('No fees in the last 7 days', const [], art)
+          : Fact(rupees(total), 'in the last 7 days', const [], art),
+      failed: collectionFailed ? 'this week’s fees' : null,
+      onTap: () => Shell.goTo(context, 'fees'),
+    );
+  }
+
+  Widget _payments() {
+    final list = methodsToday?.entries.toList()?..sort((a, b) => b.value.compareTo(a.value));
+    return FactCard(
+      list == null ? null : paidToday([for (final e in list) (methodLabel[e.key] ?? 'Other', e.value)], rupees),
+      failed: collectionFailed ? 'today’s payments' : null,
+      onTap: () => Shell.goTo(context, 'fees'),
+    );
+  }
+
+  Widget _notices() => NoticesCard(
+    notices: notices,
+    onTap: () async {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
+      _load();
+    },
+  );
+
   Widget _home() {
     return HeroHome(
       school: app.school.raw,
       onRefresh: () async {
-        await Future.wait([app.load(), _load()]);
-        _set(() => detailsRefresh++);
+        await Future.wait([app.load(), _load(), details.load(), loadLayout()]);
       },
       alerts: _alerts(),
       account: AccountBubble(
@@ -414,26 +511,7 @@ class _HomeBodyState extends State<_HomeBody> {
       children: [
         if (app.error != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorNote(app.error!, onRetry: app.load)),
         if (app.role != 'owner') CheckInCard(key: ValueKey('checkin-${app.school.id}'), schoolId: app.school.id),
-        RingsCard(rings: _rings()),
-        _attendance(),
-        PeriodsCard(title: 'Today’s periods', periods: _periods(), onMore: () => openPlanner(context, app, 'timetable')),
-        PlannerTiles(key: ValueKey('planner-${app.school.id}-${app.session?.id}'), app: app),
-        if (app.seesFees) WeekBarsCard(days: week, format: rupees, onMore: () => Shell.goTo(context, 'fees')),
-        if (app.seesFees && collectionComparison != null)
-          Padding(padding: const EdgeInsets.only(top: 6, left: 16), child: Text(collectionComparison!, style: const TextStyle(color: C.text2))),
-        if (app.seesFees && methodsToday.isNotEmpty)
-          HomeCard(pic: 'rupee', title: 'Payments today', action: 'Fees', onTap: () => Shell.goTo(context, 'fees'), child: Column(children: [
-            for (final entry in (methodsToday.entries.toList()..sort((a, b) => b.value.compareTo(a.value))))
-              Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
-                Expanded(child: Text(methodLabel[entry.key] ?? 'Other')),
-                Text(rupees(entry.value), style: const TextStyle(fontWeight: FontWeight.w600)),
-              ])),
-          ])),
-        StaffHomeDetails(app: app, results: results, refresh: detailsRefresh),
-        if (app.seesResults) _results(),
-        if (app.level('staff') >= 1) StaffTodayTile(key: ValueKey('staff-${app.school.id}'), app: app),
-        BirthdaysTile(app: app),
-        if (app.seesNotices) Padding(padding: const EdgeInsets.only(top: 12), child: _LatestNotices(key: ValueKey(app.school.id), app: app)),
+        ...homeCards(_cards()),
       ],
     );
   }
@@ -525,47 +603,5 @@ class _TodayCardState extends State<_TodayCard> {
                   ),
               ]),
     );
-  }
-}
-
-// The newest notices (pinned first), with the way to the noticeboard.
-class _LatestNotices extends StatefulWidget {
-  const _LatestNotices({super.key, required this.app});
-  final AppState app;
-
-  @override
-  State<_LatestNotices> createState() => _LatestNoticesState();
-}
-
-class _LatestNoticesState extends State<_LatestNotices> {
-  List<Notice>? notices;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final got = await listNotices(widget.app.school.id);
-      if (mounted) setState(() => notices = got);
-    } catch (_) {
-      if (mounted) setState(() => notices = const []);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = widget.app;
-    final top = (notices ?? const <Notice>[]).take(3).toList();
-    final list = notices;
-    if (list != null && list.isEmpty && !app.postsNotices) return const SizedBox.shrink();
-    Future<void> open() async {
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
-      _load();
-    }
-
-    return NoticesList(notices: top, loading: list == null, onTap: open, action: app.postsNotices ? 'See all or post' : 'See all');
   }
 }

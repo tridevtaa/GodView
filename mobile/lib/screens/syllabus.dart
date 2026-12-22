@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../data/app_state.dart';
+import '../data/home_api.dart' show setSyllabusDone;
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -68,6 +69,15 @@ class SyllabusViewState extends State<SyllabusView> {
   }
 
   ClassGroup? get _group => widget.groups.where((g) => g.key == widget.on).firstOrNull ?? widget.groups.firstOrNull;
+
+  Future<void> _done(DbRow y) async {
+    try {
+      final day = await setSyllabusDone('${y['id']}', y['done_on'] == null);
+      if (mounted) setState(() => rows = [for (final x in rows ?? const <DbRow>[]) x['id'] == y['id'] ? {...x, 'done_on': day} : x]);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn’t save that. Check you teach this class and try again.')));
+    }
+  }
 
   Future<void> _remove(DbRow y) async {
     final sure = await showDialog<bool>(
@@ -185,6 +195,13 @@ class SyllabusViewState extends State<SyllabusView> {
                                             ],
                                           ),
                                         ),
+                                        if (app.writesPlanner || y['done_on'] != null)
+                                          IconButton(
+                                            tooltip: y['done_on'] == null ? 'Mark as done' : 'Done',
+                                            visualDensity: VisualDensity.compact,
+                                            onPressed: app.writesPlanner ? () => _done(y) : null,
+                                            icon: Icon(y['done_on'] == null ? Icons.check_circle_outline_rounded : Icons.check_circle_rounded, size: 22, color: y['done_on'] == null ? C.text3 : C.success),
+                                          ),
                                         if (app.writesPlanner && ('${y['created_by']}'.toLowerCase() == app.email || app.isAdmin))
                                           IconButton(
                                             tooltip: 'Remove',

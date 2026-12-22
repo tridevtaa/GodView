@@ -18,7 +18,14 @@ import {
   setParentPassword,
   parentHasOwnPassword,
   classmatesForParent,
+  childRequests,
+  familyDues,
+  childBusRow,
+  childReceipts,
+  listAwards,
 } from "../data/api.js";
+import * as facts from "../data/homeFacts.js";
+import * as more from "../data/homeFactsMore.js";
 import { METHODS, rupees } from "../data/money.js";
 import { logOut } from "./AuthGate.jsx";
 import { LogoMark } from "./Logo.jsx";
@@ -36,11 +43,13 @@ import NoticeBoard, { AchievementsStrip, isWin, useImageUrls, useNotices } from 
 import CalendarPage, { ComingUp, useUpcoming } from "./CalendarPage.jsx";
 import Ticker from "./Ticker.jsx";
 import { PriorityCard, arrangeTiles } from "./Widgets.jsx";
+import FactCard from "./FactCard.jsx";
 import EditableHome, { useHomeLayout } from "./HomeWidgets.jsx";
 import ClassCard, { ClassTeacherBadge, useClassTeachers } from "./ClassCard.jsx";
 import { SchoolContactCard } from "./SchoolContact.jsx";
 import "./parent.css";
 import { useSchoolBranding } from "../pwa/branding.js";
+import StudentAwards from "./StudentAwards.jsx";
 import UpdatePrompt from "./UpdatePrompt.jsx";
 import { useSwipeTabs } from "../pwa/swipeTabs.js";
 import { attendanceRate, familyGrades, parentDestination } from "../data/parentHome.js";
@@ -341,10 +350,11 @@ export default function ParentApp({ phone }) {
               </>
             )}
             {tab === "home" && <NotifyPrompt text="Get notified about school messages and notices." />}
-            {tab === "home" && <ParentHome key={child.id} child={child} news={(v) => count(child.id, v)} onGo={setTab} />}
+            {tab === "home" && <ParentHome key={child.id} child={child} family={children} news={(v) => count(child.id, v)} onGo={setTab} />}
             {tab === "home" && <SchoolContactCard school={child.school} />}
             {tab === "fees" && <FeesTab key={child.id} child={child} family={children} onPick={setChildId} since={since} />}
             {tab === "results" && <ResultsTab key={child.id} child={child} since={since} />}
+            {tab === "results" && <StudentAwards key={`awards-${child.id}`} studentId={child.id} className="pa-card" />}
             {tab === "homework" && <HomeworkTab key={child.id} child={child} since={since} />}
             {tab === "datesheet" && <DatesheetTab key={child.id} child={child} since={since} />}
             {tab === "inbox" && <MessagesTab key={child.id} child={child} phone={phone} onClose={() => setTab("home")} />}
@@ -364,7 +374,7 @@ const plural = (k, word) => `${k} ${word}${k === 1 ? "" : "s"}`;
 // Home for a parent, like the staff Home: what needs them now (tap to go
 // there) and a card per part of the child's school life. Each card fills in
 // as its data arrives.
-function ParentHome({ child, news, onGo }) {
+function ParentHome({ child, family, news, onGo }) {
   const [fees, setFees] = useState(null);
   const [upiClaims, setUpiClaims] = useState(null);
   const [previousAttendance, setPreviousAttendance] = useState(null);
@@ -372,7 +382,7 @@ function ParentHome({ child, news, onGo }) {
     let active = true;
     if (child.school?.upi_id) parentUpiClaims(child.id).then((rows) => {
       if (active) setUpiClaims(rows);
-    }, () => {});
+    }, () => { if (active) setUpiClaims(false); });
     const date = new Date();
     const previous = localDay(new Date(date.getFullYear(), date.getMonth() - 1, 1));
     attendanceMonth(child.id, previous).then((rows) => {
@@ -380,19 +390,35 @@ function ParentHome({ child, news, onGo }) {
     }, () => {});
     return () => { active = false; };
   }, [child.id, child.school?.upi_id]);
-  const pendingUpi = (upiClaims ?? []).filter((row) => row.status === "pending");
+  const pendingUpi = (upiClaims || []).filter((row) => row.status === "pending");
   const pendingUpiAmount = pendingUpi.reduce((sum, row) => sum + Number(row.amount), 0);
   const [results, setResults] = useState(null);
   const [homework, setHomework] = useState(null);
   const [attDays, setAttDays] = useState(null);
   const [exams, setExams] = useState(null);
   const [syllabus, setSyllabus] = useState(null);
+  // false: it couldn't load
+  const [timetable, setTimetable] = useState(null);
+  const [requests, setRequests] = useState(null);
+  const [allDues, setAllDues] = useState(null);
+  const [paidRows, setPaidRows] = useState(null);
+  const [bus, setBus] = useState(null);
+  const [won, setWon] = useState(null);
+  const ids = family.length > 1 ? family.map((c) => c.id).join() : "";
+  useEffect(() => {
+    if (ids) familyDues(ids.split(",")).then(setAllDues, () => setAllDues(false));
+  }, [ids]);
   useEffect(() => {
     parentFees(child.id, child.school_id).then(setFees, () => setFees(false));
     (child.session ? listResults(child.id, child.session.id) : Promise.resolve([])).then(setResults, () => setResults(false));
     childHomework(child.id).then(setHomework, () => setHomework(false));
     attendanceMonth(child.id, today()).then(setAttDays, () => setAttDays(false));
     childDatesheet(child.id).then(setExams, () => setExams(false));
+    childTimetable(child.id).then(setTimetable, () => setTimetable(false));
+    childRequests(child.id).then(setRequests, () => setRequests(false));
+    childReceipts(child.id).then(setPaidRows, () => setPaidRows(false));
+    childBusRow(child.id).then((row) => setBus(row ?? {}), () => setBus(false));
+    listAwards({ studentId: child.id }).then(setWon, () => setWon(false));
   }, [child.id, child.school_id, child.session]);
 
   const now = today();
@@ -492,14 +518,54 @@ function ParentHome({ child, news, onGo }) {
   // latest update under the ones that need a look (arranged like staff Home).
   const lastResult = (results || []).reduce((t, r) => (!t || r.updated_at > t ? r.updated_at : t), null);
   const lastHomework = hw.reduce((t, h) => (!t || h.created_at > t.created_at ? h : t), null);
+  // A card's words as a tile (data/homeFacts.js)
+  const factTile = (key, icon, fact, to) => ({
+    key,
+    icon,
+    tone: "indigo",
+    label: fact?.text ?? "Loading",
+    value: fact ? fact.value ?? "–" : undefined,
+    // Several children's dues: one bar, a part for each
+    art: fact?.art ?? facts.split((fact?.rows ?? []).map((r, i) => [r.share ?? 0, ["brand", "mid", "good", "soft"][i % 4]])),
+    facts: fact?.rows.map((r) => `${r.label}: ${r.value}`),
+    wide: true,
+    onClick: go(to),
+  });
+  const upcoming = useUpcoming(child.school_id, false, 365);
+  const onTomorrow = (upcoming ?? []).filter((it) => it.forParents !== false && it.start <= tomorrow && (it.end ?? it.start) >= tomorrow);
+  const weekday = new Date(`${tomorrow}T12:00:00`).getDay();
+  const nextDay =
+    timetable && homework && exams && upcoming
+      ? facts.tomorrow({
+          closed: onTomorrow.find((it) => it.kind === "holiday")?.title ?? (weekday === 0 ? "Sunday" : null),
+          periods: timetable.filter((r) => Number(r.day_of_week) === weekday).length,
+          homework: hw.filter((h) => h.due_date === tomorrow).map((h) => h.subject || "Homework"),
+          exams: exams.filter((d) => d.exam_date === tomorrow).map((d) => d.subject),
+          events: onTomorrow.filter((it) => it.kind !== "holiday").map((it) => it.title),
+        })
+      : null;
+
+  // Notices in each of the last six weeks
+  const weekAgo = (when) => Math.floor((Date.now() - new Date(when)) / 6048e5);
+  const noticeWeeks = facts.bars(Array.from({ length: 6 }, (_, i) => (notices ?? []).filter((x) => weekAgo(x.created_at) === 5 - i).length), null, 5);
+
   const rawTiles = [
-    pendingUpiAmount > 0 && {
+    ![timetable, homework, exams].includes(false) && factTile("tomorrow", "calendar", nextDay, "calendar"),
+    requests !== false && factTile("requests", "plane", requests && facts.requestStatus(requests), "inbox"),
+    ids && allDues !== false && factTile("family-fees", "rupee", allDues && facts.familyFees(family, allDues, now, rupees), "fees"),
+    paidRows !== false && factTile("receipts", "file", paidRows && more.receipts(paidRows, rupees), "fees"),
+    bus !== false && factTile("bus", "bus", bus && more.childBus(bus), "inbox"),
+    factTile("holiday", "holiday", upcoming && more.nextHoliday(upcoming.filter((it) => it.kind === "holiday" && it.forParents !== false), now), "calendar"),
+    won !== false && factTile("awards", "trophy", won && more.awards(won.filter((r) => r.won_on >= (child.session?.starts_on ?? ""))), "results"),
+    child.school?.upi_id && upiClaims !== false && {
       key: "upi-pending",
-      label: "UPI verification",
+      label: pendingUpiAmount > 0 ? "UPI verification" : "No UPI payment waiting",
       icon: "rupee",
       tone: "amber",
-      value: rupees(pendingUpiAmount),
-      sub: "Awaiting school confirmation",
+      value: upiClaims === null ? undefined : pendingUpiAmount > 0 ? rupees(pendingUpiAmount) : "–",
+      // Paid, waiting for the school, confirmed
+      art: pendingUpiAmount > 0 ? facts.steps(3, 2) : facts.DONE,
+      sub: pendingUpiAmount > 0 ? "Awaiting school confirmation" : null,
       onClick: go("fees"),
     },
 
@@ -511,6 +577,7 @@ function ParentHome({ child, news, onGo }) {
       // All paid only when nothing is left; later instalments may still be to come
       value: fees === null ? undefined : dueTotal ? rupees(dueTotal) : openTotal ? "Nothing due now" : "All paid",
       sub: next ? `Next: ${rupees(next.balance)} on ${dateText(next.due_date, { day: "numeric", month: "short" })}` : null,
+      art: paidPct === null ? facts.ring(0) : paidPct === 100 ? facts.DONE : facts.ring(paidPct / 100, "good"),
       facts: [paidPct !== null && `${paidPct}% of the year paid`],
       onClick: go("fees"),
     },
@@ -521,6 +588,7 @@ function ParentHome({ child, news, onGo }) {
       label: exam ? exam.name : "Results",
       // Text, not a counting number: counting rounds to whole numbers.
       value: results === null ? undefined : exam?.pct != null ? `${exam.pct}%` : "–",
+      art: facts.ring((exam?.pct ?? 0) / 100, facts.markTone((exam?.pct ?? 0) / 100)),
       badge: news("results"),
       sub: exam?.best && `Best in ${exam.best.subject}${exam.low ? `, most to work on in ${exam.low.subject}` : ""}`,
       fresh: lastResult,
@@ -533,6 +601,7 @@ function ParentHome({ child, news, onGo }) {
       tone: "teal",
       label: "Homework",
       value: homework === null ? undefined : hwUpcoming,
+      art: facts.homeworkDue(hw, now).art,
       badge: hwToday + hwTomorrow,
       sub: lastHomework && `${lastHomework.subject || "Homework"}${lastHomework.due_date ? ` · due ${dateText(lastHomework.due_date, { weekday: "short", day: "numeric", month: "short" })}` : ""}`,
       fresh: lastHomework?.created_at,
@@ -545,6 +614,7 @@ function ParentHome({ child, news, onGo }) {
       tone: "indigo",
       label: unread ? "New messages" : "Messages",
       value: unread,
+      art: unread ? facts.steps(1, 1) : facts.DONE,
       hot: unread > 0,
       sub: unread ? "From the school, waiting for you" : null,
       onClick: go("inbox"),
@@ -555,16 +625,19 @@ function ParentHome({ child, news, onGo }) {
       tone: attPct === null ? "indigo" : attPct >= 90 ? "green" : attPct >= 75 ? "amber" : "red",
       label: "Attendance",
       value: attDays === null ? undefined : attPct === null ? "–" : `${attPct}%`,
+      art: facts.split([["present", "good"], ["late", "mid"], ["leave", "soft"], ["absent", "low"]].map(([k, tone]) => [marked.filter((d) => d.status === k).length, tone])),
       sub: previousAttendance != null ? `Last month: ${previousAttendance}% present` : todayMark ? `Today: ${MARK_TEXT[todayMark.status]}` : attDays?.length ? "Today: not marked yet" : null,
       facts: [attPct !== null && "This month"],
       onClick: go("attendance"),
     },
+    exams && !nextExam && { key: "exam", icon: "exam", tone: "pink", label: "No exams coming up", value: "–", art: facts.steps(7, 0), onClick: go("datesheet") },
     nextExam && {
       key: "exam",
       icon: "exam",
       tone: daysTo <= 2 ? "red" : daysTo <= 7 ? "amber" : "pink",
       label: nextExam.exam_name,
       value: nextExam.subject,
+      art: facts.steps(7, Math.max(0, 7 - daysTo)), // fills up over the last week
       badge: news("datesheet"),
       facts: [news("datesheet") > 0 && "New on the datesheet"],
       sub: `${dateText(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}${nextExam.start_time ? ` · ${nextExam.start_time}` : ""} · ${daysTo === 0 ? "today" : daysTo === 1 ? "tomorrow" : `in ${daysTo} days`}`,
@@ -577,6 +650,7 @@ function ParentHome({ child, news, onGo }) {
       tone: "teal",
       label: "Syllabus",
       value: syllabus === null ? undefined : syllabus.length ? syllabus[0].subject : "–",
+      art: facts.steps(5, Math.min(5, syllabus?.length ?? 0)),
       sub: syllabus?.[0]?.body,
       onClick: go("homework"),
     },
@@ -588,6 +662,7 @@ function ParentHome({ child, news, onGo }) {
       // Wide by default: the latest notice's title fits beside the count
       wide: true,
       value: notices === null ? undefined : notices.length,
+      art: noticeWeeks,
       badge: news("notices"),
       facts: [news("notices") > 0 && plural(news("notices"), "new notice")],
       sub: latestNotice?.title,
@@ -597,7 +672,6 @@ function ParentHome({ child, news, onGo }) {
   ].filter(Boolean);
 
   // The thin banner up top: what needs doing, then what's new and coming
-  const upcoming = useUpcoming(child.school_id, false, 365);
   const tickerEnd = localDay(new Date(Date.now() + 14 * 864e5));
   const shortDay = (d) => (d === now ? "Today" : dateText(d, { day: "numeric", month: "short" }));
   const tickerItems = [
@@ -614,7 +688,7 @@ function ParentHome({ child, news, onGo }) {
   // Off at first: Messages (it's in the bar) and Syllabus (in Homework)
   const meta = [
     ...rawTiles.map((t) => ({ key: t.key, defaultOn: t.key !== "inbox" && t.key !== "syllabus" })),
-    wins.length > 0 && { key: "news" },
+    { key: "news" },
     { key: "class" },
     { key: "upcoming" },
   ].filter(Boolean);
@@ -635,7 +709,11 @@ function ParentHome({ child, news, onGo }) {
     icon: "trophy",
     tone: "amber",
     size: "full",
-    node: <AchievementsStrip items={wins} urls={noticeUrls} viewAll onOpenNotices={() => onGo("notices")} />,
+    node: wins.length ? (
+      <AchievementsStrip items={wins} urls={noticeUrls} onOpenNotices={() => onGo("notices")} />
+    ) : (
+      <FactCard fact={{ value: null, text: "No school achievements yet", rows: [], art: facts.steps(5, 0) }} onClick={go("notices")} />
+    ),
   };
   items.class = { kind: "section", label: "Class", icon: "academics", tone: "indigo", size: "full", node: <ParentClass child={child} /> };
   items.upcoming = {
@@ -678,7 +756,7 @@ function ParentClass({ child }) {
       live = false;
     };
   }, [child.id, sessionId]);
-  if (!sessionId || !child.class) return null;
+  if (!sessionId || !child.class || (teachers !== null && !teachers.length && !mates.length)) return <FactCard fact={{ value: null, text: "No class details yet", rows: [], art: facts.ring(0) }} />;
   return (
     <ClassCard
       title={`${child.gradeLabel}${child.section ? ` ${child.section}` : ""}`}

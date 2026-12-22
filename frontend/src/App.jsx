@@ -66,6 +66,7 @@ const SCREENS = {
 };
 const HomeworkPage = lazy(SCREENS.HomeworkPage);
 const AdmissionsPage = lazy(SCREENS.AdmissionsPage);
+const VisitorsPage = lazy(() => import("./components/VisitorsPage.jsx"));
 const CertificatesRegister = lazy(() => import("./components/CertificatesTab.jsx").then((m) => ({ default: m.CertificatesRegister })));
 const AddModal = lazy(SCREENS.AddModal);
 const ProfileModal = lazy(SCREENS.ProfileModal);
@@ -155,7 +156,7 @@ export default function App() {
   const [showFormer, setShowFormer] = useState(false);
   const [importing, setImporting] = useState(false);
   const [pickedSession, setPickedSession] = useState(null);
-  const { school, role, user, setSchool } = useAuth();
+  const { school, schools, role, user, setSchool } = useAuth();
   // The browser tab shows the school (logo and name), not Godview.
   // An owner's app also makes the school's home screen icon (pwa/branding.js).
   useSchoolBranding(school, { owner: role === "owner" });
@@ -930,6 +931,7 @@ export default function App() {
       big: [
         ...(screens.some((s) => s.key === "admissions") ? [["Admissions", () => switchMode("admissions"), { current: mode === "admissions" }]] : []),
         ...(screens.some((s) => s.key === "certificates") ? [["Certificates", () => switchMode("certificates"), { current: mode === "certificates" }]] : []),
+        ...(screens.some((s) => s.key === "visitors") ? [["Visitors", () => switchMode("visitors"), { current: mode === "visitors" }]] : []),
       ],
       columns: screens.some((s) => s.key === "admissions") && perms.admissions >= 2 && !viewOnly ? [{ title: "Quick actions", links: [["New enquiry", () => runAction("enquiry")]] }] : [],
     },
@@ -1151,6 +1153,8 @@ export default function App() {
             name={user.displayName}
             role={role}
             students={current}
+            everyone={people}
+            schools={schools?.length ?? 1}
             loading={loading}
             session={currentSession}
             feeSessionId={selectedSession?.id}
@@ -1299,6 +1303,8 @@ export default function App() {
           <HomeworkPage school={school} session={currentSession} students={current} me={user.email} isAdmin={isAdmin} readOnly={leads} giveAt={quick.kind === "homework" ? quick.at : 0} view={academicsView === "results" && !writesResults && !reviewsResults ? "homework" : academicsView} onView={setAcademicsView} attIsAdmin={leads} attReadOnly={perms.attendance < 2} onOpenStudent={(id) => openStudent(id)} results={writesResults ? <MarksPage school={school} session={currentSession} students={current} noUpload={computerOnly} onOpenStudent={(id) => openStudent(id)} /> : reviewsResults ? <ResultsReview school={school} session={currentSession} students={current} onOpenStudent={(id) => openStudent(id)} /> : null} />
         ) : mode === "certificates" && seesCertificates ? (
           <CertificatesRegister school={school} kind={certKind} onKind={setCertKind} students={current} sessionId={currentSession?.id} onUpdate={patch} />
+        ) : mode === "visitors" && seesAdmissions ? (
+          <VisitorsPage school={school} readOnly={perms.admissions < 2} />
         ) : mode === "admissions" && seesAdmissions ? (
           <AdmissionsPage
             school={school}

@@ -9,13 +9,23 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: AttendanceCard(title: 'Attendance today', headline: '2 of 4 present', marks: rows.fold<Marks>(const Marks(), (sum, row) => sum + row.marks), classes: rows),
+          body: AttendanceCard(headline: '2 of 4 present', marks: rows.fold<Marks>(const Marks(), (sum, row) => sum + row.marks), classes: rows),
         ),
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('1 of 3 complete'), findsOneWidget);
-    expect(find.text('1/30 marked'), findsOneWidget);
-    expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, closeTo(1 / 3, 0.001));
+    expect(find.text('1 of 3 classes marked'), findsOneWidget);
+  });
+  testWidgets('A short card while nothing is marked', (tester) async {
+    const rows = [MarkRow('A', Marks(unmarked: 29)), MarkRow('B', Marks(unmarked: 30))];
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Column(children: [AttendanceCard(headline: 'Not marked yet', marks: Marks(unmarked: 59), classes: rows)]),
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('0 of 2 classes marked'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    expect(tester.getSize(find.byType(AttendanceCard)).height, lessThan(170));
   });
 }

@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import '../data/api.dart';
 import '../data/app_state.dart';
 import '../data/format.dart';
+import '../data/home_api.dart' show listHandIns;
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/hand_ins.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
 import 'syllabus.dart';
@@ -48,6 +50,17 @@ List<ClassGroup> classGroups(AppState app) {
   return list;
 }
 
+// The students one piece of homework was given to.
+List<Student> _given(List<ClassGroup> classes, DbRow h) {
+  final some = {for (final x in (h['students'] as List?) ?? const []) '${(x as Map)['student_id']}'}, section = '${h['section'] ?? ''}';
+  return [
+    for (final c in classes)
+      if (c.klass == h['class'] && (section.isEmpty || c.section == section))
+        for (final k in c.kids)
+          if (some.isEmpty || some.contains(k.id)) k,
+  ];
+}
+
 class HomeworkScreen extends StatefulWidget {
   const HomeworkScreen({super.key, this.title, this.start = 'homework'});
   final Widget? title;
@@ -59,6 +72,7 @@ class HomeworkScreen extends StatefulWidget {
 
 class _HomeworkScreenState extends State<HomeworkScreen> {
   List<DbRow>? items;
+  Map<String, Map<String, String>>? handIns; // homework: { student: 'in' or 'late' }
   String? error;
   String? sessionId;
   String? filter; // a class key, or null for every class
@@ -73,9 +87,22 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
     try {
       final got = await listHomework(app.school.id, id);
       if (mounted) setState(() => items = got);
+      _loadHandIns(got);
     } catch (_) {
       if (mounted) setState(() => error = 'Couldn’t load homework. Check your internet and try again.');
     }
+  }
+
+  // On its own: the homework shows whether or not this loads.
+  Future<void> _loadHandIns(List<DbRow> of) async {
+    try {
+      final rows = await listHandIns([for (final h in of) '${h['id']}']);
+      final by = <String, Map<String, String>>{};
+      for (final r in rows) {
+        (by['${r['homework_id']}'] ??= {})['${r['student_id']}'] = r['late'] == true ? 'late' : 'in';
+      }
+      if (mounted) setState(() => handIns = by);
+    } catch (_) {}
   }
 
   @override
@@ -194,6 +221,8 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
                                 _Card(
                                   app: app,
                                   h: h,
+                                  kids: _given(classes, h),
+                                  marks: handIns == null ? null : handIns!['${h['id']}'] ??= {},
                                   onRemove: app.givesHomework && '${h['created_by']}'.toLowerCase() == app.email ? () => _remove(h) : null,
                                 ),
                                 const SizedBox(height: 10),
@@ -207,7 +236,9 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
 }
 
 class _Card extends StatelessWidget {
-  const _Card({required this.app, required this.h, this.onRemove});
+  const _Card({required this.app, required this.h, required this.kids, this.marks, this.onRemove});
+  final List<Student> kids; // who it was given to
+  final Map<String, String>? marks; // who has handed it in; null when that's not known
   final AppState app;
   final DbRow h;
   final VoidCallback? onRemove;
@@ -261,6 +292,7 @@ class _Card extends StatelessWidget {
               [due == null ? 'No due date' : 'Due ${_dayText(due)}', '${h['author_name'] ?? h['created_by'] ?? ''}'].where((x) => x.isNotEmpty).join(' · '),
               style: const TextStyle(fontSize: 12.5, color: C.text3),
             ),
+            if (marks case final m?) HandIns(key: ValueKey('hand-${h['id']}'), schoolId: app.school.id, homeworkId: '${h['id']}', kids: kids, marks: m, edits: app.givesHomework),
           ]),
         ),
       ]),

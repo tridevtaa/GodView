@@ -488,31 +488,16 @@ function ImageViewer({ src, onClose }) {
 
 // Shared by the staff and parent Homes.
 // Students' wins, posted the same way as any notice (just tagged with a
-// category and a picture). Nothing to show yet: the section just stays
-// off the page, rather than taking up room with an empty box. viewAll:
-// only when the banner (which has its own) is off the page.
+// category and a picture).
 export const isWin = (x) => Boolean(x.category) && showsImage(x);
 
-export function AchievementsStrip({ items, urls, viewAll, onOpenNotices }) {
+export function AchievementsStrip({ items, urls, onOpenNotices }) {
   const rowRef = useRef(null);
   if (!items.length) return null;
   const scroll = (dir) => rowRef.current?.scrollBy({ left: dir * 280, behavior: "smooth" });
 
   return (
-    <section className="home-news">
-      <header className="home-notice-head">
-        <span className="home-news-icon">
-          <Icon name="trophy" size={18} weight="fill" />
-        </span>
-        <span className="home-notice-text">
-          <strong>News &amp; Achievements</strong>
-        </span>
-        {viewAll && (
-          <button type="button" className="home-section-all" onClick={onOpenNotices}>
-            View all <Icon name="arrowRight" size={13} />
-          </button>
-        )}
-      </header>
+    <section className="home-news" aria-label="News and achievements">
       <div className="home-news-wrap">
         {items.length > 2 && (
           <button type="button" className="home-news-arrow is-prev" onClick={() => scroll(-1)} aria-label="Scroll left">

@@ -133,7 +133,7 @@ class _HeroHomeState extends State<HeroHome> {
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: widget.card),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, c) in widget.children.indexed) Rise(delay: Duration(milliseconds: 200 + 70 * i), child: c)]),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, c) in widget.children.indexed) Rise(key: c.key == null ? null : ValueKey((c.key,)), delay: Duration(milliseconds: 200 + 70 * i), child: c)]),
                 ),
               ],
             ),

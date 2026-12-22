@@ -2365,3 +2365,135 @@ export async function setCheckinSettings(schoolId, { enabled, radius, lateAfter 
 export async function checkinSettings(schoolId) {
   return must(await supabase.from("schools").select("checkin_enabled, checkin_radius_m, checkin_late_after, lat, lng").eq("id", schoolId).single());
 }
+
+// ------------------------------------------------- Home's own cards ---
+
+// One row for each day a student was marked absent.
+export async function absencesSince(sessionId, from) {
+  return all(() => supabase.from("attendance").select("student_id, day").eq("session_id", sessionId).eq("status", "absent").gte("day", from).order("day").order("student_id"));
+}
+
+// How many marks there are between two days, and how many of them are away.
+export async function attendanceShare(sessionId, from, to) {
+  const count = async (statuses) => {
+    let q = supabase.from("attendance").select("student_id", { count: "exact", head: true }).eq("session_id", sessionId).gte("day", from).lte("day", to);
+    if (statuses) q = q.in("status", statuses);
+    const { count: n, error } = await q;
+    if (error) throw error;
+    return n ?? 0;
+  };
+  const [marked, away] = await Promise.all([count(), count(["absent", "leave"])]);
+  return { marked, away };
+}
+
+export async function latestPaymentRows(schoolId) {
+  return must(
+    await supabase
+      .from("fee_payments")
+      .select("id, amount, student:students(name)")
+      .eq("school_id", schoolId)
+      .eq("status", "success")
+      .order("created_at", { ascending: false })
+      .limit(4)
+  );
+}
+
+export async function childRequests(studentId) {
+  return must(await supabase.from("parent_requests").select("id, kind, subject, status, created_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(10));
+}
+
+export async function familyDues(studentIds) {
+  return all(() => supabase.from("fee_invoice_balances").select("id, student_id, balance, due_date").in("student_id", studentIds).gt("balance", 0.009).order("id"));
+}
+
+export async function upcomingDues(sessionId, after, until) {
+  return all(() => supabase.from("fee_invoice_balances").select("id, student_id, balance, due_date").eq("session_id", sessionId).gt("balance", 0.009).gt("due_date", after).lte("due_date", until).order("id"));
+}
+
+export async function cancelledPaymentRows(schoolId, since) {
+  return must(await supabase.from("fee_payments").select("id, amount, cancel_reason, student:students(name)").eq("school_id", schoolId).eq("status", "cancelled").gte("cancelled_at", since).order("cancelled_at", { ascending: false }));
+}
+
+export async function concessionRows(sessionId) {
+  return all(() => supabase.from("fee_invoices").select("id, student_id, concession, head:fee_heads(name)").eq("session_id", sessionId).gt("concession", 0).order("id"));
+}
+
+export async function childReceipts(studentId) {
+  return must(await supabase.from("fee_payments").select("id, amount, paid_on").eq("student_id", studentId).eq("status", "success").order("paid_on", { ascending: false }).order("created_at", { ascending: false }).limit(6));
+}
+
+export async function childBusRow(studentId) {
+  return must(await supabase.rpc("child_bus", { p_student: studentId }))?.[0] ?? null;
+}
+
+export async function mySchools() {
+  return must(await supabase.rpc("my_schools_overview")) ?? [];
+}
+
+export async function syllabusProgress(sessionId) {
+  return must(await supabase.rpc("syllabus_progress", { p_session: sessionId })) ?? [];
+}
+
+// Marks a unit done (or not); gives back the day, or null.
+export async function setSyllabusDone(id, done) {
+  return must(await supabase.rpc("set_syllabus_done", { p_id: id, p_done: done }));
+}
+
+// ------------------------------------------------- homework handed in ---
+
+export async function listHandIns(homeworkIds) {
+  if (!homeworkIds.length) return [];
+  const out = [];
+  for (let i = 0; i < homeworkIds.length; i += 100) {
+    const some = homeworkIds.slice(i, i + 100);
+    out.push(...(await all(() => supabase.from("homework_handins").select("homework_id, student_id, late").in("homework_id", some).order("homework_id").order("student_id"))));
+  }
+  return out;
+}
+
+// state: "in", "late", or null for not yet.
+export async function setHandIn(schoolId, homeworkId, studentId, state, me) {
+  if (!state) return must(await supabase.from("homework_handins").delete().eq("homework_id", homeworkId).eq("student_id", studentId));
+  return must(
+    await supabase
+      .from("homework_handins")
+      .upsert({ school_id: schoolId, homework_id: homeworkId, student_id: studentId, late: state === "late", marked_by: me.toLowerCase() }, { onConflict: "homework_id,student_id" })
+  );
+}
+
+// ------------------------------------------------------- achievements ---
+
+export async function listAwards({ schoolId, studentId, since }) {
+  let q = supabase.from("student_achievements").select("*").order("won_on", { ascending: false }).order("created_at", { ascending: false }).limit(500);
+  if (schoolId) q = q.eq("school_id", schoolId);
+  if (studentId) q = q.eq("student_id", studentId);
+  if (since) q = q.gte("won_on", since);
+  return must(await q);
+}
+
+export async function addAward(schoolId, studentId, { title, category, won_on }) {
+  return must(await supabase.from("student_achievements").insert({ school_id: schoolId, student_id: studentId, title: title.trim(), category, won_on }).select().single());
+}
+
+export async function deleteAward(id) {
+  must(await supabase.from("student_achievements").delete().eq("id", id));
+}
+
+// ----------------------------------------------------------- visitors ---
+
+// Everyone since a time, and anyone still signed in from before it.
+export async function listVisitors(schoolId, since) {
+  return must(await supabase.from("visitors").select("*").eq("school_id", schoolId).or(`in_at.gte.${since},out_at.is.null`).order("in_at", { ascending: false }).limit(500));
+}
+
+export async function addVisitor(schoolId, { name, phone, purpose, meeting }) {
+  return must(await supabase.from("visitors").insert({ school_id: schoolId, name: name.trim(), phone: phone.trim() || null, purpose, meeting: meeting.trim() || null }).select().single());
+}
+
+export async function signOutVisitor(id) {
+  return must(await supabase.from("visitors").update({ out_at: new Date().toISOString() }).eq("id", id).select().single());
+}
+
+export async function deleteVisitor(id) {
+  must(await supabase.from("visitors").delete().eq("id", id));
+}
