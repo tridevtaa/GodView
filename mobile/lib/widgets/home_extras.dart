@@ -699,15 +699,25 @@ class _WeekStrip extends StatelessWidget {
 
 // What's coming up next, in date order. Null while loading; nothing coming
 // up shows nothing at all.
-class AgendaCard extends StatelessWidget {
-  const AgendaCard({super.key, required this.items, this.onMore, this.badge = 0});
+class AgendaCard extends StatefulWidget {
+  const AgendaCard({super.key, this.expandable = false, required this.items, this.onMore, this.badge = 0});
   final List<AgendaItem>? items;
   final VoidCallback? onMore;
   final int badge;
 
+  final bool expandable;
+
+  @override
+  State<AgendaCard> createState() => _AgendaCardState();
+}
+
+class _AgendaCardState extends State<AgendaCard> {
+  bool expanded = false;
+
   @override
   Widget build(BuildContext context) {
-    final list = items;
+    final list = widget.items;
+    final onMore = widget.onMore;
     if (list == null || list.isEmpty) return const SizedBox.shrink();
     final today = DateTime.now();
     final iso = '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
@@ -715,13 +725,13 @@ class AgendaCard extends StatelessWidget {
       pic: 'calendar',
       title: 'Coming up',
       action: 'Planner',
-      badge: badge,
+      badge: widget.badge,
       onTap: onMore,
       child: Column(
         children: [
           _WeekStrip(items: list, onTap: onMore),
           const SizedBox(height: 14),
-          for (final (i, it) in list.take(3).indexed) ...[
+          for (final (i, it) in list.take(expanded ? list.length : 3).indexed) ...[
             if (i > 0) const Divider(height: 18),
             InkWell(
               onTap: it.onTap ?? onMore,
@@ -766,6 +776,8 @@ class AgendaCard extends StatelessWidget {
               ),
             ),
           ],
+          if (widget.expandable && list.length > 3)
+            TextButton(onPressed: () => setState(() => expanded = !expanded), child: Text(expanded ? 'Show less' : 'Show all ${list.length}')),
         ],
       ),
     );

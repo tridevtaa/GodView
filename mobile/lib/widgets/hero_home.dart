@@ -486,7 +486,8 @@ class CountUp extends StatelessWidget {
 
 // The card's main number, with a word on the right.
 class BigStat extends StatelessWidget {
-  const BigStat({super.key, required this.label, required this.value, required this.format, required this.sub, this.onTap});
+  const BigStat({super.key, required this.label, required this.value, required this.format, required this.sub, this.onTap, this.trailing});
+  final Widget? trailing;
   final String label;
   final num? value;
   final String Function(num) format;
@@ -505,7 +506,7 @@ class BigStat extends StatelessWidget {
           CountUp(value, format, const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -1)),
         ]),
       ),
-      Padding(
+      trailing ?? Padding(
         padding: const EdgeInsets.only(bottom: 8, left: 8),
         child: Text(sub, style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
       ),

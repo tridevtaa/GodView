@@ -277,7 +277,14 @@ class ChatThread extends StatefulWidget {
   State<ChatThread> createState() => _ChatThreadState();
 }
 
+bool matchesParentMessage(DbRow row, String query, bool requestsOnly) {
+  if (requestsOnly && row['type'] != 'request') return false;
+  return query.isEmpty || ['author_name', 'subject', 'body', 'kind', 'status', 'certificate_type', 'response'].any((k) => '${row[k] ?? ''}'.toLowerCase().contains(query));
+}
+
 class _ChatThreadState extends State<ChatThread> {
+  final search = TextEditingController();
+  bool requestsOnly = false;
   List<DbRow>? items;
   String? error;
   final box = TextEditingController();
@@ -296,12 +303,17 @@ class _ChatThreadState extends State<ChatThread> {
   @override
   void didUpdateWidget(ChatThread old) {
     super.didUpdateWidget(old);
-    if (old.refresh != widget.refresh || old.studentId != widget.studentId) _load();
+    if (old.refresh != widget.refresh || old.studentId != widget.studentId) {
+      search.clear();
+      requestsOnly = false;
+      _load();
+    }
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    search.dispose();
     box.dispose();
     super.dispose();
   }
@@ -335,6 +347,8 @@ class _ChatThreadState extends State<ChatThread> {
       'created_at': DateTime.now().toUtc().toIso8601String(),
     };
     setState(() {
+      search.clear();
+      requestsOnly = false;
       items = [...?items, temp];
       error = null;
     });
@@ -375,9 +389,7 @@ class _ChatThreadState extends State<ChatThread> {
     await _load();
   }
 
-  bool _mine(DbRow m) => widget.parent
-      ? m['from_parent'] == true && '${m['author']}' == widget.me
-      : m['from_parent'] != true && '${m['author']}'.toLowerCase() == widget.me;
+  bool _mine(DbRow m) => widget.parent ? m['from_parent'] == true && '${m['author']}' == widget.me : m['from_parent'] != true && '${m['author']}'.toLowerCase() == widget.me;
 
   String _dayLabel(String iso) {
     final d = DateTime.tryParse(iso)?.toLocal();
@@ -391,7 +403,9 @@ class _ChatThreadState extends State<ChatThread> {
 
   @override
   Widget build(BuildContext context) {
-    final list = items ?? const <DbRow>[];
+    final query = search.text.trim().toLowerCase();
+    final all = items ?? const <DbRow>[];
+    final list = widget.parent ? all.where((r) => matchesParentMessage(r, query, requestsOnly)).toList() : all;
     // Built oldest first (for day labels and grouping), shown from the bottom.
     final rows = <Widget>[];
     for (var i = 0; i < list.length; i++) {
@@ -401,61 +415,98 @@ class _ChatThreadState extends State<ChatThread> {
       final newDay = prev == null || _dayLabel('${prev['created_at']}') != day;
       final same = prev != null && !newDay && prev['type'] == 'message' && m['type'] == 'message' && prev['author'] == m['author'];
       if (newDay) {
-        rows.add(Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Center(child: Pill(day, color: C.text3, soft: C.surface2)),
-        ));
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: Pill(day, color: C.text3, soft: C.surface2),
+            ),
+          ),
+        );
       }
-      rows.add(m['type'] == 'request'
-          ? _RequestCard(
-              r: m,
-              canAnswer: widget.canAnswer,
-              onAnswer: (st) => _answer(m, st),
-              onWithdraw: widget.parent && m['from_parent'] != false ? () => _withdraw(m) : null,
-            )
-          : _Bubble(m: m, mine: _mine(m), showWho: !same));
+      rows.add(
+        m['type'] == 'request'
+            ? _RequestCard(
+                r: m,
+                canAnswer: widget.canAnswer,
+                onAnswer: (st) => _answer(m, st),
+                onWithdraw: widget.parent && m['from_parent'] != false ? () => _withdraw(m) : null,
+              )
+            : _Bubble(m: m, mine: _mine(m), showWho: !same),
+      );
     }
 
-    return Column(children: [
-      Expanded(
-        child: items == null && error == null
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
-            : list.isEmpty
-                ? EmptyNote(widget.emptyText)
-                : ListView(
-                    reverse: true,
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                    children: rows.reversed.toList(),
+    return Column(
+      children: [
+        if (widget.parent && (all.isNotEmpty || query.isNotEmpty || requestsOnly))
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: search,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Search messages',
+                      prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: search.text.isEmpty ? null : IconButton(tooltip: 'Clear', icon: const Icon(Icons.close), onPressed: () => setState(search.clear)),
+                    ),
                   ),
-      ),
-      if (error != null) Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text(error!, style: const TextStyle(color: C.danger))),
-      if (widget.tools != null) Padding(padding: const EdgeInsets.fromLTRB(12, 2, 12, 0), child: Align(alignment: Alignment.centerLeft, child: widget.tools)),
-      if (widget.canSend)
-        SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(12, 4, 12, 10),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(
-              child: TextField(
-                controller: box,
-                minLines: 1,
-                maxLines: 5,
-                maxLength: 2000,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(hintText: 'Message', counterText: ''),
-                onChanged: (_) => setState(() {}),
-              ),
+                ),
+                const SizedBox(width: 8),
+                FilterChip(label: const Text('Requests'), selected: requestsOnly, onSelected: (v) => setState(() => requestsOnly = v)),
+              ],
             ),
-            const SizedBox(width: 8),
-            IconButton.filled(
-              tooltip: 'Send',
-              onPressed: box.text.trim().isEmpty ? null : _send,
-              style: IconButton.styleFrom(backgroundColor: C.brand, fixedSize: const Size(50, 50)),
-              icon: const Icon(Icons.send_rounded, size: 20),
-            ),
-          ]),
+          ),
+        Expanded(
+          child: items == null && error == null
+              ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+              : list.isEmpty
+              ? EmptyNote(query.isNotEmpty || requestsOnly ? 'No matching messages or requests.' : widget.emptyText)
+              : ListView(reverse: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), children: rows.reversed.toList()),
         ),
-    ]);
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Text(error!, style: const TextStyle(color: C.danger)),
+          ),
+        if (widget.tools != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+            child: Align(alignment: Alignment.centerLeft, child: widget.tools),
+          ),
+        if (widget.canSend)
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: box,
+                    minLines: 1,
+                    maxLines: 5,
+                    maxLength: 2000,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(hintText: 'Message', counterText: ''),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  tooltip: 'Send',
+                  onPressed: box.text.trim().isEmpty ? null : _send,
+                  style: IconButton.styleFrom(backgroundColor: C.brand, fixedSize: const Size(50, 50)),
+                  icon: const Icon(Icons.send_rounded, size: 20),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 

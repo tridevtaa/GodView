@@ -1,15 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import qrcode from "qrcode-generator";
-import { claimUpiPayment, parentUpiClaims, upiLink } from "../data/api.js";
+import { claimUpiPayment, parentUpiClaims } from "../data/api.js";
 import { rupees } from "../data/money.js";
 import { today } from "../data/dates.js";
+import { apps, providerLink, upiLink, upiReference } from "../data/upi.js";
 import Icon from "./Icon.jsx";
-
-const apps = [
-  ["Google Pay", "com.google.android.apps.nbu.paisa.user", "tez://upi/pay"],
-  ["PhonePe", "com.phonepe.app", "phonepe://pay"],
-  ["Paytm", "net.one97.paytm", "paytmmp://upi/pay"],
-];
 
 function UpiApps({ link }) {
   const android = /Android/i.test(navigator.userAgent);
@@ -20,18 +15,19 @@ function UpiApps({ link }) {
     <p className="row-sub">Scan with any UPI app on your phone.</p>
   </>;
 
-  const query = link.slice(link.indexOf("?"));
+  const launch = (app) => (event) => {
+    const request = link.replace(/([?&]tr=)[^&]+/, (_, prefix) => prefix + upiReference());
+    event.currentTarget.href = providerLink(request, android, app);
+  };
   return (
     <div className="upi-apps" role="group" aria-label="Choose a UPI app">
       <strong>Choose a UPI app</strong>
       <div className="upi-app-grid">
-        {apps.map(([name, packageId, scheme]) => (
-          <a key={name} className="btn btn-secondary"
-            href={android ? `intent://pay${query}#Intent;scheme=upi;package=${packageId};end` : scheme + query}>
-            {name}
+        {[...apps, null].map((app) => (
+          <a key={app?.[0] ?? "other"} className="btn btn-secondary" href={providerLink(link, android, app)} onClick={launch(app)}>
+            {app?.[0] ?? "Other UPI app"}
           </a>
         ))}
-        <a className="btn btn-secondary" href={link}>Other UPI app</a>
       </div>
       <p className="row-sub">Choose an app installed on your phone. After payment, return here and tap “I’ve paid”.</p>
       <details>
@@ -47,7 +43,22 @@ const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: 
 // A parent pays the school's UPI ID from their UPI app (on a phone it opens
 // with everything filled in; on a computer, a QR to scan), then gives the
 // 12-digit UTR so the school can find it and send the receipt.
-export function UpiPay({ child, due: balance }) {
+function CopyUpi({ address }) {
+  const [message, setMessage] = useState("");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(address.trim());
+      setMessage("UPI ID copied");
+    } catch { setMessage("Select the UPI ID above to copy it."); }
+  }
+  return <>
+    <button type="button" className="link-btn" onClick={copy}>Copy UPI ID</button>
+    <span role="status">{message}</span>
+    <p className="row-sub">If an app declines, check your bank first. If no money was debited, pay manually using the UPI ID above. Verify the recipient before paying.</p>
+  </>;
+}
+
+export function UpiPay({ child, due: balance, onRefresh }) {
   const [checking,setChecking]=useState(true);
   const [unavailable,setUnavailable]=useState(false);
   const [claims, setClaims] = useState([]);
@@ -55,7 +66,8 @@ export function UpiPay({ child, due: balance }) {
   const due = Math.max(0, balance - pending);
   const school = child.school;
   const [step, setStep] = useState("idle"); // idle | pay | utr | sent
-  const [amount, setAmount] = useState(() => String(Math.round(due)));
+  const [reference, setReference] = useState(upiReference);
+  const [amount, setAmount] = useState(() => String(Number(due.toFixed(2))));
   const [utr, setUtr] = useState("");
   const [paidOn, setPaidOn] = useState(today());
   const [busy, setBusy] = useState(false);
@@ -67,10 +79,10 @@ export function UpiPay({ child, due: balance }) {
   useEffect(() => {
     load();
   }, [load]);
-  useEffect(() => setAmount(String(Math.round(due))), [due]);
+  useEffect(() => setAmount(String(Number(due.toFixed(2)))), [due]);
 
   const n = Number(amount);
-  const link = n > 0 ? upiLink({ upiId: school.upi_id, name: school.upi_name || school.name, amount: n, note: `Fees ${child.name} ${child.admission_no ?? ""}`.trim() }) : "";
+  const link = n > 0 ? upiLink({ upiId: school.upi_id, name: school.upi_name || school.name, amount: n, merchantCode: school.upi_mcc, reference }) : "";
   const recent = claims.filter((c) => c.status === "pending" || Date.now() - new Date(c.created_at) < 14 * 864e5);
 
   async function send(e) {
@@ -104,7 +116,11 @@ export function UpiPay({ child, due: balance }) {
   if (due <= 0 && !recent.length) return null;
   return (
     <section className="pa-card">
-      {pending>0 && <p>Awaiting school verification. Avoid paying the pending amount again.</p>}
+      {pending > 0 && <div role="status">
+        <strong>{rupees(pending)} awaiting school verification</strong>
+        <p>Do not pay this amount again. The receipt appears after confirmation.</p>
+        <button type="button" className="link-btn" onClick={onRefresh ?? load}>Refresh payment status</button>
+      </div>}
       {recent.length > 0 && (
         <ul className="upi-status">
           {recent.map((c) => (
@@ -122,7 +138,7 @@ export function UpiPay({ child, due: balance }) {
       {due <= 0 ? null : step === "idle" || step === "sent" ? (
         <div className="upi-pay-row">
           {step === "sent" && <span className="row-sub">Sent. The school will confirm it and your receipt will appear here.</span>}
-          <button type="button" className="btn btn-primary" onClick={() => setStep("pay")}>
+          <button type="button" className="btn btn-primary" onClick={() => { setReference(upiReference()); setStep("pay"); }}>
             Pay {rupees(due)} by UPI
           </button>
         </div>
@@ -133,11 +149,17 @@ export function UpiPay({ child, due: balance }) {
               <label className="upi-amount">
                 <span>Amount</span>
                 <span className="upi-amount-box">
-                  ₹<input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))} aria-label="Amount in rupees" />
+                  ₹<input inputMode="decimal" value={amount} onChange={(e) => {
+                    if (/^\d{0,9}(?:\.\d{0,2})?$/.test(e.target.value)) {
+                      setAmount(e.target.value);
+                      setReference(upiReference());
+                    }
+                  }} aria-label="Amount in rupees" />
                 </span>
               </label>
               <p className="row-sub">To {school.upi_name || school.name} · {school.upi_id}</p>
               {n > 0 && <UpiApps link={link} />}
+              <CopyUpi address={school.upi_id} />
               <div className="upi-foot">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStep("idle")}>
                   Cancel
@@ -158,7 +180,7 @@ export function UpiPay({ child, due: balance }) {
               </label>
               {error && <p className="field-error">{error}</p>}
               <div className="upi-foot">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStep("pay")}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setReference(upiReference()); setStep("pay"); }}>
                   <Icon name="arrowLeft" /> Back
                 </button>
                 <button className="btn btn-primary btn-sm" disabled={busy || utr.length !== 12 || !(n > 0)}>

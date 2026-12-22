@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../data/widget_sync.dart';
+
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -41,6 +43,47 @@ String shortDay(String? iso, [String pattern = 'd MMM']) {
   return d == null ? '' : DateFormat(pattern, 'en_IN').format(d);
 }
 
+// Keep the three sources independent so one failed request doesn't hide the others.
+List<AgendaItem> parentAgenda({
+  required String today,
+  required List<DbRow> homework,
+  required List<DbRow> exams,
+  required List<DbRow> events,
+  required List<Notice> notices,
+  required void Function(String) open,
+}) {
+  final items = [
+    for (final h in homework)
+      if ('${h['due_date'] ?? ''}'.compareTo(today) >= 0)
+        AgendaItem(
+          date: '${h['due_date']}',
+          title: '${h['subject'] ?? ''}'.trim().isEmpty ? 'Assignment' : '${h['subject']}',
+          kind: 'Homework due',
+          color: C.warning,
+          onTap: () => open('homework'),
+        ),
+    for (final d in exams)
+      if ('${d['exam_date'] ?? ''}'.compareTo(today) >= 0)
+        AgendaItem(
+          date: '${d['exam_date']}',
+          title: '${d['subject'] ?? 'Exam'}',
+          kind: '${d['exam_name'] ?? ''}'.trim().isEmpty ? 'Exam' : '${d['exam_name']}',
+          color: C.danger,
+          onTap: () => open('datesheet'),
+        ),
+    for (final it in calendarItems(events, notices, parents: true))
+      if (!it.staffOnly && it.last.compareTo(today) >= 0)
+        AgendaItem(
+          date: it.start.compareTo(today) < 0 ? today : it.start,
+          title: it.title,
+          kind: calKinds[it.kind]?.$1 ?? 'Event',
+          color: calKinds[it.kind]?.$2 ?? C.brand,
+          onTap: () => open(it.kind == 'notice' ? 'notices' : 'calendar'),
+        ),
+  ];
+  return items..sort((a, b) => a.date.compareTo(b.date) != 0 ? a.date.compareTo(b.date) : a.title.compareTo(b.title));
+}
+
 class ParentHome extends StatelessWidget {
   const ParentHome({super.key});
 
@@ -65,7 +108,7 @@ class _HomeBodyState extends State<_HomeBody> {
   List<DbRow>? days;
   List<Notice>? notices;
   List<DbRow>? exams;
-  List<CalItem>? calendar;
+  List<DbRow>? calendar;
   List<DbRow>? results;
   List<DbRow>? timetable;
   bool get feesFailed => failed.contains('fees') && dues == null;
@@ -100,9 +143,9 @@ class _HomeBodyState extends State<_HomeBody> {
       read('fees', studentLedger(child.schoolId, child.id), (r) => dues = r.$1),
       read('homework', childHomework(child.id), (r) => homework = r),
       read('attendance', attendanceMonth(child.id, localDay()), (r) => days = r),
-      read('notices', listNotices(child.schoolId), (r) => notices = r),
+      read('notices', listNotices(child.schoolId), (r) => notices = r.where((n) => n.forParents).toList()),
       read('exams', childDatesheet(child.id), (r) => exams = r),
-      read('calendar', loadCalendar(child.schoolId), (r) => calendar = r),
+      read('calendar', schoolCalendar(child.schoolId), (r) => calendar = r),
       read('results', child.sessionId == null ? Future.value(<DbRow>[]) : studentResults(child.id, child.sessionId!), (r) => results = r),
       read('timetable', childTimetable(child.id), (r) => timetable = r),
     ]);
@@ -117,9 +160,9 @@ class _HomeBodyState extends State<_HomeBody> {
     final list = days ?? const <DbRow>[];
     final here = list.where((d) => d['status'] == 'present' || d['status'] == 'late').length;
     final fees = dues == null ? null : FeeView(dues!, today);
-    final next = ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()
-          ..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}')))
-        .firstOrNull;
+    final next =
+        ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}')))
+            .firstOrNull;
     WidgetSync.save(
       title: child.name,
       ringLabel: 'Present this month',
@@ -160,13 +203,13 @@ class _HomeBodyState extends State<_HomeBody> {
       exam: latest.key,
       average: (got / outOf).toDouble(),
       sub: '${_n(got)} of ${_n(outOf)} · ${plural(latest.value.length, 'subject')}',
-      rows: [for (final r in latest.value) ScoreRow('${r['subject']}', ((r['marks'] as num) / (r['max_marks'] as num)).toDouble())]..sort((a, b) => b.share.compareTo(a.share)),
+      rows: [for (final r in latest.value) ScoreRow('${r['subject']}', ((r['marks'] as num) / (r['max_marks'] as num)).toDouble())]
+        ..sort((a, b) => b.share.compareTo(a.share)),
       onMore: () => ParentShell.goTo(context, 'results'),
     );
   }
 
   static String _n(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
-
 
   // What's new for this child, newest kinds first; the strip over the film.
   List<AlertItem> _alerts(ParentState st, DbRow? next, String today) {
@@ -174,13 +217,29 @@ class _HomeBodyState extends State<_HomeBody> {
     final fees = dues == null ? null : FeeView(dues!, today);
     final out = <AlertItem>[
       if (st.count('inbox') > 0)
-        AlertItem(pic: 'speech-balloon', bold: st.count('inbox') == 1 ? '1 new message' : '${st.count('inbox')} new messages', rest: ' from school', onTap: () => go('messages')),
+        AlertItem(
+          pic: 'speech-balloon',
+          bold: st.count('inbox') == 1 ? '1 new message' : '${st.count('inbox')} new messages',
+          rest: ' from school',
+          onTap: () => go('messages'),
+        ),
       if (fees != null && fees.overdue) AlertItem(pic: 'datesheet', bold: 'Fees overdue: ', rest: '${rupees(fees.dueTotal)} to pay', urgent: true, onTap: () => go('fees')),
       if (next != null && DateTime.parse('${next['exam_date']}').difference(DateTime.parse(today)).inDays <= 2)
-        AlertItem(pic: 'datesheet', bold: '${next['subject']} exam ', rest: _inDays('${next['exam_date']}', today).toLowerCase(), urgent: true, onTap: () => openDatesheet(context, st)),
+        AlertItem(
+          pic: 'datesheet',
+          bold: '${next['subject']} exam ',
+          rest: _inDays('${next['exam_date']}', today).toLowerCase(),
+          urgent: true,
+          onTap: () => openDatesheet(context, st),
+        ),
       if (st.count('results') > 0) AlertItem(pic: 'results', bold: 'New results', rest: ' for ${child.first}', onTap: () => go('results')),
       if (st.count('homework') > 0)
-        AlertItem(pic: 'books', bold: st.count('homework') == 1 ? '1 new homework' : '${st.count('homework')} new homework', rest: ' for ${child.first}', onTap: () => go('homework')),
+        AlertItem(
+          pic: 'books',
+          bold: st.count('homework') == 1 ? '1 new homework' : '${st.count('homework')} new homework',
+          rest: ' for ${child.first}',
+          onTap: () => go('homework'),
+        ),
       if (st.count('notices') > 0)
         AlertItem(pic: 'loudspeaker', bold: st.count('notices') == 1 ? '1 new notice' : '${st.count('notices')} new notices', onTap: () => openNotices(context, st)),
       if (st.count('datesheet') > 0) AlertItem(pic: 'datesheet', bold: 'Datesheet updated', rest: ': see the exams', onTap: () => openDatesheet(context, st)),
@@ -226,7 +285,11 @@ class _HomeBodyState extends State<_HomeBody> {
       headline: m == null ? '' : 'Present ${m.here} of ${plural(m.marked, 'day')}',
       note: 'This month',
       days: [for (final d in list ?? const <DbRow>[]) '${d['status']}'],
-      onMore: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days))),
+      onMore: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ChildAttendance(child: child, days: days),
+        ),
+      ),
     );
   }
 
@@ -239,7 +302,9 @@ class _HomeBodyState extends State<_HomeBody> {
   Widget build(BuildContext context) {
     final st = ParentScope.of(context);
     final today = localDay();
-    final next = ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}'))).firstOrNull;
+    final next =
+        ((exams ?? const <DbRow>[]).where((d) => '${d['exam_date']}'.compareTo(today) >= 0).toList()..sort((a, b) => '${a['exam_date']}'.compareTo('${b['exam_date']}')))
+            .firstOrNull;
     final phone = child.schoolPhone;
 
     return HeroHome(
@@ -251,60 +316,69 @@ class _HomeBodyState extends State<_HomeBody> {
       alerts: _alerts(st, next, today),
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, failed: failed, homework: homework, days: days),
       children: [
-        if (failed.isNotEmpty)
-          ErrorNote('Couldn’t refresh ${failed.join(', ')}. Some details may be out of date.', onRetry: _load),
+        if (failed.isNotEmpty) ErrorNote('Couldn’t refresh ${failed.join(', ')}. Some details may be out of date.', onRetry: _load),
         if (results != null || !failed.contains('results')) RingsCard(rings: _rings()),
         if (days != null || !failed.contains('attendance')) _attendance(),
-        if (timetable != null || !failed.contains('timetable')) PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
-        if ((exams != null || !failed.contains('exams')) && (calendar != null || !failed.contains('calendar'))) AgendaCard(
-          items: exams == null || calendar == null
-              ? null
-              : ([
-                  for (final d in exams!.where((d) => '${d['exam_date']}'.compareTo(today) >= 0))
-                    AgendaItem(
-                      date: '${d['exam_date']}',
-                      title: '${d['subject']}',
-                      kind: '${d['exam_name'] ?? ''}'.trim().isEmpty ? 'Exam' : '${d['exam_name']}',
-                      color: C.danger,
-                      onTap: () => openDatesheet(context, st),
-                    ),
-                  for (final it in calendar!.where((it) => it.last.compareTo(today) >= 0))
-                    AgendaItem(
-                      date: it.start.compareTo(today) < 0 ? today : it.start,
-                      title: it.title,
-                      kind: calKinds[it.kind]?.$1 ?? 'Event',
-                      color: calKinds[it.kind]?.$2 ?? C.brand,
-                      onTap: () => openCalendar(context, st),
-                    ),
-                ]..sort((a, b) => a.date.compareTo(b.date))),
+        if (timetable != null || !failed.contains('timetable'))
+          PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
+        AgendaCard(
+          items: parentAgenda(
+            today: today,
+            homework: homework ?? const [],
+            exams: exams ?? const [],
+            events: calendar ?? const [],
+            notices: notices ?? const [],
+            open: (section) {
+              switch (section) {
+                case 'homework':
+                  ParentShell.goTo(context, 'homework');
+                case 'datesheet':
+                  openDatesheet(context, st);
+                case 'notices':
+                  openNotices(context, st);
+                default:
+                  openCalendar(context, st);
+              }
+            },
+          ),
+          expandable: true,
           badge: st.count('datesheet'),
           onMore: () => openCalendar(context, st),
         ),
         if (results != null || !failed.contains('results')) _results(),
-        if (notices != null || !failed.contains('notices')) NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
+        if (notices != null || !failed.contains('notices'))
+          NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
         if (phone != null)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Tile(
               onTap: () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}')),
               padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-              child: Row(children: [
-                const PicBadge('telephone'),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Call school', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-                    const SizedBox(height: 2),
-                    Text(phone, style: const TextStyle(fontSize: 13, color: C.text3)),
-                  ]),
-                ),
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [accent.value.light, C.brand])),
-                  child: const Icon(Icons.call_rounded, color: Colors.white, size: 20),
-                ),
-              ]),
+              child: Row(
+                children: [
+                  const PicBadge('telephone'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Call school', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
+                        const SizedBox(height: 2),
+                        Text(phone, style: const TextStyle(fontSize: 13, color: C.text3)),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(colors: [accent.value.light, C.brand]),
+                    ),
+                    child: const Icon(Icons.call_rounded, color: Colors.white, size: 20),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
@@ -336,6 +410,7 @@ class _ChildCard extends StatelessWidget {
     final dueSoon = toDo.where((h) => h['due_date'] == today || h['due_date'] == tomorrow).length;
     final due = fees != null && fees.dueTotal > 0;
     final next = fees?.next;
+    final canPay = due && !failed.contains('fees') && '${child.school['upi_id'] ?? ''}'.trim().isNotEmpty;
     final day = DateFormat('EEE, d MMM', 'en_IN').format(DateTime.now());
     final (markText, markDot) = switch (mark) {
       null => (failed.contains('attendance') ? 'Unavailable' : 'Loading…', const Color(0x80FFFFFF)),
@@ -347,79 +422,143 @@ class _ChildCard extends StatelessWidget {
     };
 
     return IndigoCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (kids.length > 1)
-          SizedBox(
-            height: 34,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              for (final k in kids) _KidChip(kid: k, on: k.id == child.id, badge: k.id == child.id ? 0 : st.total(k.id), onTap: () => st.pick(k.id)),
-            ]),
-          )
-        else
-          Row(children: [
-            Expanded(child: Text(greeting(), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600))),
-            Text(day, style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500)),
-          ]),
-        const SizedBox(height: 16),
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.all(2),
-            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5)),
-            child: Photo(student: child.student, size: 52),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(child.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
-              const SizedBox(height: 2),
-              Text(
-                [st.classText(child), if (child.student.admissionNo != null) '#${child.student.admissionNo}'].where((x) => x.isNotEmpty).join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xEBFFFFFF), fontSize: 13),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (kids.length > 1)
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [for (final k in kids) _KidChip(kid: k, on: k.id == child.id, badge: k.id == child.id ? 0 : st.total(k.id), onTap: () => st.pick(k.id))],
               ),
-              if (mark != null) ...[
-                const SizedBox(height: 6),
-                Row(children: [
-                  Container(width: 7, height: 7, decoration: BoxDecoration(color: markDot, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Text(markText, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                ]),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    greeting(),
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Text(
+                  day,
+                  style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500),
+                ),
               ],
-            ]),
+            ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1.5),
+                ),
+                child: Photo(student: child.student, size: 52),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      child.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.3),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [st.classText(child), if (child.student.admissionNo != null) '#${child.student.admissionNo}'].where((x) => x.isNotEmpty).join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xEBFFFFFF), fontSize: 13),
+                    ),
+                    if (mark != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(color: markDot, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            markText,
+                            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ]),
-        if (feesFailed) const Text('Fees unavailable', style: TextStyle(color: Colors.white)),
-        if (!feesFailed) ...[
-          const SizedBox(height: 18),
-          BigStat(
-            label: fees == null ? 'Fees' : (due ? (fees.overdue ? 'Fees overdue' : 'Fees due now') : 'Fees due now'),
-            value: fees?.dueTotal,
-            format: rupees,
-            sub: fees == null ? '' : (next != null ? 'Next ${rupees(next.balance)} on ${shortDay(next.dueDate)}' : (due ? '' : 'All paid')),
-            onTap: () => ParentShell.goTo(context, 'fees'),
+          if (feesFailed) const Text('Fees unavailable', style: TextStyle(color: Colors.white)),
+          if (!feesFailed) ...[
+            const SizedBox(height: 18),
+            BigStat(
+              label: fees == null ? 'Fees' : (due ? (fees.overdue ? 'Fees overdue' : 'Fees due now') : 'Fees due now'),
+              value: fees?.dueTotal,
+              format: rupees,
+              trailing: canPay
+                  ? FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: C.brand),
+                      onPressed: () => ParentShell.goTo(context, 'fees'),
+                      child: const Text('Pay fees'),
+                    )
+                  : null,
+              sub: fees == null ? '' : (next != null ? 'Next ${rupees(next.balance)} on ${shortDay(next.dueDate)}' : (due ? '' : 'All paid')),
+              onTap: () => ParentShell.goTo(context, 'fees'),
+            ),
+            if (canPay && next != null) Text('Next ${rupees(next.balance)} on ${shortDay(next.dueDate)}', style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              if (days != null || !failed.contains('attendance'))
+                Expanded(
+                  child: MiniStat(
+                    label: 'Attendance',
+                    value: days == null ? null : (marked.isEmpty ? 0 : (present * 100 / marked.length).round()),
+                    format: (v) => marked.isEmpty ? '–' : '$v%',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ChildAttendance(child: child, days: days),
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              if (homework != null || !failed.contains('homework'))
+                Expanded(
+                  child: MiniStat(
+                    label: 'Homework',
+                    value: homework == null ? null : toDo.length,
+                    format: count,
+                    alert: dueSoon > 0 || st.count('homework') > 0,
+                    onTap: () => ParentShell.goTo(context, 'homework'),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: MiniStat(
+                  label: 'Messages',
+                  value: st.count('inbox'),
+                  format: (v) => v == 0 ? 'None new' : '$v new',
+                  alert: st.count('inbox') > 0,
+                  onTap: () => ParentShell.goTo(context, 'messages'),
+                ),
+              ),
+            ],
           ),
         ],
-        const SizedBox(height: 16),
-        Row(children: [
-          if (days != null || !failed.contains('attendance')) Expanded(
-            child: MiniStat(
-              label: 'Attendance',
-              value: days == null ? null : (marked.isEmpty ? 0 : (present * 100 / marked.length).round()),
-              format: (v) => marked.isEmpty ? '–' : '$v%',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days))),
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (homework != null || !failed.contains('homework')) Expanded(
-            child: MiniStat(label: 'Homework', value: homework == null ? null : toDo.length, format: count, alert: dueSoon > 0 || st.count('homework') > 0, onTap: () => ParentShell.goTo(context, 'homework')),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: MiniStat(label: 'Messages', value: st.count('inbox'), format: (v) => v == 0 ? 'None new' : '$v new', alert: st.count('inbox') > 0, onTap: () => ParentShell.goTo(context, 'messages')),
-          ),
-        ]),
-      ]),
+      ),
     );
   }
 }
@@ -437,24 +576,35 @@ class _KidChip extends StatelessWidget {
     padding: const EdgeInsets.only(right: 8),
     child: Material(
       color: on ? Colors.white : Colors.white.withValues(alpha: 0.1),
-      shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: on ? 1 : 0.18))),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: on ? 1 : 0.18)),
+      ),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(3, 3, 12, 3),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Photo(student: kid.student, size: 26),
-            const SizedBox(width: 7),
-            Text(kid.first, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? C.brand : Colors.white)),
-            if (badge > 0)
-              Container(
-                margin: const EdgeInsets.only(left: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(color: C.danger, borderRadius: BorderRadius.circular(999)),
-                child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Photo(student: kid.student, size: 26),
+              const SizedBox(width: 7),
+              Text(
+                ParentScope.of(context).children!.where((c) => c.first == kid.first).length > 1 ? kid.name : kid.first,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: on ? C.brand : Colors.white),
               ),
-          ]),
+              if (badge > 0)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(color: C.danger, borderRadius: BorderRadius.circular(999)),
+                  child: Text(
+                    '$badge',
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     ),
@@ -465,70 +615,118 @@ class _KidChip extends StatelessWidget {
 // ------------------------------------------------------------ attendance ---
 
 // This month: a dot for each marked day, and the totals.
-class ChildAttendance extends StatelessWidget {
-  const ChildAttendance({super.key, required this.child, required this.days});
+int? attendanceRate(List<DbRow> days) {
+  if (days.isEmpty) return null;
+  final present = days.where((d) => d['status'] == 'present' || d['status'] == 'late').length;
+  return (100 * present / days.length).round();
+}
+
+class ChildAttendance extends StatefulWidget {
+  const ChildAttendance({super.key, required this.child, this.days});
   final Child child;
   final List<DbRow>? days;
 
-  static const _colors = {'present': C.feePaid, 'late': C.feeDue, 'absent': C.feeOverdue, 'leave': Color(0xFFB9BCD0)};
+  @override
+  State<ChildAttendance> createState() => _ChildAttendanceState();
+}
+
+class _ChildAttendanceState extends State<ChildAttendance> {
+  final now = DateTime.now();
+  final months = <int, List<DbRow>>{};
+  final loading = <int>{};
+  int offset = 0;
+  bool absences = false;
+
+  DateTime month(int i) => DateTime(now.year, now.month - i);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.days != null) months[0] = widget.days!;
+    select(0);
+  }
+
+  void select(int i) {
+    offset = i;
+    for (final index in [i, i + 1]) {
+      if (!months.containsKey(index) && loading.add(index)) read(index);
+    }
+  }
+
+  Future<void> read(int i) async {
+    try {
+      final rows = await attendanceMonth(widget.child.id, localDay(month(i)));
+      months[i] = rows;
+    } catch (_) {
+      months.remove(i);
+    } finally {
+      if (mounted) setState(() => loading.remove(i));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final list = days ?? const <DbRow>[];
-    int n(String s) => list.where((d) => d['status'] == s).length;
-    final present = n('present') + n('late');
+    final list = months[offset];
+    final previous = months[offset + 1];
+    final pct = list == null ? null : attendanceRate(list);
+    final prev = previous == null ? null : attendanceRate(previous);
+    final missed = list?.where((d) => d['status'] == 'absent').length ?? 0;
+    final rows = (list ?? const <DbRow>[]).where((d) => !absences || d['status'] == 'absent').toList()..sort((a, b) => '${b['day']}'.compareTo('${a['day']}'));
     return Scaffold(
-      appBar: AppBar(title: Text('${child.first}’s attendance')),
-      body: list.isEmpty
-          ? const EmptyNote('No attendance this month yet. Each day shows here once the class teacher marks it.')
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Tile(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        DateFormat('MMMM yyyy', 'en_IN').format(DateTime.now()),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.text2),
-                      ),
-                      const SizedBox(height: 6),
-                      Text('Present $present of ${plural(list.length, 'day')}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                      Text(
-                        [if (n('absent') > 0) '${n('absent')} absent', if (n('late') > 0) '${n('late')} late', if (n('leave') > 0) '${n('leave')} on leave'].join(' · '),
-                        style: const TextStyle(color: C.text3),
-                      ),
-                    ],
-                  ),
+      appBar: AppBar(title: Text('${widget.child.first}’s attendance')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            children: [
+              IconButton(tooltip: 'Previous month', icon: const Icon(Icons.chevron_left), onPressed: () => setState(() => select(offset + 1))),
+              Expanded(
+                child: Text(
+                  DateFormat('MMMM yyyy', 'en_IN').format(month(offset)),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 12),
-                Tile(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < list.length; i++) ...[
-                        if (i > 0) const Divider(),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(color: _colors[list[i]['status']] ?? C.border, shape: BoxShape.circle),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(child: Text(shortDay('${list[i]['day']}', 'EEE, d MMM'))),
-                              Text(markText[list[i]['status']] ?? '${list[i]['status']}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+              ),
+              IconButton(tooltip: 'Next month', icon: const Icon(Icons.chevron_right), onPressed: offset == 0 ? null : () => setState(() => select(offset - 1))),
+            ],
+          ),
+          if (list == null)
+            loading.contains(offset) ? const LinearProgressIndicator() : ErrorNote('Couldn’t load attendance.', onRetry: () => setState(() => select(offset)))
+          else if (list.isEmpty)
+            const EmptyNote('No attendance recorded this month.')
+          else ...[
+            Tile(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$pct% present', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                  Text('${list.length} days marked · $missed absent · ${list.where((d) => d['status'] == 'leave').length} on leave'),
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(value: pct! / 100, color: C.brand),
+                  const SizedBox(height: 8),
+                  if (prev != null) Text('${DateFormat('MMMM', 'en_IN').format(month(offset + 1))} · $prev% present'),
+                  if (previous == null && !loading.contains(offset + 1))
+                    TextButton(onPressed: () => setState(() => select(offset)), child: const Text('Retry previous month')),
+                  const Text('Late arrivals count as present.', style: TextStyle(color: C.text3, fontSize: 12)),
+                ],
+              ),
             ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(label: Text('Absences only ($missed)'), selected: absences, onSelected: (v) => setState(() => absences = v)),
+            ),
+            if (rows.isEmpty) const EmptyNote('No absences this month.'),
+            for (final row in rows)
+              ListTile(
+                title: Text(shortDay('${row['day']}', 'EEE, d MMM')),
+                trailing: Text(
+                  markText[row['status']] ?? '${row['status']}',
+                  style: TextStyle(color: row['status'] == 'absent' ? C.danger : C.text, fontWeight: FontWeight.w600),
+                ),
+              ),
+          ],
+        ],
+      ),
     );
   }
 }

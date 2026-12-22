@@ -1063,22 +1063,16 @@ export async function paymentsSince(schoolId, day) {
 // confirms it against the bank (supabase/migrations/20261227000000_upi_pay.sql).
 
 // Owner only. Empty clears it (parents then see "Pay at the school office").
-export async function setSchoolUpi(schoolId, upiId, upiName) {
+export async function setSchoolUpi(schoolId, upiId, upiName, merchantCode) {
   return must(
     await supabase
       .from("schools")
-      .update({ upi_id: upiId?.trim() || null, upi_name: upiName?.trim() || null })
+      .update({ upi_id: upiId?.trim() || null, upi_name: upiName?.trim() || null,
+        ...(merchantCode === undefined ? {} : { upi_mcc: upiId?.trim() && merchantCode ? merchantCode : null }) })
       .eq("id", schoolId)
-      .select("id, upi_id, upi_name")
+      .select(merchantCode === undefined ? "id, upi_id, upi_name" : "id, upi_id, upi_name, upi_mcc")
       .single()
   );
-}
-
-// The upi:// link a UPI app opens with everything filled in. tn: a short
-// note the school sees on its statement.
-export function upiLink({ upiId, name, amount, note }) {
-  const q = new URLSearchParams({ pa: upiId, pn: (name || "School").slice(0, 50), am: Number(amount).toFixed(2), cu: "INR", tn: (note || "School fees").slice(0, 50) });
-  return `upi://pay?${q.toString().replace(/\+/g, "%20")}`;
 }
 
 // Waiting for the fees team, oldest first.
@@ -1688,9 +1682,14 @@ export async function parentFamily() {
       .order("name")
   );
   const schoolIds = [...new Set(kids.map((k) => k.school_id))];
-  const schools = schoolIds.length
-    ? must(await supabase.from("schools").select("id, name, short_name, logo_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng").in("id", schoolIds))
-    : [];
+  const fields = "id, name, short_name, logo_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng";
+  let schools = [];
+  if (schoolIds.length) {
+    const read = (columns) => supabase.from("schools").select(columns).in("id", schoolIds);
+    const result = await read(fields + ", upi_mcc");
+    const legacy = result.error?.code === "42703" && result.error.message.includes("upi_mcc");
+    schools = must(legacy ? await read(fields) : result);
+  }
   const bySchool = new Map(schools.map((s) => [s.id, s]));
   const children = kids.map((k) => {
     // The newest session they're enrolled in.
@@ -1972,8 +1971,13 @@ const monthAsk = new Map();
 export function attendanceMonth(studentId, day) {
   const key = `${studentId}:${day}`;
   if (!monthAsk.has(key)) {
-    monthAsk.set(key, attendanceMonthFresh(studentId, day));
-    setTimeout(() => monthAsk.delete(key), 15000);
+    const request = attendanceMonthFresh(studentId, day);
+    monthAsk.set(key, request);
+    const clear = () => {
+      if (monthAsk.get(key) === request) monthAsk.delete(key);
+    };
+    request.catch(clear);
+    setTimeout(clear, 15000);
   }
   return monthAsk.get(key);
 }

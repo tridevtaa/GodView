@@ -17,6 +17,7 @@ const native = () => Capacitor.isNativePlatform();
 
 // The native plugin has no "give me the current token" getter, so the last
 // one we registered is kept here to drop the right row on disablePush().
+const PUSH_OFF = "godview-push-off";
 const NATIVE_TOKEN_KEY = "godview-native-push-token";
 
 // "on", "off", "blocked" (said no in the browser), "install" (iPhone, not
@@ -24,7 +25,7 @@ const NATIVE_TOKEN_KEY = "godview-native-push-token";
 export async function pushStatus() {
   if (native()) {
     const { receive } = await PushNotifications.checkPermissions();
-    return receive === "granted" ? "on" : receive === "denied" ? "blocked" : "off";
+    return receive === "granted" ? (localStorage.getItem(NATIVE_TOKEN_KEY) && !localStorage.getItem(PUSH_OFF) ? "on" : "off") : receive === "denied" ? "blocked" : "off";
   }
   if (isIOS() && !isStandalone()) return "install";
   if (!supported()) return "unsupported";
@@ -52,8 +53,9 @@ function registerNativeToken() {
   return new Promise((resolve, reject) => {
     PushNotifications.addListener("registration", async (token) => {
       try {
+        const { error } = await supabase.rpc("save_native_push_token", { p_token: token.value, p_platform: Capacitor.getPlatform() });
+        if (error) throw error;
         localStorage.setItem(NATIVE_TOKEN_KEY, token.value);
-        await supabase.rpc("save_native_push_token", { p_token: token.value, p_platform: Capacitor.getPlatform() });
         resolve();
       } catch (e) {
         reject(e);
@@ -70,6 +72,7 @@ export async function enablePush() {
   if (native()) {
     if ((await PushNotifications.requestPermissions()).receive !== "granted") return pushStatus();
     await registerNativeToken();
+    localStorage.removeItem(PUSH_OFF);
     return "on";
   }
   if ((await Notification.requestPermission()) !== "granted") return pushStatus();
@@ -84,18 +87,21 @@ export async function enablePush() {
   return "on";
 }
 
-export async function disablePush() {
+export async function disablePush(optOut = false) {
   if (native()) {
     const token = localStorage.getItem(NATIVE_TOKEN_KEY);
     if (!token) return;
-    await supabase.rpc("drop_push_subscription", { p_endpoint: token });
+    const { error } = await supabase.rpc("drop_push_subscription", { p_endpoint: token });
+    if (error) throw error;
+    if (optOut) localStorage.setItem(PUSH_OFF, "1");
     localStorage.removeItem(NATIVE_TOKEN_KEY);
     return;
   }
   const reg = supported() && (await navigator.serviceWorker.getRegistration());
   const sub = await reg?.pushManager.getSubscription();
   if (!sub) return;
-  await supabase.rpc("drop_push_subscription", { p_endpoint: sub.endpoint });
+  const { error } = await supabase.rpc("drop_push_subscription", { p_endpoint: sub.endpoint });
+  if (error && optOut) throw error;
   await sub.unsubscribe();
 }
 
@@ -103,7 +109,7 @@ export async function disablePush() {
 // the subscription/token was renewed.
 export async function syncPush() {
   if (native()) {
-    if ((await PushNotifications.checkPermissions()).receive === "granted") await registerNativeToken().catch(() => {});
+    if (!localStorage.getItem(PUSH_OFF) && (await PushNotifications.checkPermissions()).receive === "granted") await registerNativeToken().catch(() => {});
     return;
   }
   if (!supported() || Notification.permission !== "granted") return;
@@ -122,7 +128,7 @@ const target = (params) =>
   params.get("thread")
     ? { thread: params.get("thread") }
     : params.get("notice")
-    ? { notice: params.get("notice") }
+    ? { notice: params.get("notice"), child: params.get("child") }
     : params.get("go")
     ? { go: params.get("go"), child: params.get("child") }
     : null;

@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
 import { paymentsSince } from "../data/api.js";
-import { peek, swr } from "../data/cache.js";
+import { useFeeSnapshot } from "../data/useFeeSnapshot.js";
 import { rupees, rupeesShort } from "../data/money.js";
 import { localDay as iso } from "../data/dates.js";
 
@@ -33,17 +33,15 @@ function compare(cur, prev, { fmt = n, than }) {
 }
 
 // Fees collected so far this month, against last month by the same day.
-export function useFeeTrend(schoolId, enabled) {
+export function useFeeTrend(schoolId, enabled, feesAt) {
   const now = new Date();
   const from = iso(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-  const key = `fee-trend:${schoolId}:${from}`;
-  const [rows, setRows] = useState(() => peek(key) ?? null);
-  useEffect(() => {
-    if (!enabled) return;
-    swr(key, () => paymentsSince(schoolId, from), setRows, { persist: true, maxAge: 120000 }).catch(() => setRows([]));
-  }, [enabled, key, schoolId, from]);
+  const loadTrend = useCallback(() => paymentsSince(schoolId, from), [schoolId, from]);
+  const snapshot = useFeeSnapshot(enabled ? schoolId : null, feesAt, loadTrend);
   if (!enabled) return null;
-  if (rows === null) return { loading: true };
+  if (!snapshot) return { loading: true };
+  if (snapshot.failed) return { failed: true };
+  const rows = snapshot.value;
 
   const y = now.getFullYear();
   const m = now.getMonth();

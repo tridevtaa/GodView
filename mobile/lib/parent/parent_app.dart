@@ -1,12 +1,13 @@
 import 'dart:async';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'package:flutter/material.dart';
+
 import '../widgets/ph.dart';
 
 import '../push.dart' as push;
-import '../data/format.dart';
 import '../data/widget_sync.dart';
-import '../data/models.dart' show DbRow;
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kept_nav.dart';
@@ -58,7 +59,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       state.load();
-      push.Push.start(onOpen: _open, onShown: _shown);
+      _registration = _startPush(state.me);
       widgetTaps = WidgetSync.listen(_open);
     });
     // The red counts: every minute, and when the app comes back.
@@ -79,6 +80,28 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Future<void>? _registration;
+
+  Future<void> _startPush(String account) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted && prefs.getBool('godview.push.off.$account') != true) {
+      await push.Push.start(onOpen: _open, onShown: _shown);
+    }
+  }
+
+  Future<void> togglePush(bool enabled, String account) async {
+    final prefs = await SharedPreferences.getInstance();
+    await _registration;
+    if (!mounted) return;
+    if (enabled) {
+      await push.Push.start(onOpen: _open, onShown: _shown);
+      if (!await push.Push.registered()) throw StateError('Not registered');
+    } else {
+      await push.Push.unsubscribe();
+    }
+    await prefs.setBool('godview.push.off.$account', !enabled);
+  }
+
   void go(String k) {
     Navigator.of(context).popUntil((r) => r.isFirst);
     _nav.currentState?.popUntil((r) => r.isFirst);
@@ -97,17 +120,24 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
 
   StreamSubscription<Uri?>? widgetTaps;
 
+  push.PushTarget? pendingTarget;
+
   void _open(push.PushTarget to) {
+    if (state.children == null) {
+      pendingTarget = to;
+      return;
+    }
     if (!mounted) return;
+    final target = to.thread ?? to.child;
+    if (target != null && state.children != null && !state.children!.any((c) => c.id == target)) return;
+    if (target != null) state.pick(target);
     if (to.thread != null) {
-      state.pick(to.thread!);
       return go('messages');
     }
     if (to.notice != null) {
       go('home');
       return openNotices(context, state);
     }
-    if (to.child != null) state.pick(to.child!);
     switch (to.go) {
       case 'datesheet':
         go('home');
@@ -126,10 +156,7 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
         go('home');
         final child = state.child;
         if (child == null) return;
-        void show(List<DbRow> days) {
-          if (mounted) _nav.currentState?.push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child, days: days)));
-        }
-        attendanceMonth(child.id, localDay()).then(show, onError: (_) => show(const []));
+        _nav.currentState?.push(MaterialPageRoute(builder: (_) => ChildAttendance(child: child)));
         return;
     }
     go(switch (to.go) {
@@ -190,6 +217,13 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
         ),
       );
     }
+    final pending = pendingTarget;
+    if (pending != null) {
+      pendingTarget = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _open(pending);
+      });
+    }
     final tab = _tabs.indexWhere((t) => t.$1 == key);
     final bottom = MediaQuery.paddingOf(context).bottom;
     return PopScope(
@@ -241,7 +275,9 @@ class _NotLinked extends StatelessWidget {
 
 // The parent's menu: their number, Change password, Log out.
 void showParentAccount(BuildContext context, ParentState st) {
+  final shell = context.findAncestorStateOfType<_ParentShellState>();
   showModalBottomSheet<void>(
+    isScrollControlled: true,
     useRootNavigator: true,
     context: context,
     showDragHandle: true,
@@ -265,6 +301,18 @@ void showParentAccount(BuildContext context, ParentState st) {
             onTap: () {
               Navigator.of(sheet).pop();
               openProfile(context, st);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.notifications_outlined),
+            title: const Text('Notification preferences'),
+            onTap: () {
+              Navigator.of(sheet).pop();
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => _Notifications(st: st, shell: shell),
+                ),
+              );
             },
           ),
           ListTile(
@@ -369,7 +417,10 @@ class _ParentSignInState extends State<ParentSignIn> {
               decoration: const InputDecoration(
                 labelText: 'Mobile number',
                 counterText: '',
-                prefixIcon: Padding(padding: EdgeInsets.only(left: 18, right: 6), child: Text('+91', style: TextStyle(fontSize: 16, color: C.text2))),
+                prefixIcon: Padding(
+                  padding: EdgeInsets.only(left: 18, right: 6),
+                  child: Text('+91', style: TextStyle(fontSize: 16, color: C.text2)),
+                ),
                 prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
               ),
               onChanged: (_) => setState(() {}),
@@ -463,7 +514,10 @@ class _SetPasswordState extends State<SetPassword> {
               ? [
                   const Icon(Icons.check_circle_rounded, color: C.success, size: 44),
                   const SizedBox(height: 12),
-                  Text(req ? 'All set. Use this password next time you log in.' : 'Password changed. Use your new password next time you log in.', style: const TextStyle(fontSize: 16, height: 1.4)),
+                  Text(
+                    req ? 'All set. Use this password next time you log in.' : 'Password changed. Use your new password next time you log in.',
+                    style: const TextStyle(fontSize: 16, height: 1.4),
+                  ),
                   const SizedBox(height: 24),
                   FilledButton(onPressed: widget.onDone, child: Text(req ? 'Continue' : 'Done')),
                 ]
@@ -471,7 +525,9 @@ class _SetPasswordState extends State<SetPassword> {
                   if (req) const Text('Set your password', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
                   if (req) const SizedBox(height: 8),
                   Text(
-                    req ? 'You logged in with a one-time code from the school. Choose your own password to keep your child’s details safe.' : 'After this, only the new password works.',
+                    req
+                        ? 'You logged in with a one-time code from the school. Choose your own password to keep your child’s details safe.'
+                        : 'After this, only the new password works.',
                     style: const TextStyle(color: C.text3, height: 1.4),
                   ),
                   const SizedBox(height: 22),
@@ -494,6 +550,79 @@ class _SetPasswordState extends State<SetPassword> {
                   FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save password')),
                 ],
         ),
+      ),
+    );
+  }
+}
+
+class _Notifications extends StatefulWidget {
+  const _Notifications({required this.st, required this.shell});
+  final ParentState st;
+  final _ParentShellState? shell;
+  @override
+  State<_Notifications> createState() => _NotificationsState();
+}
+
+class _NotificationsState extends State<_Notifications> {
+  bool? enabled;
+  bool busy = false;
+  String? error;
+  @override
+  void initState() {
+    super.initState();
+    push.Push.registered().then(
+      (v) {
+        if (mounted) setState(() => enabled = v);
+      },
+      onError: (_) {
+        if (mounted) setState(() => enabled = false);
+      },
+    );
+  }
+
+  Future<void> change(String section, bool value) async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      if (section == 'push') {
+        await widget.shell!.togglePush(value, widget.st.me);
+        enabled = value;
+      } else {
+        await widget.st.setBadge(section, value);
+      }
+    } catch (_) {
+      error = section == 'push' ? 'Couldn’t update notifications. Check device permissions and your connection.' : 'Couldn’t save preferences.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const options = {'inbox': 'Messages and requests', 'fees': 'Fees', 'homework': 'Homework', 'results': 'Results', 'datesheet': 'Exams', 'notices': 'Notices'};
+    return Scaffold(
+      appBar: AppBar(title: const Text('Notification preferences')),
+      body: ListView(
+        children: [
+          if (push.Push.available && widget.shell != null)
+            SwitchListTile(
+              title: const Text('Push notifications'),
+              subtitle: const Text('For this account on this phone'),
+              value: enabled ?? false,
+              onChanged: busy || enabled == null ? null : (v) => change('push', v),
+            )
+          else
+            const ListTile(title: Text('Push notifications unavailable on this device')),
+          if (error != null)
+            ListTile(
+              title: Text(error!, style: const TextStyle(color: C.danger)),
+            ),
+          const Divider(),
+          const ListTile(title: Text('Unread badges'), subtitle: Text('Choose which counts appear in the app for all your children. This does not change push delivery.')),
+          for (final e in options.entries) SwitchListTile(title: Text(e.value), value: !widget.st.muted.contains(e.key), onChanged: busy ? null : (v) => change(e.key, v)),
+        ],
       ),
     );
   }

@@ -26,7 +26,11 @@ class _UpiSettingTileState extends State<UpiSettingTile> {
     return Tile(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: ListTile(
-        leading: CircleAvatar(radius: 18, backgroundColor: C.brandSoft, child: Icon(Icons.currency_rupee_rounded, size: 19, color: C.brand)),
+        leading: CircleAvatar(
+          radius: 18,
+          backgroundColor: C.brandSoft,
+          child: Icon(Icons.currency_rupee_rounded, size: 19, color: C.brand),
+        ),
         title: Text(upi ?? 'Set up UPI', style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Text(upi == null ? 'Parents pay fees from their UPI app, straight to the school’s bank. No fee.' : 'Parents pay fees here from their UPI app'),
         trailing: const Icon(Icons.chevron_right_rounded),
@@ -55,6 +59,7 @@ class _UpiSheet extends StatefulWidget {
 
 class _UpiSheetState extends State<_UpiSheet> {
   late final raw = widget.app.school.raw;
+  late final code = TextEditingController(text: raw['upi_mcc'] as String? ?? '');
   late final upi = TextEditingController(text: raw['upi_id'] as String? ?? '');
   late final name = TextEditingController(text: raw['upi_name'] as String? ?? widget.app.school.name);
   bool busy = false;
@@ -62,14 +67,27 @@ class _UpiSheetState extends State<_UpiSheet> {
 
   bool get ok => upi.text.trim().isEmpty || _valid.hasMatch(upi.text.trim());
 
+  @override
+  void dispose() {
+    code.dispose();
+    upi.dispose();
+    name.dispose();
+    super.dispose();
+  }
+
   Future<void> _save() async {
+    final mcc = code.text.trim();
+    if (upi.text.trim().isNotEmpty && mcc.isNotEmpty && (!RegExp(r'^[0-9]{4}$').hasMatch(mcc) || mcc == '0000')) {
+      return setState(() => error = 'Use the four-digit merchant category code issued by your bank.');
+    }
     if (!ok) return setState(() => error = 'That doesn’t look like a UPI ID. It looks like schoolname@okhdfcbank.');
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final row = await setSchoolUpi(widget.app.school.id, upi.text, name.text);
+      final row = await setSchoolUpi(widget.app.school.id, upi.text, name.text, raw.containsKey('upi_mcc') || mcc.isNotEmpty ? mcc : null);
+      if (row.containsKey('upi_mcc')) raw['upi_mcc'] = row['upi_mcc'];
       raw['upi_id'] = row['upi_id'];
       raw['upi_name'] = row['upi_name'];
       if (mounted) Navigator.pop(context, true);
@@ -84,7 +102,7 @@ class _UpiSheetState extends State<_UpiSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => SingleChildScrollView(
     padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
     child: Column(
       mainAxisSize: MainAxisSize.min,
@@ -101,12 +119,30 @@ class _UpiSheetState extends State<_UpiSheet> {
           controller: upi,
           autocorrect: false,
           keyboardType: TextInputType.emailAddress,
-          onChanged: (_) => setState(() => error = null),
+          onChanged: (_) => setState(() {
+            code.clear();
+            error = null;
+          }),
           decoration: const InputDecoration(labelText: 'School’s UPI ID', hintText: 'e.g. tejasschool@icici'),
         ),
         const SizedBox(height: 12),
-        TextField(controller: name, maxLength: 60, decoration: const InputDecoration(labelText: 'Name on the account', counterText: '')),
-        if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: C.danger, fontSize: 13))),
+        TextField(
+          controller: name,
+          maxLength: 60,
+          decoration: const InputDecoration(labelText: 'Name on the account', counterText: ''),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: code,
+          maxLength: 4,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Merchant category code (optional)', helperText: 'Only enter the MCC issued for this UPI ID.', counterText: ''),
+        ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text(error!, style: const TextStyle(color: C.danger, fontSize: 13)),
+          ),
         const SizedBox(height: 18),
         FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save')),
         if ((raw['upi_id'] as String?) != null)

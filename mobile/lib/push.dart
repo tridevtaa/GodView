@@ -28,7 +28,7 @@ class PushTarget {
     if (url is! String || url.isEmpty) return null;
     final q = Uri.parse(Uri.parse('https://godview.in').resolve(url).toString()).queryParameters;
     if (q['thread'] != null) return PushTarget(thread: q['thread']);
-    if (q['notice'] != null) return PushTarget(notice: q['notice']);
+    if (q['notice'] != null) return PushTarget(notice: q['notice'], child: q['child']);
     if (q['go'] != null) return PushTarget(go: q['go'], child: q['child']);
     return null;
   }
@@ -36,6 +36,21 @@ class PushTarget {
 
 class Push {
   static bool _ready = false;
+  static bool get available => _ready;
+  static Future<bool> registered() async {
+    if (!_ready) return false;
+    final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    return settings.authorizationStatus == AuthorizationStatus.authorized && (await SharedPreferences.getInstance()).containsKey(_tokenKey);
+  }
+  static Future<void> unsubscribe() async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString(_tokenKey);
+    if (token != null) {
+      await db.rpc('drop_push_subscription', params: {'p_endpoint': token});
+      await prefs.remove(_tokenKey);
+    }
+    stopListening();
+  }
   static final _subs = <StreamSubscription>[];
 
   // Once, before the app starts. Quietly off where Firebase isn't set up.
@@ -84,7 +99,7 @@ class Push {
 
   static Future<void> _save(String token) async {
     await db.rpc('save_native_push_token', params: {'p_token': token, 'p_platform': 'android'});
-    (await SharedPreferences.getInstance()).setString(_tokenKey, token);
+    await (await SharedPreferences.getInstance()).setString(_tokenKey, token);
   }
 
   static void stopListening() {

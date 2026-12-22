@@ -25,7 +25,7 @@ class MainActivity : FlutterActivity() {
             val payment = Intent(Intent.ACTION_VIEW, uri)
             try {
                 if (payment.resolveActivity(packageManager) == null) {
-                    result.success(false)
+                    result.error("no_app", "No UPI payment handler", null)
                 } else {
                     // Explicit chooser even if the device has a default UPI app.
                     startActivity(Intent.createChooser(payment, "Choose a UPI app"))

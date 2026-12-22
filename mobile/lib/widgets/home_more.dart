@@ -214,6 +214,7 @@ class Marks {
   const Marks({this.present = 0, this.late = 0, this.absent = 0, this.leave = 0, this.unmarked = 0});
   final int present, late, absent, leave, unmarked;
   int get marked => present + late + absent + leave;
+  bool get complete => marked > 0 && unmarked == 0;
   int get here => present + late;
   double get share => marked == 0 ? 0 : here / marked;
   Marks operator +(Marks o) => Marks(present: present + o.present, late: late + o.late, absent: absent + o.absent, leave: leave + o.leave, unmarked: unmarked + o.unmarked);
@@ -525,13 +526,13 @@ class _ClassPills extends StatelessWidget {
         if (am != bm) return am ? -1 : 1;
         return a.marks.share.compareTo(b.marks.share);
       });
-    final done = classes.where((c) => c.marks.marked > 0).length;
+    final done = classes.where((c) => c.marks.complete).length;
     const most = 12;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const Text('Classes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.text2)),
         const Spacer(),
-        Text('$done of ${classes.length} marked', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.text3)),
+        Text('$done of ${classes.length} complete', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.text3)),
       ]),
       const SizedBox(height: 6),
       // How many classes are in, as a thin bar
@@ -560,7 +561,7 @@ class _ClassPills extends StatelessWidget {
   Widget _pill(MarkRow r) {
     final m = r.marks;
     final on = m.marked > 0;
-    final tone = ResultsCard.tone(m.share);
+    final tone = m.complete ? ResultsCard.tone(m.share) : C.warning;
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 6, 10, 6),
       decoration: BoxDecoration(
@@ -582,7 +583,7 @@ class _ClassPills extends StatelessWidget {
         Text(r.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: on ? C.text : C.text2)),
         if (on) ...[
           const SizedBox(width: 5),
-          Text('${(m.share * 100).round()}%', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tone)),
+          Text(m.complete ? '${(m.share * 100).round()}%' : '${m.marked}/${m.marked + m.unmarked} marked', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tone)),
         ],
       ]),
     );
