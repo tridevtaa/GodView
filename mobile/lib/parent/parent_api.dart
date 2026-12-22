@@ -68,9 +68,18 @@ Future<List<Child>> _parentFamily() async {
       .select('id, name, admission_no, photo_path, school_id, enrolments:student_enrolments(class, section, status, session:academic_sessions(id, name))')
       .order('name');
   final schoolIds = {for (final k in kids) '${k['school_id']}'}.toList();
-  final schools = schoolIds.isEmpty
-      ? const <DbRow>[]
-      : await db.from('schools').select('id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email').inFilter('id', schoolIds);
+  const fields = 'id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email';
+  Future<List<DbRow>> schoolsForFamily() async {
+    if (schoolIds.isEmpty) return [];
+    try {
+      return await db.from('schools').select('$fields, upi_mcc').inFilter('id', schoolIds);
+    } on PostgrestException catch (e) {
+      // Older deployments don't have merchant codes yet.
+      if (e.code != '42703' || !e.message.contains('upi_mcc')) rethrow;
+      return await db.from('schools').select(fields).inFilter('id', schoolIds);
+    }
+  }
+  final schools = await schoolsForFamily();
   final bySchool = {for (final s in schools) '${s['id']}': s};
   final children = <Child>[];
   for (final k in kids) {

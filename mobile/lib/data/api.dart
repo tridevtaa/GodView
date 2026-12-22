@@ -763,8 +763,10 @@ Future<List<DbRow>> Function(String studentId) loadThread = _loadThread;
 Future<void> Function(String schoolId, String key) setThemeColor = (schoolId, key) => db.from('schools').update({'theme_color': key}).eq('id', schoolId);
 
 // The school's UPI ID for fees (owners only; see UpiSettingTile).
-Future<DbRow> Function(String schoolId, String upiId, String upiName) setSchoolUpi = (schoolId, upiId, upiName) async {
+Future<DbRow> Function(String schoolId, String upiId, String upiName, String? merchantCode) setSchoolUpi = (schoolId, upiId, upiName, merchantCode) async {
   final id = upiId.trim();
   final name = upiName.trim();
-  return Map<String, dynamic>.from(await db.from('schools').update({'upi_id': id.isEmpty ? null : id, 'upi_name': id.isEmpty || name.isEmpty ? null : name}).eq('id', schoolId).select('id, upi_id, upi_name').single());
+  return Map<String, dynamic>.from(await db.from('schools').update({'upi_id': id.isEmpty ? null : id, 'upi_name': id.isEmpty || name.isEmpty ? null : name,
+    if (merchantCode != null) 'upi_mcc': id.isEmpty || merchantCode.isEmpty ? null : merchantCode,
+  }).eq('id', schoolId).select(merchantCode == null ? 'id, upi_id, upi_name' : 'id, upi_id, upi_name, upi_mcc').single());
 };

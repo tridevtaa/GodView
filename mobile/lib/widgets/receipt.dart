@@ -90,6 +90,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
+          sharePositionOrigin: boundary.localToGlobal(Offset.zero) & boundary.size,
           subject: 'Fee receipt ${widget.payment.receiptNo}',
         ),
       );
@@ -140,7 +141,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
           if (widget.canCancel && p.status == 'success') IconButton(tooltip: 'Cancel receipt', onPressed: busy ? null : _cancel, icon: const Icon(Icons.undo_rounded)),
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: TextButton.icon(onPressed: busy ? null : _share, icon: const Icon(Icons.ios_share_rounded, size: 19), label: const Text('Share')),
+            child: TextButton.icon(onPressed: busy ? null : _share, icon: const Icon(Icons.ios_share_rounded, size: 19), label: const Text('Save or share')),
           ),
         ],
       ),

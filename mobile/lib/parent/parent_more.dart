@@ -6,12 +6,12 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../push.dart' as push;
 import '../screens/notices.dart';
-import '../screens/results.dart';
 import '../theme.dart';
 import '../widgets/accent_picker.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
 import 'parent_api.dart';
+import 'report_card.dart';
 import 'parent_home.dart';
 import 'parent_state.dart';
 
@@ -130,7 +130,7 @@ class ParentResults extends StatelessWidget {
             children: [
               for (final e in exams) ...[
                 SectionLabel(e.key),
-                ExamCard(rows: e.value..sort((a, b) => '${a['subject']}'.compareTo('${b['subject']}')), isNew: (r) => st.isNew('results', r['updated_at'])),
+                ParentReportCard(child: child, exam: e.key, grade: st.classText(child), rows: e.value..sort((a, b) => '${a['subject']}'.compareTo('${b['subject']}')), isNew: (r) => st.isNew('results', r['updated_at'])),
               ],
             ],
           );

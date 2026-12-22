@@ -120,6 +120,7 @@ class _FeesBody extends StatefulWidget {
 class _FeesBodyState extends State<_FeesBody> {
   List<Due>? dues;
   List<Payment> payments = [];
+  int revision = 0;
   String? error;
   bool all = false;
 
@@ -130,8 +131,10 @@ class _FeesBodyState extends State<_FeesBody> {
   }
 
   Future<void> _load() async {
+    final current = ++revision;
     try {
       final (d, p) = await studentLedger(widget.child.schoolId, widget.child.id);
+      if (current != revision) return;
       if (mounted) {
         setState(() {
           dues = d;
@@ -140,7 +143,7 @@ class _FeesBodyState extends State<_FeesBody> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => error = 'Couldn’t load fees. Check your internet and try again.');
+      if (mounted && current == revision) setState(() => error = 'Couldn’t load fees. Check your internet and try again.');
     }
   }
 
@@ -166,7 +169,7 @@ class _FeesBodyState extends State<_FeesBody> {
         children: [
           if (error != null) ErrorNote('Couldn’t refresh balances. Check before paying.', onRetry: _load),
           _FeesHero(f: f, dues: dues!, upi: widget.child.school['upi_id'] != null),
-          if (error == null && widget.child.school['upi_id'] != null) UpiPayCard(child: widget.child, due: f.dueTotal),
+          if (error == null && widget.child.school['upi_id'] != null) UpiPayCard(key: ValueKey(revision), child: widget.child, due: f.dueTotal, onSent: _load),
           if (now.isNotEmpty) ...[const SectionLabel('To pay now'), _Dues(dues: now, today: today, isNew: (d) => st.isNew('fees', d.raw['created_at']))],
           if (f.upcoming.isNotEmpty) ...[
             const SectionLabel('Coming up'),

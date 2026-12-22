@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { loadMyGuardian, saveMyGuardian, saveMyGuardianPhoto } from "../data/profile.js";
-import { Photo, gradeLabel } from "./PersonCard.jsx";
+import { Photo } from "./PersonCard.jsx";
 import { idText } from "./Designation.jsx";
 import Icon from "./Icon.jsx";
 import DeleteAccount from "./DeleteAccount.jsx";
@@ -98,7 +98,7 @@ export default function ParentProfile({ family = [], onOpenChild }) {
                   <span className="pa-row-main">
                     <strong>{kid.name}</strong>
                     <span className="row-sub">
-                      {[`${RELATION[c.relation] ?? "Guardian"}`, kid.class && `${gradeLabel(kid.class)}${kid.section ? ` · ${kid.section}` : ""}`, c.admission_no && `#${c.admission_no}`].filter(Boolean).join(" · ")}
+                      {[`${RELATION[c.relation] ?? "Guardian"}`, kid.class && `${kid.gradeLabel ?? kid.class}${kid.section ? ` · ${kid.section}` : ""}`, c.admission_no && `#${c.admission_no}`].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   {byId.has(c.id) && onOpenChild && (

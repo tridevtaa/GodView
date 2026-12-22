@@ -114,7 +114,7 @@ class _HomeBodyState extends State<_HomeBody> {
     if (!mounted) return;
     final rows = app.seesAttendance ? _markRows() : null;
     final all = rows?.fold(const Marks(), (t, r) => t + r.marks);
-    final marked = rows == null ? null : '${rows.where((r) => r.marks.unmarked == 0 && r.marks.marked > 0).length}/${rows.length}';
+    final marked = rows == null ? null : '${rows.where((r) => r.marks.complete).length}/${rows.length}';
     final today = week?.lastOrNull?.amount;
     final due = feeSum?['due_now'] as num?;
     final periods = _periods()?.length;

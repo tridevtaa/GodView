@@ -11,6 +11,22 @@ import 'parent_api.dart';
 class ParentState extends ChangeNotifier {
   ParentState({required String phone}) : me = toIndian(phone);
 
+  Set<String> muted = {};
+  String get _badgeKey => 'godview.parent.badges.$me';
+
+  Future<void> setBadge(String section, bool enabled) async {
+    final next = {...muted};
+    if (enabled) {
+      next.remove(section);
+    } else {
+      next.add(section);
+    }
+    final ok = await (await SharedPreferences.getInstance()).setStringList(_badgeKey, next.toList());
+    if (!ok) throw StateError('Preferences unavailable');
+    muted = next;
+    notifyListeners();
+  }
+
   final String me; // +91…, how their messages are signed
   List<Child>? children; // null until loaded
   String? childId;
@@ -33,15 +49,19 @@ class ParentState extends ChangeNotifier {
     try {
       final kids = await parentFamily();
       final schools = kids.map((k) => k.schoolId).toSet();
-      final labels = await Future.wait(schools.map((id) async {
-        try {
-          final grades = await listGrades(id);
-          return MapEntry(id, {for (final g in grades) g.code: g});
-        } catch (_) {
-          return MapEntry(id, gradesBySchool[id] ?? <String, Grade>{});
-        }
-      }));
-      final kept = (await SharedPreferences.getInstance()).getString(_childKey);
+      final labels = await Future.wait(
+        schools.map((id) async {
+          try {
+            final grades = await listGrades(id);
+            return MapEntry(id, {for (final g in grades) g.code: g});
+          } catch (_) {
+            return MapEntry(id, gradesBySchool[id] ?? <String, Grade>{});
+          }
+        }),
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final kept = prefs.getString(_childKey);
+      muted = prefs.getStringList(_badgeKey)?.toSet() ?? {};
       if (request != _familyRequest) return;
       gradesBySchool = Map.fromEntries(labels);
       children = kids;
@@ -64,14 +84,14 @@ class ParentState extends ChangeNotifier {
   }
 
   void pick(String id) {
-    if (id == childId) return;
+    if (id == childId || (children != null && !children!.any((c) => c.id == id))) return;
     childId = id;
     useAccent(child?.school['theme_color'] as String?); // children can be at different schools
     notifyListeners();
     SharedPreferences.getInstance().then((p) => p.setString(_childKey, id));
   }
 
-  int count(String section, [String? id]) => unread['${id ?? childId}:$section']?.$1 ?? 0;
+  int count(String section, [String? id]) => muted.contains(section) ? 0 : unread['${id ?? childId}:$section']?.$1 ?? 0;
   int total(String id) => ['fees', 'results', 'homework', 'datesheet', 'inbox', 'notices'].fold(0, (t, s) => t + count(s, id));
 
   // Opening a section marks it seen; the time before is kept to show New.

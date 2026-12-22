@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useFeeSnapshot } from "../data/useFeeSnapshot.js";
+import { useCallback, useEffect, useState } from "react";
 import { admissionFollowUpsDue, feeSessionSummary, heroUrl, listDatesheet, listUpiClaims, listHomework, resultKeys, staffInbox } from "../data/api.js";
 import { useAuth } from "./AuthGate.jsx";
 import { peek, swr } from "../data/cache.js";
@@ -25,7 +26,7 @@ const dayLabel = (d, todayIso) => (d <= todayIso ? "Today" : new Date(`${d}T12:0
 // place: the detail and the button that deals with it), then a bento of
 // white cards with the rest. Every card and row opens its page.
 // Sundays and calendar holidays are days off: no attendance to chase.
-export default function HomePage({ school, role, students, loading, session, today, pendingCount, actions = [], onAction, onGo, onNeed }) {
+export default function HomePage({ school, role, students, loading, session, feeSessionId, feesAt, today, pendingCount, actions = [], onAction, onGo, onNeed }) {
   const isAdmin = role === "owner" || role === "admin";
   const isAccountant = role === "accountant";
   // Academic head: checks results; no parent chats or classroom screens
@@ -64,7 +65,7 @@ export default function HomePage({ school, role, students, loading, session, tod
   }, [school.id, perms.fees]);
   const [notices] = useNotices(school.id);
   const upcoming = useUpcoming(school.id, true, 14);
-  const feeTrend = useFeeTrend(school.id, seesFees);
+  const feeTrend = useFeeTrend(school.id, seesFees, feesAt);
   // The datesheet and which marks are in, for "results pending"
   const examsKey = session ? `home:results:${session.id}` : null;
   const [exams, setExams] = useState(() => (examsKey ? peek(examsKey) ?? null : null));
@@ -77,12 +78,8 @@ export default function HomePage({ school, role, students, loading, session, tod
   }, [examsKey, school.id, session]);
 
   // This session's billed and collected, for the Fees ring
-  const feeKey = seesFees && session ? `home:feesum:${session.id}` : null;
-  const [feeSum, setFeeSum] = useState(() => (feeKey ? peek(feeKey) ?? null : null));
-  useEffect(() => {
-    if (!feeKey) return;
-    swr(feeKey, () => feeSessionSummary(session.id), setFeeSum, { persist: true, maxAge: 300000 }).catch(() => setFeeSum(null));
-  }, [feeKey, session]);
+  const loadFees = useCallback(() => feeSessionSummary(feeSessionId), [feeSessionId]);
+  const feeSum = useFeeSnapshot(seesFees && feeSessionId ? school.id : null, feesAt, loadFees)?.value;
 
   const todayIso = iso(new Date());
   const [openTask, setOpenTask] = useState(null);
@@ -212,7 +209,7 @@ export default function HomePage({ school, role, students, loading, session, tod
     },
     !dayOff && seesAtt && left > 0 && {
       key: "att",
-      text: leads ? `${pl(left, "class", "classes")} haven't marked attendance` : "Take today's attendance",
+      text: leads ? `${pl(left, "class", "classes")} with incomplete attendance` : "Take today's attendance",
       info: leads
         ? today?.marked
           ? `${pl(today.marked, "student")} marked so far, ${n(today.present)} present. ${pl(left, "class", "classes")} still to go.`
@@ -397,7 +394,7 @@ export default function HomePage({ school, role, students, loading, session, tod
         {seesFees && (
           <button type="button" className="hc-card hc-month" onClick={go("collection")} aria-label={feeTrend?.note?.text ? `Collected this month, ${feeTrend.note.text}` : "Collected this month"}>
             <CardHead pic="rupee" title={`Collected in ${new Date().toLocaleDateString("en-IN", { month: "long" })}`} action="Fees" />
-            <strong className="hc-value">{monthIn === undefined ? "…" : rupeesShort(monthIn)}</strong>
+            <strong className="hc-value">{feeTrend?.failed ? "Unavailable" : monthIn === undefined ? "…" : rupeesShort(monthIn)}</strong>
             {feeTrend?.chart && cur.length > 0 && <Area chart={feeTrend.chart} />}
           </button>
         )}
@@ -614,10 +611,10 @@ function AttendanceToday({ today }) {
   const classes = rows
     .map((r) => {
       const m = Number(r.students) - Number(r.unmarked);
-      return { key: `${r.class}|${r.section ?? ""}`, label: classText(r.class, r.section), marked: m, share: m ? (Number(r.present) + Number(r.late)) / m : 0 };
+      return { key: `${r.class}|${r.section ?? ""}`, label: classText(r.class, r.section), marked: m, total: Number(r.students), share: m ? (Number(r.present) + Number(r.late)) / m : 0 };
     })
     .sort((a, b) => (!a.marked !== !b.marked ? (a.marked ? 1 : -1) : a.share - b.share));
-  const done = classes.filter((c) => c.marked > 0).length;
+  const done = classes.filter((c) => c.marked > 0 && c.marked === c.total).length;
   const MOST = 12;
   const n = (x) => Number(x).toLocaleString("en-IN");
   return (
@@ -651,7 +648,7 @@ function AttendanceToday({ today }) {
           <div className="hc-att-head">
             <span>Classes</span>
             <span>
-              {done} of {classes.length} marked
+              {done} of {classes.length} complete
             </span>
           </div>
           <span className="hc-att-bar">
@@ -659,10 +656,10 @@ function AttendanceToday({ today }) {
           </span>
           <div className="hc-att-pills">
             {classes.slice(0, MOST).map((c) => (
-              <span key={c.key} className={`hc-att-pill${c.marked ? ` t-${tone(c.share)}` : ""}`}>
+              <span key={c.key} className={`hc-att-pill${c.marked ? ` t-${c.marked < c.total ? "mid" : tone(c.share)}` : ""}`}>
                 <i aria-hidden="true" />
                 {c.label}
-                {c.marked > 0 && <b>{Math.round(c.share * 100)}%</b>}
+                {c.marked > 0 && <b>{c.marked < c.total ? `${c.marked}/${c.total} marked` : `${Math.round(c.share * 100)}%`}</b>}
               </span>
             ))}
             {classes.length > MOST && <span className="hc-att-pill is-more">+{classes.length - MOST}</span>}

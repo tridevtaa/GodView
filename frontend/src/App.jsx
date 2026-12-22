@@ -89,7 +89,7 @@ const attendanceTotals = (rows) => ({
   absent: rows.reduce((t, r) => t + Number(r.absent), 0),
   leave: rows.reduce((t, r) => t + Number(r.on_leave), 0),
   marked: rows.reduce((t, r) => t + Number(r.students) - Number(r.unmarked), 0),
-  notMarked: rows.filter((r) => Number(r.unmarked) === Number(r.students)).length,
+  notMarked: rows.filter((r) => Number(r.unmarked) > 0).length,
   classes: rows.length,
 });
 
@@ -623,7 +623,7 @@ export default function App() {
                 ) : (
                   <span>{present}</span>
                 ))}
-              {todayShown?.notMarked > 0 && <span>{todayShown.notMarked.toLocaleString("en-IN")} {todayShown.notMarked === 1 ? "class" : "classes"} not marked</span>}
+              {todayShown?.notMarked > 0 && <span>{todayShown.notMarked.toLocaleString("en-IN")} {todayShown.notMarked === 1 ? "class" : "classes"} incomplete</span>}
             </span>
           ),
         },
@@ -714,6 +714,11 @@ export default function App() {
   const [actionsFor, setActionsFor] = useState(null);
   const [collect, setCollect] = useState(null);
   const [feesAt, setFeesAt] = useState(0);
+  const refreshFees = useCallback(() => {
+    forget("fees:");
+    setFeesAt((version) => version + 1);
+    return reload();
+  }, [reload]);
   // A student put on the bus (or moved stop) gets transport dues from the
   // database at once, so fee figures reload after such a change.
   const patchStudent = useCallback(
@@ -725,13 +730,9 @@ export default function App() {
         (("uses_bus" in fields && Boolean(fields.uses_bus) !== Boolean(was?.uses_bus)) ||
           ("bus_stop_id" in fields && (fields.bus_stop_id ?? null) !== (was?.bus_stop_id ?? null)));
       patch(id, fields);
-      if (busChanged) {
-        forget("fees:");
-        setFeesAt(Date.now());
-        reload();
-      }
+      if (busChanged) refreshFees();
     },
-    [patch, reload, people]
+    [patch, refreshFees, people]
   );
   // Past sessions, and people who can't see fees, don't get the fee filter
   useEffect(() => {
@@ -1009,7 +1010,7 @@ export default function App() {
     }
     if (today) {
       f.attendance_today = { present: today.present, absent: today.absent, on_leave: today.leave, marked: today.marked };
-      if (today.classes) f.attendance_today.classes_not_marked = `${today.notMarked} of ${today.classes}`;
+      if (today.classes) f.attendance_today.classes_incomplete = `${today.notMarked} of ${today.classes}`;
     }
     // Class by class, so "how many in 5 A" or "which class owes most"
     // has an answer instead of a vague reply.
@@ -1099,7 +1100,7 @@ export default function App() {
               drop(id);
               forget("people:");
             }}
-            onFeesChanged={reload}
+            onFeesChanged={refreshFees}
             onClose={closeProfile}
             grades={schoolGrades}
             students={dataMode === "students" ? current : []}
@@ -1152,6 +1153,8 @@ export default function App() {
             students={current}
             loading={loading}
             session={currentSession}
+            feeSessionId={selectedSession?.id}
+            feesAt={feesAt}
             today={today}
             pendingCount={pendingCount}
             routes={routes}
@@ -1219,7 +1222,7 @@ export default function App() {
             pastSession={Boolean(currentSession) && sessionId !== currentSession.id}
             students={current}
             routes={routes}
-            onChanged={reload}
+            onChanged={refreshFees}
             editsFees={editsFees}
             onStructureRequests={refreshStructureCount}
           />
@@ -1520,11 +1523,7 @@ export default function App() {
               if (dataMode !== "students") switchMode("students");
               openStudent(id, "fees");
             }}
-            onPaid={() => {
-              forget("fees:");
-              setFeesAt(Date.now());
-              reload();
-            }}
+            onPaid={refreshFees}
           />
         )}
       {openIndex !== -1 && !studentPage && (
@@ -1549,7 +1548,7 @@ export default function App() {
             drop(id);
             forget("people:");
           }}
-          onFeesChanged={reload}
+          onFeesChanged={refreshFees}
           onClose={closeProfile}
           grades={schoolGrades}
           students={dataMode === "students" ? current : []}

@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,15 +20,29 @@ import 'parent_home.dart' show shortDay;
 // UTR, and the school confirms it against its bank (see
 // supabase/migrations/20261227000000_upi_pay.sql). No gateway, no fee.
 
-String upiLink({required String upiId, required String name, required num amount, required String note}) {
-  String enc(String s) => Uri.encodeComponent(s);
-  final pn = name.length > 50 ? name.substring(0, 50) : name;
-  final tn = note.length > 50 ? note.substring(0, 50) : note;
-  return 'upi://pay?pa=${enc(upiId)}&pn=${enc(pn)}&am=${amount.toStringAsFixed(2)}&cu=INR&tn=${enc(tn)}';
+// This reference identifies an app launch. The bank's UTR is collected separately.
+String upiReference() {
+  final random = Random.secure();
+  return 'GV${List.generate(10, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+}
+
+String upiLink({required String upiId, required String name, required num amount, String? merchantCode, String? reference}) {
+  final payee = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final code = merchantCode?.trim() ?? '';
+  final params = {
+    'pa': upiId.trim(),
+    'pn': payee.isEmpty ? 'School' : String.fromCharCodes(payee.runes.take(50)),
+    if (RegExp(r'^[0-9]{4}$').hasMatch(code) && code != '0000') 'mc': code,
+    'tr': reference ?? upiReference(),
+    'tn': 'School fees',
+    'am': amount.toStringAsFixed(2),
+    'cu': 'INR',
+  };
+  return 'upi://pay?${params.entries.map((p) => '${p.key}=${Uri.encodeComponent(p.value)}').join('&')}';
 }
 
 const _upiChannel = MethodChannel('in.godview.app/upi');
-const _iosApps = {'Google Pay': 'tez://upi/pay', 'PhonePe': 'phonepe://pay', 'Paytm': 'paytmmp://upi/pay', 'Navi': 'navi://upi/pay'};
+const _iosApps = {'Google Pay': 'gpay://upi/pay', 'PhonePe': 'phonepe://pay', 'Paytm': 'paytmmp://upi/pay', 'Navi': 'navi://upi/pay'};
 
 Future<Map<String, String>> _installedApps() async {
   final apps = <String, String>{};
@@ -104,7 +121,11 @@ class _UpiPayCardState extends State<UpiPayCard> {
           children: [
             for (final c in recent) _status(c),
             if (recent.isNotEmpty && widget.due > 0) const SizedBox(height: 10),
-            if (pending > 0) const Text('Awaiting school verification. Avoid paying the pending amount again.'),
+            if (pending > 0) ...[
+              Text('${rupees(pending)} awaiting school verification', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const Text('Do not pay this amount again. The receipt appears after confirmation.'),
+              TextButton.icon(onPressed: widget.onSent ?? _load, icon: const Icon(Icons.refresh), label: const Text('Refresh payment status')),
+            ],
             if (remaining > 0)
               FilledButton.icon(
                 onPressed: () async {
@@ -175,7 +196,7 @@ class _PaySheet extends StatefulWidget {
 }
 
 class _PaySheetState extends State<_PaySheet> {
-  late final amount = TextEditingController(text: widget.due.round().toString());
+  late final amount = TextEditingController(text: widget.due.toStringAsFixed(widget.due % 1 == 0 ? 0 : 2));
   final utr = TextEditingController();
   bool paid = false;
   bool opening = false;
@@ -197,6 +218,13 @@ class _PaySheetState extends State<_PaySheet> {
   num get n => num.tryParse(amount.text) ?? 0;
   DbRow get school => widget.child.school;
 
+  String qrReference = upiReference();
+  bool noApp = false;
+  bool qrVisible = false;
+  String get address => '${school['upi_id'] ?? ''}'.trim();
+  String paymentLink([String? reference]) =>
+      upiLink(upiId: address, name: '${school['upi_name'] ?? school['name'] ?? 'School'}', merchantCode: school['upi_mcc'] as String?, amount: n, reference: reference);
+
   Future<void> _open([String? target]) async {
     if (opening || n <= 0) return;
     FocusScope.of(context).unfocus();
@@ -204,12 +232,8 @@ class _PaySheetState extends State<_PaySheet> {
       opening = true;
       error = null;
     });
-    final link = upiLink(
-      upiId: '${school['upi_id']}',
-      name: '${school['upi_name'] ?? school['name'] ?? 'School'}',
-      amount: n,
-      note: 'Fees ${widget.child.name} ${widget.child.student.admissionNo ?? ''}'.trim(),
-    );
+    final link = paymentLink();
+    var missing = false;
     bool ok;
     try {
       if (android) {
@@ -218,7 +242,8 @@ class _PaySheetState extends State<_PaySheet> {
         final url = target == null ? link : link.replaceFirst('upi://pay', target);
         ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       }
-    } on PlatformException {
+    } on PlatformException catch (e) {
+      missing = e.code == 'no_app';
       ok = false;
     } on MissingPluginException {
       ok = false;
@@ -227,7 +252,9 @@ class _PaySheetState extends State<_PaySheet> {
     setState(() {
       opening = false;
       opened = ok;
-      if (!ok) error = 'Couldn’t open a UPI app. Try another app or pay manually using the school’s UPI ID above.';
+      noApp = missing;
+      qrVisible = !ok;
+      if (!ok && !missing) error = 'Couldn’t open a UPI app. Copy the ID or scan the QR code below.';
     });
   }
 
@@ -273,11 +300,12 @@ class _PaySheetState extends State<_PaySheet> {
     const SizedBox(height: 18),
     TextField(
       controller: amount,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [TextInputFormatter.withFunction((old, next) => RegExp(r'^\d{0,9}(?:\.\d{0,2})?$').hasMatch(next.text) ? next : old)],
       enabled: !opening,
       onChanged: (_) => setState(() {
         opened = false;
+        qrReference = upiReference();
         error = null;
       }),
       style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
@@ -289,8 +317,13 @@ class _PaySheetState extends State<_PaySheet> {
         child: Text(error!, style: const TextStyle(color: C.danger, fontSize: 13)),
       ),
     const SizedBox(height: 18),
+    if (noApp) const Text('No UPI app was found on this device. Use another phone to scan the code or copy the school’s UPI ID.'),
     if (android)
-      FilledButton.icon(onPressed: n > 0 && !opening ? () => _open() : null, icon: const Icon(Icons.apps_rounded), label: const Text('Choose a UPI app'))
+      FilledButton.icon(
+        onPressed: n > 0 && !opening ? () => _open() : null,
+        icon: const Icon(Icons.apps_rounded),
+        label: Text(noApp ? 'Check for apps again' : 'Choose a UPI app'),
+      )
     else ...[
       const Text('Choose a UPI app', style: TextStyle(fontWeight: FontWeight.w700)),
       FutureBuilder<Map<String, String>>(
@@ -307,6 +340,33 @@ class _PaySheetState extends State<_PaySheet> {
       ),
     ],
     const SizedBox(height: 6),
+    Wrap(
+      alignment: WrapAlignment.spaceEvenly,
+      children: [
+        TextButton.icon(
+          icon: const Icon(Icons.copy_rounded, size: 17),
+          label: const Text('Copy UPI ID'),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: address));
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('UPI ID copied')));
+          },
+        ),
+        if (n > 0)
+          TextButton.icon(
+            icon: const Icon(Icons.qr_code_rounded, size: 18),
+            label: Text(qrVisible ? 'Hide QR' : 'Show QR'),
+            onPressed: () => setState(() => qrVisible = !qrVisible),
+          ),
+      ],
+    ),
+    if (qrVisible && n > 0)
+      Center(
+        child: QrImageView(data: paymentLink(qrReference), backgroundColor: Colors.white, size: 210, padding: const EdgeInsets.all(16)),
+      ),
+    const Text(
+      'If an app declines, check your bank first. If no money was debited, you can pay the school’s UPI ID manually. Verify the recipient before paying.',
+      style: TextStyle(fontSize: 12, color: C.text3),
+    ),
     if (opened) const Text('Check the payment in your UPI app. If it succeeded, enter the 12-digit UTR below.'),
     TextButton(
       onPressed: n > 0 && !opening

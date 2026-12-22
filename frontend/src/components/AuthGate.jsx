@@ -535,7 +535,7 @@ export default function AuthGate({ children }) {
   if (state.status === "member") {
     const setSchool = (school) => setState((s) => ({ ...s, school }));
     return (
-      <AuthContext.Provider value={{ user: state.user, school: state.school, role: state.role, schools: state.schools, godviewAdmin: state.admin, setSchool }}>
+      <AuthContext.Provider key={state.school.id} value={{ user: state.user, school: state.school, role: state.role, schools: state.schools, godviewAdmin: state.admin, setSchool }}>
         {children}
       </AuthContext.Provider>
     );

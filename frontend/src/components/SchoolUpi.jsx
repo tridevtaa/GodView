@@ -11,6 +11,7 @@ export default function SchoolUpi({ school, onSaved }) {
   const [editing, setEditing] = useState(false);
   const [upi, setUpi] = useState(school.upi_id ?? "");
   const [name, setName] = useState(school.upi_name ?? school.name ?? "");
+  const [code, setCode] = useState(school.upi_mcc ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const ok = !upi.trim() || VALID.test(upi.trim());
@@ -18,10 +19,11 @@ export default function SchoolUpi({ school, onSaved }) {
   async function save(e) {
     e.preventDefault();
     if (!ok) return setError("That doesn't look like a UPI ID. It looks like schoolname@okhdfcbank.");
+    if (upi.trim() && code && (!/^[0-9]{4}$/.test(code) || code === "0000")) return setError("Use the four-digit merchant category code issued by the bank.");
     setSaving(true);
     setError("");
     try {
-      const saved = await setSchoolUpi(school.id, upi, upi.trim() ? name : "");
+      const saved = await setSchoolUpi(school.id, upi, upi.trim() ? name : "", code || "upi_mcc" in school ? code : undefined);
       onSaved({ ...school, ...saved });
       setEditing(false);
     } catch {
@@ -49,11 +51,16 @@ export default function SchoolUpi({ school, onSaved }) {
           <div className="form-grid">
             <label>
               <span>School's UPI ID</span>
-              <input value={upi} onChange={(e) => setUpi(e.target.value)} placeholder="e.g. tejasschool@icici" autoComplete="off" spellCheck={false} maxLength={120} />
+              <input value={upi} onChange={(e) => { setUpi(e.target.value); setCode(""); }} placeholder="e.g. tejasschool@icici" autoComplete="off" spellCheck={false} maxLength={120} />
             </label>
             <label>
               <span>Name on the account</span>
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+            </label>
+            <label>
+              <span>Merchant category code (optional)</span>
+              <input value={code} onChange={(e) => setCode(e.target.value.trim())} inputMode="numeric" maxLength={4} />
+              <small>Only enter the MCC issued by the bank for this UPI ID.</small>
             </label>
           </div>
           <p className="row-sub">Use the school's business UPI ID, from its bank or a business UPI app. Each payment then waits on Fees until someone finds its UTR in the bank and confirms it.</p>
