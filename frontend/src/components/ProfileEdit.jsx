@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { updateEmployee, updateStudent } from "../data/api.js";
 import PlacePicker from "./PlacePicker.jsx";
 import TransportPicker from "./TransportPicker.jsx";
@@ -71,7 +71,7 @@ const ID_TYPE_LABEL = { "": "Not set", aadhaar: "Aadhaar", pan: "PAN" };
 const optionLabel = (key, opt) =>
   key === "status" ? STATUS_LABEL[opt] : key === "gender" ? GENDER_LABEL[opt] : key === "id_type" ? ID_TYPE_LABEL[opt] : opt || "Not set";
 
-export default function ProfileEdit({ person, kind, sessionId, onSaved, onCancel, onDelete, routes = [] }) {
+export default function ProfileEdit({ editGuard, person, kind, sessionId, onSaved, onCancel, onDelete, routes = [] }) {
   const fields = FIELDS[kind].flatMap(([, list]) => list);
   const initial = Object.fromEntries(
     fields.map(([key]) => [key, String(person[key] ?? (key === "status" ? "active" : ""))])
@@ -119,6 +119,18 @@ export default function ProfileEdit({ person, kind, sessionId, onSaved, onCancel
     }
   }
   const dirty = Object.keys(changes).length > 0;
+  useEffect(() => {
+    if (editGuard) editGuard.current = () => !saving && (!dirty || window.confirm("Discard unsaved profile changes?"));
+    const warn = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    if (dirty) window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      if (editGuard) editGuard.current = null;
+    };
+  }, [dirty, saving, editGuard]);
   const HOME_KEYS = ["address", "home_lat", "uses_bus", "bus_stop_id"];
   const stepChanged = (i) =>
     steps[i].keys.some((k) => k in changes) || (steps[i].title === "Home & bus" && HOME_KEYS.some((k) => k in changes));

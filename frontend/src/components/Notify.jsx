@@ -102,34 +102,34 @@ export function HapticsMenuItem() {
   );
 }
 
-export function NotifyMenuItem() {
+export function NotifyMenuItem({ settings = false }) {
   const [status, setStatus] = useStatus();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!status || status === "unsupported") return null;
+  if (!status || status === "unsupported") return settings ? <p className="row-sub">{status ? "Push notifications unavailable in this browser." : "Checking notifications…"}</p> : null;
 
   const note = failed
-    ? "Couldn’t turn on in this browser"
+    ? "Couldn’t update notifications. Try again."
     : { on: "On", off: "Off", blocked: "Blocked in browser settings", install: "Add Godview to your home screen first" }[status];
   async function toggle() {
     setBusy(true);
     setFailed(false);
     try {
       if (status === "on") {
-        await disablePush();
+        await disablePush(true);
         setStatus("off");
       } else {
         setStatus(await enablePush());
       }
     } catch {
-      setFailed(status !== "on");
+      setFailed(true);
       setStatus(await pushStatus().catch(() => "off"));
     }
     setBusy(false);
   }
 
   return (
-    <button role="menuitem" className="menu-item" onClick={toggle} disabled={busy || status === "blocked" || status === "install"}>
+    <button role={settings ? "switch" : "menuitem"} aria-checked={settings ? status === "on" : undefined} className="menu-item" onClick={toggle} disabled={busy || status === "blocked" || status === "install"}>
       <Icon name="bell" />
       <span className="notify-menu-label">
         Notifications

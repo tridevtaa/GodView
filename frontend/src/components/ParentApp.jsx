@@ -1,3 +1,4 @@
+import { UpiPay } from "./UpiPay.jsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useDismiss } from "./useDismiss.js";
 import {
@@ -21,7 +22,7 @@ import {
 import { METHODS, rupees } from "../data/money.js";
 import { logOut } from "./AuthGate.jsx";
 import { LogoMark } from "./Logo.jsx";
-import { Photo, gradeLabel, setGradeLabels, tintFor } from "./PersonCard.jsx";
+import { Photo, tintFor } from "./PersonCard.jsx";
 import Receipt from "./Receipt.jsx";
 import InstallPrompt from "./InstallPrompt.jsx";
 import { HapticsMenuItem, NotifyMenuItem, NotifyPrompt } from "./Notify.jsx";
@@ -42,6 +43,9 @@ import "./parent.css";
 import { useSchoolBranding } from "../pwa/branding.js";
 import UpdatePrompt from "./UpdatePrompt.jsx";
 import { useSwipeTabs } from "../pwa/swipeTabs.js";
+import { attendanceRate, familyGrades, parentDestination } from "../data/parentHome.js";
+import { saveReport } from "../data/saveReport.js";
+import ParentAgenda from "./ParentAgenda.jsx";
 import ParentProfile from "./ParentProfile.jsx";
 
 const TABS = [
@@ -53,10 +57,7 @@ const TABS = [
   ["inbox", "Messages", "plane"],
 ];
 // Local date (India), not UTC: before 5:30 am UTC is still yesterday.
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+import { localDay, today } from "../data/dates.js";
 const dateText = (d, opts = { day: "numeric", month: "short", year: "numeric" }) =>
   d ? new Date(d).toLocaleDateString("en-IN", opts) : "";
 const showPhone = (p = "") => p.replace(/^\+?91(\d{5})(\d{5})$/, "+91 $1 $2");
@@ -66,6 +67,23 @@ const showPhone = (p = "") => p.replace(/^\+?91(\d{5})(\d{5})$/, "+91 $1 $2");
 export default function ParentApp({ phone }) {
   const [children, setChildren] = useState(null);
   const [error, setError] = useState("");
+  const badgeKey = `parent.badges.${phone}`;
+  const [muted, setMuted] = useState(() => {
+    try { return new Set(JSON.parse(localStorage.getItem(badgeKey) || "[]")); }
+    catch { return new Set(); }
+  });
+  const [badgeError, setBadgeError] = useState(false);
+  function toggleBadge(section) {
+    const next = new Set(muted);
+    if (next.has(section)) next.delete(section);
+    else next.add(section);
+    try {
+      localStorage.setItem(badgeKey, JSON.stringify([...next]));
+      setMuted(next);
+      setBadgeError(false);
+    } catch { setBadgeError(true); }
+  }
+  const [target, setTarget] = useState(null);
   const [childId, setChildId] = useState(null);
   // Parents land on Home: everything about the child at a glance.
   const [tab, setTab] = useState("home");
@@ -113,9 +131,8 @@ export default function ParentApp({ phone }) {
 
   useEffect(() => {
     parentFamily()
-      .then(async (kids) => {
-        // The school's own grade names ("KG 1", "Class 5"…), best effort.
-        if (kids[0]) await listGrades(kids[0].school_id).then(setGradeLabels, () => {});
+      .then((kids) => familyGrades(kids, listGrades))
+      .then((kids) => {
         setChildren(kids);
         setChildId((id) => (kids.some((k) => k.id === id) ? id : kids[0]?.id ?? null));
       })
@@ -127,24 +144,25 @@ export default function ParentApp({ phone }) {
   // section for the everyday ones: fees, homework, calendar).
   useEffect(() => {
     syncPush().catch(() => {});
-    return onNotificationOpen(({ thread, notice, go, child }) => {
-      if (notice) return setTab("notices");
-      if (go) {
-        if (child) setChildId(child);
-        return setTab(go);
-      }
-      setChildId(thread);
-      setTab("inbox");
-    });
+    return onNotificationOpen(setTarget);
   }, []);
+
+  useEffect(() => {
+    if (!target || !children) return;
+    const destination = parentDestination(target, children);
+    setTarget(null);
+    if (!destination) return;
+    if (destination.id) setChildId(destination.id);
+    setTab(destination.tab);
+  }, [target, children]);
 
   const child = children?.find((c) => c.id === childId);
   // The browser tab shows the chosen child's school (logo and name).
   useSchoolBranding(child?.school);
   const school = child?.school ?? children?.[0]?.school;
   // New-item counts, shown like the Owner page's red number badges.
-  const count = (id, section) => unread.get(`${id}:${section}`)?.unread ?? 0;
-  const childCount = (id) => TABS.reduce((t, [v]) => t + count(id, v), 0);
+  const count = (id, section) => muted.has(section) ? 0 : unread.get(`${id}:${section}`)?.unread ?? 0;
+  const childCount = (id) => TABS.reduce((t, [v]) => t + count(id, v), count(id, "notices"));
   const badge = (n, label) =>
     n > 0 && (
       <span className="seg-count" aria-label={`${n} new ${label}`}>
@@ -153,7 +171,7 @@ export default function ParentApp({ phone }) {
     );
 
   // The noticeboard opens from Home, so Home stays lit there.
-  const lit = tab === "notices" || tab === "calendar" || tab === "attendance" || tab === "profile" ? "home" : tab;
+  const lit = tab === "preferences" || tab === "notices" || tab === "calendar" || tab === "attendance" || tab === "profile" ? "home" : tab;
   // Phones: swipe sideways to the next or previous tab (not in a chat).
   useSwipeTabs(
     TABS.map(([key]) => key),
@@ -164,7 +182,7 @@ export default function ParentApp({ phone }) {
 
   // Opening a section marks it seen; keep the previous time to show "New".
   useEffect(() => {
-    if (!childId || tab === "home") return;
+    if (!childId || tab === "home" || tab === "preferences") return;
     const key = `${childId}:${tab}`;
     setSince(unread.get(key)?.seen_at ?? null);
     if (!unread.has(key)) return; // dots not loaded yet
@@ -189,7 +207,7 @@ export default function ParentApp({ phone }) {
               <span className="pa-school-name">{school.short_name || school.name}</span>
             )}
           </span>
-          <ParentMenu phone={phone} onPassword={() => setPwOpen(true)} onProfile={() => setTab("profile")} />
+          <ParentMenu onPreferences={() => setTab("preferences")} phone={phone} onPassword={() => setPwOpen(true)} onProfile={() => setTab("profile")} />
         </div>
       </header>
 
@@ -208,9 +226,12 @@ export default function ParentApp({ phone }) {
         {children?.length > 1 && (
           <nav className="pa-kids" aria-label="Your children">
             {children.map((c) => (
-              <button key={c.id} className={c.id === childId ? "is-on" : ""} onClick={() => setChildId(c.id)}>
+              <button key={c.id} aria-pressed={c.id === childId} className={c.id === childId ? "is-on" : ""} onClick={() => setChildId(c.id)}>
                 <Photo person={c} className="pa-kid-photo" />
-                <span>{c.name.split(" ")[0]}</span>
+                <span className="pa-kid-label">
+                  {children.some((k) => k.id !== c.id && k.name.split(" ")[0] === c.name.split(" ")[0]) ? c.name : c.name.split(" ")[0]}
+                  <small>{[c.gradeLabel, c.section].filter(Boolean).join(" · ")}{children.some((k) => k.school_id !== c.school_id) && ` · ${c.school?.short_name || c.school?.name || ""}`}</small>
+                </span>
                 {c.id !== childId && badge(childCount(c.id), "updates")}
               </button>
             ))}
@@ -245,6 +266,19 @@ export default function ParentApp({ phone }) {
               ))}
             </nav>
 
+            {tab === "preferences" && (
+              <section className="pa-card pa-preferences">
+                <button type="button" className="link-btn" onClick={() => setTab("home")}>Back to Home</button>
+                <h2 className="pa-h2">Notification preferences</h2>
+                <NotifyMenuItem settings />
+                <h3>Unread badges</h3>
+                <p className="row-sub">Choose which counts appear on this device for all your children. Push delivery stays the same.</p>
+                {[...TABS.slice(1), ["notices", "Notices"]].map(([key, label]) => (
+                  <label key={key}>{label}<input type="checkbox" checked={!muted.has(key)} onChange={() => toggleBadge(key)} /></label>
+                ))}
+                {badgeError && <p role="alert">Couldn’t save preferences on this device.</p>}
+              </section>
+            )}
             {tab === "calendar" && (
               <>
                 <div className="pa-page-head">
@@ -255,7 +289,7 @@ export default function ParentApp({ phone }) {
                     <Icon name="calendar" /> Calendar
                   </h2>
                 </div>
-                <CalendarPage schoolId={child.school_id} onOpenNotices={() => setTab("notices")} />
+                <CalendarPage key={child.school_id} schoolId={child.school_id} onOpenNotices={() => setTab("notices")} />
               </>
             )}
             {tab === "profile" && (
@@ -300,13 +334,13 @@ export default function ParentApp({ phone }) {
                     <Icon name="notice" /> Noticeboard
                   </h2>
                 </div>
-                <NoticeBoard school={school} schoolId={child.school_id} since={since} />
+                <NoticeBoard key={child.school_id} school={school} schoolId={child.school_id} since={since} />
               </>
             )}
             {tab === "home" && <NotifyPrompt text="Get notified about school messages and notices." />}
             {tab === "home" && <ParentHome key={child.id} child={child} news={(v) => count(child.id, v)} onGo={setTab} />}
             {tab === "home" && <SchoolContactCard school={child.school} />}
-            {tab === "fees" && <FeesTab key={child.id} child={child} since={since} />}
+            {tab === "fees" && <FeesTab key={child.id} child={child} family={children} onPick={setChildId} since={since} />}
             {tab === "results" && <ResultsTab key={child.id} child={child} since={since} />}
             {tab === "homework" && <HomeworkTab key={child.id} child={child} since={since} />}
             {tab === "datesheet" && <DatesheetTab key={child.id} child={child} since={since} />}
@@ -421,7 +455,7 @@ function ParentHome({ child, news, onGo }) {
           title: overdue.length ? rupees(overdueTotal) : rupees(dueTotal),
           sub: next ? `Next: ${rupees(next.balance)} on ${dateText(next.due_date, { day: "numeric", month: "short" })}` : plural(dueNow.length, "fee"),
           pct: paidPct,
-          cta: "View fees",
+          cta: child.school?.upi_id ? "Pay fees" : "View fees",
           onClick: go("fees"),
         }
       : prio === "homework"
@@ -534,7 +568,8 @@ function ParentHome({ child, news, onGo }) {
   ].filter(Boolean);
 
   // The thin banner up top: what needs doing, then what's new and coming
-  const upcoming = useUpcoming(child.school_id, false, 14);
+  const upcoming = useUpcoming(child.school_id, false, 365);
+  const tickerEnd = localDay(new Date(Date.now() + 14 * 864e5));
   const shortDay = (d) => (d === now ? "Today" : dateText(d, { day: "numeric", month: "short" }));
   const tickerItems = [
     overdue.length > 0 && { key: "fees", icon: "rupee", tone: "red", text: `${rupees(overdueTotal)} fees overdue`, onClick: go("fees") },
@@ -542,7 +577,7 @@ function ParentHome({ child, news, onGo }) {
     hwTomorrow > 0 && { key: "hwm", icon: "book", tone: "teal", text: `${hwTomorrow} homework due tomorrow`, onClick: go("homework") },
     nextExam && daysTo <= 7 && { key: "exam", icon: "exam", tone: "pink", text: `${nextExam.subject} exam ${daysTo === 0 ? "today" : daysTo === 1 ? "tomorrow" : `in ${daysTo} days`}`, onClick: go("datesheet") },
     ...(notices ?? []).slice(0, 3).map((x) => ({ key: `n${x.id}`, icon: "notice", tone: "orange", text: x.title, onClick: go("notices") })),
-    ...(upcoming ?? []).filter((it) => it.forParents !== false).slice(0, 3).map((it) => ({ key: `e${it.id}`, icon: "calendar", tone: "violet", text: `${shortDay(it.start)}: ${it.title}`, onClick: go("calendar") })),
+    ...(upcoming ?? []).filter((it) => it.forParents !== false && it.start <= tickerEnd).slice(0, 3).map((it) => ({ key: `e${it.id}`, icon: "calendar", tone: "violet", text: `${shortDay(it.start)}: ${it.title}`, onClick: go(it.source === "notice" ? "notices" : "calendar") })),
   ].filter(Boolean);
 
   // Home is laid out by each parent (HomeWidgets.jsx). Messages starts off
@@ -580,7 +615,11 @@ function ParentHome({ child, news, onGo }) {
     icon: "calendar",
     tone: "violet",
     size: "full",
-    node: <ComingUp schoolId={child.school_id} onOpenCalendar={() => onGo("calendar")} />,
+    node: (
+      <ParentAgenda today={now} homework={hw} exams={exams || []} upcoming={upcoming ?? []} onGo={onGo}>
+        <ComingUp schoolId={child.school_id} onOpenCalendar={() => onGo("calendar")} />
+      </ParentAgenda>
+    ),
   };
 
   return (
@@ -613,7 +652,7 @@ function ParentClass({ child }) {
   if (!sessionId || !child.class) return null;
   return (
     <ClassCard
-      title={`${gradeLabel(child.class)}${child.section ? ` ${child.section}` : ""}`}
+      title={`${child.gradeLabel}${child.section ? ` ${child.section}` : ""}`}
       teachers={teachers}
       mates={mates}
     />
@@ -636,7 +675,7 @@ function ChildHero({ child, onTab }) {
   const [fees, setFees] = useState(null);
   useEffect(() => {
     let off = false;
-    attendanceMonth(child.id, today()).then((d) => !off && setDays(d), () => !off && setDays([]));
+    attendanceMonth(child.id, today()).then((d) => !off && setDays(d), () => !off && setDays(false));
     if (child.session) {
       listResults(child.id, child.session.id).then(
         (rows) => {
@@ -657,15 +696,15 @@ function ChildHero({ child, onTab }) {
   }, [child.id, child.school_id, child.session]);
 
   const now = today();
-  const present = (days ?? []).filter((d) => d.status === "present" || d.status === "late").length;
+  const present = (days || []).filter((d) => d.status === "present" || d.status === "late").length;
   const att = days?.length ? Math.round((present / days.length) * 100) : null;
-  const mark = (days ?? []).find((d) => d.day === now);
+  const mark = (days || []).find((d) => d.day === now);
   const dueNow = fees ? fees.dues.filter((d) => Number(d.balance) > 0.009 && (!d.due_date || d.due_date <= now)) : [];
   const dueTotal = dueNow.reduce((t, d) => t + Number(d.balance), 0);
   const overdue = dueNow.some((d) => d.due_date && d.due_date < now);
   const anyLeft = fees ? fees.dues.some((d) => Number(d.balance) > 0.009) : false;
   const stats = [
-    ["Attendance", att === null ? "–" : `${att}%`, "green", "attendance"],
+    ["Attendance", days === false ? "Unavailable" : att === null ? "–" : `${att}%`, "green", "attendance"],
     ["Result", result ? `${result.pct}%` : "–", "violet", "results"],
     fees !== false && ["Fees due", fees === null ? "–" : dueTotal > 0 ? rupees(dueTotal) : anyLeft ? "None" : "Paid", fees === null ? "indigo" : overdue ? "red" : dueTotal > 0 ? "amber" : "green", "fees"],
   ].filter(Boolean);
@@ -701,7 +740,7 @@ function ChildHero({ child, onTab }) {
           <div className="ig-bio">
             <p className="ig-bio-main">
               <span>
-                {child.class && gradeLabel(child.class)}
+                {child.class && child.gradeLabel}
                 {child.section && <span className="ig-section"> · {child.section}</span>}
               </span>
               {days && <span className={`pa-att-today is-${mark?.status ?? "none"}`}>Today: {mark ? MARK_TEXT[mark.status] : "Not marked yet"}</span>}
@@ -725,37 +764,58 @@ function ChildHero({ child, onTab }) {
 
 // This month's attendance: a dot for each marked day, and the totals.
 function ChildAttendance({ child }) {
-  const [days, setDays] = useState(null);
+  const [offset, setOffset] = useState(0);
+  const [absent, setAbsent] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [months, setMonths] = useState({});
+  const now = new Date();
+  const month = (n) => localDay(new Date(now.getFullYear(), now.getMonth() - n, 1));
+  const current = month(offset);
+  const previous = month(offset + 1);
   useEffect(() => {
-    attendanceMonth(child.id, today()).then(setDays, () => setDays([]));
-  }, [child.id]);
-  if (!days) return <div className="pa-card pa-skeleton" aria-busy="true" />;
-  if (!days.length) return <Empty icon="register" title="No attendance this month yet" text="Each day shows here once the class teacher marks it." />;
-  const n = (s) => days.filter((d) => d.status === s).length;
-  const present = n("present") + n("late");
-  const month = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    let live = true;
+    for (const key of [current, previous]) {
+      const put = (value) => live && setMonths((old) => ({ ...old, [key]: value }));
+      attendanceMonth(child.id, key).then(put, () => put(false));
+    }
+    return () => { live = false; };
+  }, [child.id, current, previous, retry]);
+  const days = months[current];
+  const prev = attendanceRate(months[previous]);
+  const rows = (days || []).filter((d) => !absent || d.status === "absent").sort((a, b) => b.day.localeCompare(a.day));
+  const monthLabel = (date) => dateText(date + "T12:00:00", { month: "long", year: "numeric" });
+  const retryButton = <button className="btn btn-secondary btn-sm" onClick={() => setRetry((n) => n + 1)}>Retry</button>;
   return (
-    <section className="pa-card month-att">
-      <h3 className="pa-h2">{month}</h3>
-      <div className="month-att-dots">
-        {days.map((d) => (
-          <i key={d.day} className={`att-dot att-${d.status}`} title={`${dateText(d.day, { weekday: "short", day: "numeric", month: "short" })}: ${MARK_TEXT[d.status] ?? d.status}`} />
-        ))}
-      </div>
-      <p className="month-att-sum">
-        <strong>
-          Present {present} of {days.length} {days.length === 1 ? "day" : "days"}
-        </strong>
-        {n("absent") > 0 && ` · ${n("absent")} absent`}
-        {n("late") > 0 && ` · ${n("late")} late`}
-        {n("leave") > 0 && ` · ${n("leave")} on leave`}
-      </p>
+    <section className="pa-card pa-history">
+      <header>
+        <button type="button" aria-label="Previous month" onClick={() => setOffset(offset + 1)}>‹</button>
+        <h3 className="pa-h2">{monthLabel(current)}</h3>
+        <button type="button" aria-label="Next month" disabled={!offset} onClick={() => setOffset(offset - 1)}>›</button>
+      </header>
+      {days === false ? <p role="alert">Couldn’t load attendance. {retryButton}</p> :
+       !days ? <p role="status">Loading attendance…</p> :
+       !days.length ? <p>No attendance recorded this month.</p> : (
+        <>
+          <strong>{attendanceRate(days)}% present</strong>
+          <progress value={attendanceRate(days)} max="100" aria-label="Attendance percentage" />
+          <p>{days.length} days marked · {days.filter((d) => d.status === "absent").length} absent · {days.filter((d) => d.status === "leave").length} on leave</p>
+          {prev != null && <p>{monthLabel(previous)} · {prev}% present</p>}
+          {months[previous] === false && <p>Previous month unavailable. {retryButton}</p>}
+          <p className="row-sub">Late arrivals count as present.</p>
+          <label><input type="checkbox" checked={absent} onChange={(e) => setAbsent(e.target.checked)} /> Absences only</label>
+          {!rows.length && <p>No absences this month.</p>}
+          {rows.map((d) => <div key={d.day} className="pa-history-row">
+            <time dateTime={d.day}>{dateText(d.day + "T12:00:00", { weekday: "short", day: "numeric", month: "short" })}</time>
+            <strong><i className={`att-dot att-${d.status}`} /> {MARK_TEXT[d.status] ?? d.status}</strong>
+          </div>)}
+        </>
+      )}
     </section>
   );
 }
 
 // Top right: the parent's number, Change password and Log out, in one menu.
-function ParentMenu({ phone, onPassword, onProfile }) {
+function ParentMenu({ onPreferences, phone, onPassword, onProfile }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, useCallback(() => setOpen(false), []));
   return (
@@ -790,7 +850,9 @@ function ParentMenu({ phone, onPassword, onProfile }) {
             <Icon name="edit" />
             Change password
           </button>
-          <NotifyMenuItem />
+          <button role="menuitem" className="menu-item" onClick={() => { setOpen(false); onPreferences(); }}>
+            <Icon name="bell" /> Notification preferences
+          </button>
           <HapticsMenuItem />
           <button role="menuitem" className="menu-item" onClick={logOut}>
             <Icon name="logout" />
@@ -904,9 +966,46 @@ function useLoad(load) {
 
 // ----------------------------------------------------------------- fees ---
 
-function FeesTab({ child, since }) {
+function FamilyFees({family, onPick, child, current}) {
+  const [open, setOpen] = useState(false);
+  const [totals, setTotals] = useState(null);
+  useEffect(()=>{
+    if (!open) return;
+    let live = true;
+    setTotals(null);
+    Promise.all(family.map(async (kid)=>{
+      if(kid.id===child.id) return current;
+      try {
+        const {dues}=await parentFees(kid.id,kid.school_id);
+        return dues.reduce((sum,d)=>sum+((!d.due_date || d.due_date<=today()) && Number(d.balance)>0 ? Number(d.balance) : 0),0);
+      } catch { return null; }
+    })).then((values)=>live && setTotals(values));
+    return ()=>{live=false;};
+  },[child.id,current,family,open]);
+  return <details className="pa-card phase3-stack" onToggle={(e)=>setOpen(e.currentTarget.open)}>
+    <summary>Family fees</summary>
+    {totals ? <>
+      <strong>{totals.includes(null) ? "Some balances are unavailable. Reopen to retry." : "Due now · "+ rupees(totals.reduce((a,b)=>a+b,0))}</strong>
+      <p className="row-sub">Choose a child to view or pay their fees separately.</p>
+      {family.map((k,i)=><button className="btn btn-secondary phase3-line" key={k.id} onClick={()=>onPick(k.id)}>
+        <span>{k.name} · {k.school?.name}</span><strong>{totals[i] === null ? "Unavailable" : rupees(totals[i])}</strong>
+      </button>)}
+    </> : <p>Loading…</p>}
+  </details>;
+}
+
+function FeesTab({ child, family, onPick, since }) {
   const load = useCallback(() => parentFees(child.id, child.school_id), [child.id, child.school_id]);
-  const { data, error } = useLoad(load);
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision((v) => v + 1);
+  const [snapshot, setSnapshot] = useState(null);
+  useEffect(() => {
+    let active = true;
+    const put = (value) => active && setSnapshot({ revision, ...value });
+    load().then((data) => put({ data }), () => put({ error: "Couldn’t load fees." }));
+    return () => { active = false; };
+  }, [load, revision]);
+  const { data, error } = snapshot?.revision === revision ? snapshot : {};
   const [receipt, setReceipt] = useState(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -924,21 +1023,23 @@ function FeesTab({ child, since }) {
     };
   }, [data]);
 
-  if (error) return <p className="notice notice-error">{error}</p>;
+  if (error) return <p className="notice notice-error">{error} <button className="link-btn" onClick={refresh}>Retry</button></p>;
   if (!view) return <div className="pa-card pa-skeleton" aria-busy="true" />;
 
   const later = showAll ? view.upcoming : view.upcoming.slice(0, 3);
   return (
     <>
       {/* Each card carries its own total, so there's no separate summary. */}
+      {family?.length > 1 && <FamilyFees family={family} child={child} current={view.dueTotal} onPick={onPick}/>}
       {view.dueNow.length > 0 ? (
         <>
           {/* The total in the school's navy, then what it's made of */}
           <section className="pa-due navy-card">
             <span className="row-sub">Due now</span>
             <strong>{rupees(view.dueTotal)}</strong>
-            <span className="row-sub">Pay at the school office for now.</span>
+            {!child.school?.upi_id && <span className="row-sub">Pay at the school office.</span>}
           </section>
+          {child.school?.upi_id && <UpiPay onRefresh={refresh} child={child} due={view.dueTotal} />}
           <section className="pa-card">
             <ul className="pa-list">
               {view.dueNow.map((d) => (
@@ -948,9 +1049,13 @@ function FeesTab({ child, since }) {
           </section>
         </>
       ) : (
-        <section className="pa-card pa-clear">
-          <Icon name="check" size={16} /> Nothing due right now
-        </section>
+        <>
+          <section className="pa-card pa-clear">
+            <Icon name="check" size={16} /> Nothing due right now
+          </section>
+          {/* Still shows UPI payments the school is checking */}
+          {child.school?.upi_id && <UpiPay onRefresh={refresh} child={child} due={0} />}
+        </>
       )}
 
       {view.upcoming.length > 0 && (
@@ -1088,6 +1193,9 @@ function ResultsTab({ child, since }) {
             </tfoot>
           )}
         </table>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={(event) => saveReport(child, exam, pct, event.currentTarget.closest("section").querySelector("table"))}>
+          <Icon name="file" /> Download report card
+        </button>
       </section>
     );
   });

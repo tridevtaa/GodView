@@ -1,6 +1,7 @@
-import { Suspense, createContext, lazy, useContext, useEffect, useState } from "react";
+import { Suspense, createContext, lazy, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabase.js";
-import { listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, uploadStaffDocument } from "../data/api.js";
+import TwoStep from "./TwoStep.jsx";
+import { twoStepState, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, uploadStaffDocument } from "../data/api.js";
 import { saveJoinPhoto } from "../data/photos.js";
 import { gradeLabel } from "./PersonCard.jsx";
 import { LogoMark } from "./Logo.jsx";
@@ -462,6 +463,7 @@ export default function AuthGate({ children }) {
     window.history.replaceState(null, "", on ? "/parent" : "/");
   };
 
+  const recheck = useRef(null);
   useEffect(() => {
     clearLegacyCaches();
     let current = null;
@@ -475,6 +477,9 @@ export default function AuthGate({ children }) {
       if (u.phone && !u.email) return setState({ status: "parent", phone: u.phone });
       setState({ status: "checking" });
       try {
+        // An enrolled account has no visible schools until the code is verified.
+        const mode = await twoStepState();
+        if (mode !== "ok") return setState({ status: "two-step", mode });
         const memberships = await listMemberships(u.email);
         if (!memberships.length) {
           const requests = await myAccessRequests().catch(() => []);
@@ -489,6 +494,12 @@ export default function AuthGate({ children }) {
         setError("Couldn’t check your access. Please try again.");
       }
     }
+
+    recheck.current = async () => {
+      const { data } = await supabase.auth.getSession();
+      current = null;
+      resolve(data.session);
+    };
 
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session) current = null;
@@ -514,6 +525,10 @@ export default function AuthGate({ children }) {
         {children}
       </AuthContext.Provider>
     );
+  }
+
+  if (state.status === "two-step") {
+    return <TwoStep mode={state.mode} onDone={() => recheck.current()} onSignOut={logOut} />;
   }
 
   if (state.status === "parent") {

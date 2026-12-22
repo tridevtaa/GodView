@@ -5,8 +5,19 @@ import GlassPill from "./GlassPill.jsx";
 import AccountMenu from "./AccountMenu.jsx";
 import GoddessFace from "./GoddessFace.jsx";
 import Icon from "./Icon.jsx";
+import { SCREEN_PIC, SECTION_PIC, picUrl } from "../data/icons.js";
 import { useBackToClose } from "./Chat.jsx";
 import { SECTION_LABEL } from "../data/screens.js";
+
+// One of Godview's pictures (data/icons.js), a little muted until its tab is
+// open; the line icon when there's none (or it hasn't been made yet).
+function PicIcon({ pic, icon, on, size }) {
+  const [missing, setMissing] = useState(false);
+  if (pic && !missing)
+    return <img className={`tab-icon tab-pic${on ? " is-on" : ""}`} src={picUrl(pic)} alt="" width={size} height={size} decoding="async" onError={() => setMissing(true)} />;
+  return <Icon name={icon} size={size} className="tab-icon" weight={on ? "fill" : "regular"} />;
+}
+const TabIcon = ({ value, on, size }) => <PicIcon pic={SECTION_PIC[value]} icon={ICONS[value] ?? "file"} on={on} size={size} />;
 
 const ICONS = { home: "home", students: "scholar", academics: "academics", planner: "calendar", fees: "rupee", requests: "plane", employees: "teacher", transport: "bus" };
 
@@ -91,7 +102,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
   const waiting = rest.reduce((n, [, , count]) => n + (count || 0), 0);
   const tab = ([value, label, count]) => (
     <button key={value} className={mode === value ? "active" : ""} aria-current={mode === value ? "page" : undefined} aria-label={label} onClick={() => onMode(value)}>
-      <Icon name={ICONS[value] ?? "file"} size={22} className="tab-icon" weight={mode === value ? "fill" : "regular"} />
+      <TabIcon value={value} on={mode === value} size={22} />
       <span className="tab-label">{label}</span>
       {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
     </button>
@@ -114,7 +125,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
       // No hover (touch tablets): a tap opens the panel, the only way to its screens
       onClick={() => (canHover ? (close(), onMode(value)) : setOpen(open === value ? null : value))}
     >
-      <Icon name={ICONS[value] ?? "file"} size={20} className="tab-icon" weight={mode === value ? "fill" : "regular"} />
+      <TabIcon value={value} on={mode === value} size={20} />
       <span className="tab-label">{label}</span>
       {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
     </button>
@@ -129,7 +140,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
       onMouseEnter={() => open && open !== "search" && later(close, 70)}
       onClick={() => (close(), onMode(value))}
     >
-      <Icon name={ICONS[value] ?? "file"} size={20} className="tab-icon" weight={mode === value ? "fill" : "regular"} />
+      <TabIcon value={value} on={mode === value} size={20} />
       <span className="tab-label">{label}</span>
       {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
     </button>
@@ -155,7 +166,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
           <span className="topbar-right">
             {wide && (
               <button type="button" className={`nav-icon-btn${open === "search" ? " is-open" : ""}`} aria-label="Search" aria-expanded={open === "search"} onClick={() => (open === "search" ? close() : setOpen("search"))}>
-                <Icon name="search" size={18} />
+                <PicIcon pic="magnifier" icon="search" on size={20} />
               </button>
             )}
             {/* Messages sit with search */}
@@ -193,11 +204,11 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
           <GlassPill index={at} count={bar.length + 2} />
           {bar.map(tab)}
           <button aria-haspopup="dialog" onClick={() => setFinding(true)}>
-            <Icon name="search" size={22} className="tab-icon" />
+            <PicIcon pic="magnifier" icon="search" size={22} />
             <span className="tab-label">Search</span>
           </button>
           <button className={inMore ? "active" : ""} aria-haspopup="dialog" onClick={() => setMore(true)}>
-            <Icon name="grid" size={22} className="tab-icon" weight={inMore ? "fill" : "regular"} />
+            <PicIcon pic="more-grid" icon="grid" on={inMore} size={22} />
             <span className="tab-label">More</span>
             {waiting > 0 && <span className="seg-count">{waiting > 99 ? "99+" : waiting}</span>}
           </button>
@@ -335,9 +346,15 @@ function MoreSheet({ screens, onPick, onClose }) {
                 .filter((s) => s.section === g)
                 .map((s) => (
                   <button key={s.key} type="button" className="more-item" onClick={() => onPick(s.key)}>
-                    <span className={`more-icon t-${MORE_TONE[s.key] ?? "indigo"}`}>
-                      <Icon name={s.icon} size={24} weight="fill" />
-                    </span>
+                    {SCREEN_PIC[s.key] ? (
+                      <span className="more-icon is-pic">
+                        <img src={picUrl(SCREEN_PIC[s.key])} alt="" width="48" height="48" decoding="async" />
+                      </span>
+                    ) : (
+                      <span className={`more-icon t-${MORE_TONE[s.key] ?? "indigo"}`}>
+                        <Icon name={s.icon} size={24} weight="fill" />
+                      </span>
+                    )}
                     <span>{s.label}</span>
                     {s.count > 0 && <span className="seg-count">{s.count}</span>}
                   </button>

@@ -29,6 +29,14 @@ const must = ({ data, error }) => {
 
 // -------------------------------------------------------------- reading ---
 
+export async function twoStepState() {
+  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) throw error;
+  if (data.currentLevel === "aal2") return "ok";
+  if (data.nextLevel === "aal2") return "code";
+  return must(await supabase.rpc("two_step_required")) ? "setup" : "ok";
+}
+
 export async function listMemberships(email) {
   const rows = must(
     await supabase
@@ -866,9 +874,10 @@ export async function studentLedger(studentId) {
 // owner's payment log.
 // dues: ids of the dues being paid for (ticked on the student's Fees tab);
 // they're paid first. Left out, the oldest dues are paid first.
-export async function recordPayment(studentId, { amount, method, reference, paid_on, note, collected_by, dues }) {
+export async function recordPayment(studentId, { amount, method, reference, paid_on, note, collected_by, dues, requestId, second }) {
   const rows = must(
-    await supabase.rpc("record_payment", {
+    await supabase.rpc(second ? "record_split_payment" : "record_payment", {
+      ...(second ? { p_second_amount: second.amount, p_second_method: second.method, p_second_reference: second.reference } : {}),
       p_student: studentId,
       p_amount: Number(amount),
       p_method: method,
@@ -876,11 +885,12 @@ export async function recordPayment(studentId, { amount, method, reference, paid
       p_paid_on: paid_on || null,
       p_note: note || null,
       p_collected_by: collected_by,
-      p_device: deviceInfo(),
+      p_device: { ...deviceInfo(), payment_request_id: requestId },
       ...(dues?.length ? { p_dues: dues } : {}),
     })
   );
-  return rows?.[0];
+  if (rows?.length !== (second ? 2 : 1) || rows.some((r) => !r.payment_id || !r.receipt_no)) throw new Error("Missing payment confirmation");
+  return { ...rows[0], receipts: rows };
 }
 
 // Owners/admins: payments received since a day (for Home's chart).
@@ -907,7 +917,7 @@ export async function feeCollection(schoolId, from, to) {
   return all(() =>
     supabase
       .from("fee_payments")
-      .select("id, student_id, amount, method, reference, paid_on, receipt_no, received_by, student:students(name, admission_no)")
+      .select("id, student_id, amount, method, reference, paid_on, receipt_no, collected_by, received_by, student:students(name, admission_no)")
       .eq("school_id", schoolId)
       .eq("status", "success")
       .gte("paid_on", from)
@@ -1323,9 +1333,14 @@ export async function parentFamily() {
       .order("name")
   );
   const schoolIds = [...new Set(kids.map((k) => k.school_id))];
-  const schools = schoolIds.length
-    ? must(await supabase.from("schools").select("id, name, short_name, logo_path, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng").in("id", schoolIds))
-    : [];
+  const fields = "id, name, short_name, logo_path, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng";
+  let schools = [];
+  if (schoolIds.length) {
+    const read = (columns) => supabase.from("schools").select(columns).in("id", schoolIds);
+    const result = await read(fields + ", upi_mcc");
+    const legacy = result.error?.code === "42703" && result.error.message.includes("upi_mcc");
+    schools = must(legacy ? await read(fields) : result);
+  }
   const bySchool = new Map(schools.map((s) => [s.id, s]));
   const children = kids.map((k) => {
     // The newest session they're enrolled in.
@@ -1570,6 +1585,13 @@ export async function childSyllabus(studentId) {
 // ----------------------------------------------------------- attendance ---
 
 // Marks already saved for a day (the caller's students only).
+export async function monthlyAttendance(sessionId, month) {
+  const [year, m] = month.split("-").map(Number);
+  const next = new Date(Date.UTC(year, m, 1)).toISOString().slice(0, 10);
+  return all(() => supabase.from("attendance").select("student_id,day,status").eq("session_id", sessionId)
+    .gte("day", month + "-01").lt("day", next).order("day").order("student_id"));
+}
+
 export async function loadAttendance(sessionId, day) {
   return all(() => supabase.from("attendance").select("student_id, status, marked_by, marked_at").eq("session_id", sessionId).eq("day", day));
 }
@@ -1600,8 +1622,13 @@ const monthAsk = new Map();
 export function attendanceMonth(studentId, day) {
   const key = `${studentId}:${day}`;
   if (!monthAsk.has(key)) {
-    monthAsk.set(key, attendanceMonthFresh(studentId, day));
-    setTimeout(() => monthAsk.delete(key), 15000);
+    const request = attendanceMonthFresh(studentId, day);
+    monthAsk.set(key, request);
+    const clear = () => {
+      if (monthAsk.get(key) === request) monthAsk.delete(key);
+    };
+    request.catch(clear);
+    setTimeout(clear, 15000);
   }
   return monthAsk.get(key);
 }
@@ -1988,4 +2015,15 @@ export async function setCheckinSettings(schoolId, { enabled, radius, lateAfter 
 
 export async function checkinSettings(schoolId) {
   return must(await supabase.from("schools").select("checkin_enabled, checkin_radius_m, checkin_late_after, lat, lng").eq("id", schoolId).single());
+}
+
+// A parent: the UPI payments they've told the school about, newest first.
+export async function parentUpiClaims(studentId) {
+  return must(
+    await supabase.from("upi_claims").select("id, amount, utr, paid_on, status, reason, created_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(10)
+  );
+}
+
+export async function claimUpiPayment(studentId, amount, utr, paidOn) {
+  return must(await supabase.rpc("claim_upi_payment", { p_student: studentId, p_amount: Number(amount), p_utr: String(utr).replace(/\s/g, ""), p_paid_on: paidOn || null }));
 }

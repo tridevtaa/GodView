@@ -6,6 +6,7 @@ import { NEEDS } from "../data/needs.js";
 import { useUpcoming } from "./CalendarPage.jsx";
 import { useNotices } from "./NoticeBoard.jsx";
 import Icon from "./Icon.jsx";
+import { picUrl } from "../data/icons.js";
 import { NotifyPrompt } from "./Notify.jsx";
 import { useFeeTrend, useWide } from "./HomeTrend.jsx";
 import { usePerms } from "../data/permissions.js";
@@ -403,10 +404,10 @@ function QuickActions({ actions, onAction }) {
 }
 
 // A small 3D picture, the same set as the student profile's details
-// (Fluent Emoji, public/icons/3d).
+// (Godview's icons, data/icons.js).
 function Pic({ name, big = false }) {
   const size = big ? 60 : 28;
-  return <img className={`hc-pic${big ? " is-big" : ""}`} src={`/icons/3d/${name}.png`} alt="" width={size} height={size} loading="lazy" decoding="async" />;
+  return <img className={`hc-pic${big ? " is-big" : ""}`} src={picUrl(name)} alt="" width={size} height={size} loading="lazy" decoding="async" />;
 }
 
 // Present today as a ring (pct 0 to 100).

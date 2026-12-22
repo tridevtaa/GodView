@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { answerRequest, cancelParentRequest, loadThread, markThreadRead, sendMessage } from "../data/api.js";
+import { parentMessages } from "../data/parentHome.js";
 import Icon from "./Icon.jsx";
 import { onFresh } from "../pwa/fresh.js";
 import { haptic } from "../pwa/haptics.js";
@@ -42,6 +43,13 @@ function dayLabel(iso) {
 export default function Chat({ studentId, viewer, me, canSend = true, canAnswer = false, actions, refreshKey = 0, onRead, head, headOnPhone = false, screen = false }) {
   const [items, setItems] = useState(null);
   const [text, setText] = useState("");
+  const [query, setQuery] = useState("");
+  const [requestsOnly, setRequestsOnly] = useState(false);
+  const filtered = viewer === "parent" ? parentMessages(items, query, requestsOnly) : items;
+  useEffect(() => {
+    setQuery("");
+    setRequestsOnly(false);
+  }, [refreshKey, studentId]);
   const [error, setError] = useState("");
   const scroller = useRef(null);
   const box = useRef(null);
@@ -120,6 +128,8 @@ export default function Chat({ studentId, viewer, me, canSend = true, canAnswer 
       from_parent: viewer === "parent",
       created_at: new Date().toISOString(),
     };
+    setQuery("");
+    setRequestsOnly(false);
     stick.current = true;
     setItems((x) => [...(x ?? []), temp]);
     setText("");
@@ -162,6 +172,12 @@ export default function Chat({ studentId, viewer, me, canSend = true, canAnswer 
   return (
     <div className={`chat${screen ? " is-screen" : ""}`}>
       {head && <header className={`chat-head${headOnPhone ? " is-phone-only" : ""}`}>{head}</header>}
+      {viewer === "parent" && (items?.length > 0 || query || requestsOnly) && (
+        <div className="pa-thread-filter">
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search messages" aria-label="Search messages and requests" />
+          <button className="chat-chip" type="button" aria-pressed={requestsOnly} onClick={() => setRequestsOnly(!requestsOnly)}>Requests</button>
+        </div>
+      )}
       <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
         {items === null && !error && <p className="row-sub chat-empty">Loading…</p>}
         {items?.length === 0 && (
@@ -169,9 +185,10 @@ export default function Chat({ studentId, viewer, me, canSend = true, canAnswer 
             {viewer === "staff" ? "No messages yet. Write to the parents below." : "No messages yet. Write to the school below."}
           </p>
         )}
+        {items?.length > 0 && !filtered.length && <p className="row-sub chat-empty" role="status">No matching messages or requests.</p>}
         <ol className="chat-list">
-          {items?.map((m, i) => {
-            const prev = items[i - 1];
+          {filtered?.map((m, i) => {
+            const prev = filtered[i - 1];
             const newDay = !prev || dayLabel(prev.created_at) !== dayLabel(m.created_at);
             const sameAuthor = prev && !newDay && prev.type === "message" && m.type === "message" && prev.author === m.author;
             return (

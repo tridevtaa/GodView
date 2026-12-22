@@ -8,8 +8,11 @@ import Icon from "./Icon.jsx";
 // with the grades, the sort, active or inactive and "show only"; changes apply straight away, and
 // the button counts what's on (the direction is SortArrow, beside it). grades: gradeOptions(); sort is
 // always one of grade, fee or results; withSort, withFee and onNeed depend on what this person can use.
-const SORT_START = { grade: "asc", fee: "desc", perf: "asc" };
+const SORT_START = { name: "asc", roll: "asc", admitted: "desc", grade: "asc", fee: "desc", perf: "asc" };
 const SORT_FIRST = {
+  name: { asc: "A to Z", desc: "Z to A" },
+  roll: { asc: "Lowest roll first", desc: "Highest roll first" },
+  admitted: { asc: "Earliest admission", desc: "Newest admission" },
   grade: { asc: "Junior first", desc: "Senior first" },
   fee: { asc: "Least due", desc: "Most due" },
   perf: { asc: "Lowest first", desc: "Highest first" },
@@ -32,7 +35,7 @@ export function SortArrow({ sort, onSort }) {
 }
 
 // bus/onBus: Transport, "bus" (on the bus) or "none" (not); for those who see transport.
-export default function FilterSheet({ grades, picked, onPick, sort, onSort, withSort, withFee, need, onNeed, bus = null, onBus, status, onStatus, shown }) {
+export default function FilterSheet({ grades, sections = [], section, onSection, recent = [], openRecent, picked, onPick, sort, onSort, withSort, withFee, need, onNeed, bus = null, onBus, status, onStatus, shown }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -41,15 +44,16 @@ export default function FilterSheet({ grades, picked, onPick, sort, onSort, with
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const on = (picked.length ? 1 : 0) + (need ? 1 : 0) + (bus ? 1 : 0) + (status !== "active" ? 1 : 0);
+  const on = (section ? 1 : 0) + (picked.length ? 1 : 0) + (need ? 1 : 0) + (bus ? 1 : 0) + (status !== "active" ? 1 : 0);
   const toggle = (g) => onPick(grades.map((o) => o.value).filter((v) => (v === g ? !picked.includes(v) : picked.includes(v))));
   const clear = () => {
+    onSection?.("");
     onPick([]);
     onNeed?.(null);
     onBus?.(null);
     onStatus("active");
   };
-  const sorts = [["grade", "Grade"], ...(withFee ? [["fee", "Fee due"]] : []), ["perf", "Results"]];
+  const sorts = [["grade", "Grade"], ["name", "Name"], ["roll", "Roll no."], ["admitted", "Admission date"], ...(withFee ? [["fee", "Fee due"]] : []), ["perf", "Results"]];
   const sortChip = ([by, label]) => (
     <button
       key={by}
@@ -80,6 +84,18 @@ export default function FilterSheet({ grades, picked, onPick, sort, onSort, with
                 </button>
               </header>
               <div className="filter-body">
+                {recent.length > 0 && (
+                  <>
+                    <h3>Recently viewed</h3>
+                    <div className="filter-chips">
+                      {recent.map((s) => (
+                        <button key={s.id} type="button" className="chip-btn" onClick={() => { setOpen(false); openRecent(s.id); }}>
+                          {s.name} · {[s.class, s.section].filter(Boolean).join(" ")}{s.admission_no ? " #" + s.admission_no : ""}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 <h3>Grade</h3>
                 <div className="filter-chips">
                   <button type="button" className={`chip-btn${picked.length ? "" : " is-on"}`} onClick={() => onPick([])}>
@@ -91,6 +107,18 @@ export default function FilterSheet({ grades, picked, onPick, sort, onSort, with
                     </button>
                   ))}
                 </div>
+                {sections.length > 0 && (
+                  <>
+                    <h3>Section</h3>
+                    <div className="filter-chips">
+                      {["", ...sections].map((value) => (
+                        <button type="button" key={value} className={`chip-btn${section === value ? " is-on" : ""}`} aria-pressed={section === value} onClick={() => onSection(value)}>
+                          {value || "All"}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
                 {withSort && (
                   <>
                     <h3>Sort by</h3>

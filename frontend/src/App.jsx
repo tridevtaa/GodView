@@ -1,3 +1,4 @@
+import StudentActions from "./components/StudentActions.jsx";
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import InstallPrompt from "./components/InstallPrompt.jsx";
 import TopBar from "./components/TopBar.jsx";
@@ -37,7 +38,7 @@ import { AiCard, InsightsButton, useInsights } from "./components/AiInsights.jsx
 import { primeVoice } from "./components/voicePlayer.js";
 
 const SEARCH_KEYS = {
-  students: ["name", "parent_name", "mother_name", "admission_no", "class", "section", "parent_phone", "srn", "city"],
+  students: ["name", "parent_name", "mother_name", "admission_no", "class", "section", "roll_no", "parent_phone", "father_phone", "mother_phone", "srn", "city"],
   employees: ["name", "designation", "department", "employee_no"],
 };
 
@@ -288,20 +289,36 @@ export default function App() {
         ),
     [people]
   );
+  const [sectionPick, setSectionPick] = useState("");
+  const sectionsInSession = useMemo(() => [...new Set(current.map((s) => s.section).filter(Boolean))].sort(), [current]);
+  const [recentIds, setRecentIds] = useState([]);
+  useEffect(() => {
+    setRecentIds([]);
+    setSectionPick("");
+  }, [school.id, user.id, sessionId]);
+  useEffect(() => {
+    if (openId && dataMode === "students" && current.some((s) => s.id === openId)) {
+      setRecentIds((prev) => prev[0] === openId ? prev : [openId, ...prev.filter((id) => id !== openId)].slice(0, 8));
+    }
+  }, [openId, dataMode, current]);
+  const recentStudents = recentIds.map((id) => current.find((s) => s.id === id)).filter(Boolean);
   const gradeChoices = useMemo(() => (mode === "students" ? gradeOptions(current) : []), [current, mode]);
   const inGrade = useMemo(() => {
     let rows = current;
+    if (mode === "students" && sectionPick) rows = rows.filter((p) => p.section === sectionPick);
     if (mode === "students" && pickedGrades.length) rows = rows.filter((p) => pickedGrades.includes(p.class));
     if (mode === "students" && NEEDS[needPick]) rows = rows.filter(NEEDS[needPick].test);
     if (mode === "students" && busPick) rows = rows.filter((p) => Boolean(p.uses_bus) === (busPick === "bus"));
     if (mode === "students" && statusPick !== "all") rows = rows.filter((p) => (p.status || "active") === statusPick);
     return rows;
-  }, [current, mode, pickedGrades, needPick, busPick, statusPick]);
+  }, [current, mode, sectionPick, pickedGrades, needPick, busPick, statusPick]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return inGrade;
+    const phone = /^[+\d ()-]+$/.test(q) ? q.replace(/\D/g, "") : "";
     return inGrade.filter((p) =>
+      (mode === "students" && phone.length >= 4 && [p.parent_phone, p.father_phone, p.mother_phone, p.admission_no].some((v) => String(v ?? "").replace(/\D/g, "").includes(phone))) ||
       SEARCH_KEYS[mode].some((k) => String(p[k] ?? "").toLowerCase().includes(q))
     );
   }, [inGrade, query, mode]);
@@ -344,6 +361,13 @@ export default function App() {
     const byGrade = (a, b) => gradeRank(a.class ?? "") - gradeRank(b.class ?? "") || String(a.section ?? "").localeCompare(String(b.section ?? ""));
     const byName = (a, b) => String(a.name ?? "").localeCompare(String(b.name ?? ""));
     return [...visible].sort((a, b) => {
+      if (sort.by === "name") return dir * byName(a, b) || byGrade(a, b);
+      if (sort.by === "roll" || sort.by === "admitted") {
+        const field = sort.by === "roll" ? "roll_no" : "admission_date";
+        const x = String(a[field] ?? "").trim(), y = String(b[field] ?? "").trim();
+        if (!x || !y) return x ? -1 : y ? 1 : byName(a, b);
+        return dir * x.localeCompare(y, "en", { numeric: true }) || byName(a, b);
+      }
       if (sort.by === "grade") return dir * byGrade(a, b) || byName(a, b);
       if (sort.by === "fee") return dir * ((Number(a.fee_due) || 0) - (Number(b.fee_due) || 0)) || byGrade(a, b) || byName(a, b);
       // Performance: students without marks go last either way
@@ -442,6 +466,7 @@ export default function App() {
     setMode(page);
     setTab?.(tab ?? first);
     setQuery("");
+    setSectionPick("");
     setPickedGrades([]);
     setStatusPick("active");
     setOpenId(null);
@@ -452,6 +477,7 @@ export default function App() {
 
   function switchSession(id) {
     setPickedSession(id);
+    setSectionPick("");
     setPickedGrades([]);
     setOpenId(null);
   }
@@ -499,7 +525,7 @@ export default function App() {
   }, [mode, currentSession, viewOnly, leads, todayIso, current, perms.attendance]);
 
   const insHere = isStudents ? insR : insS;
-  const filtered = Boolean(query.trim()) || (isStudents && (pickedGrades.length > 0 || needPick || busPick || statusPick !== "active"));
+  const filtered = Boolean(query.trim()) || (isStudents && (sectionPick || pickedGrades.length > 0 || needPick || busPick || statusPick !== "active"));
   const showInsights = insHere.on && !filtered;
   // Today's attendance for who's showing. The school's numbers are per class,
   // so they narrow by grade but not by a search; a teacher's are per student.
@@ -510,7 +536,7 @@ export default function App() {
       const own = today.own.filter((r) => ids.has(r.student_id));
       return { present: own.filter((r) => r.status === "present" || r.status === "late").length, marked: own.length };
     }
-    if (today?.rows && !query.trim() && !needPick && !busPick && statusPick === "active") return attendanceTotals(today.rows.filter((r) => pickedGrades.includes(r.class)));
+    if (today?.rows && !sectionPick && !query.trim() && !needPick && !busPick && statusPick === "active") return attendanceTotals(today.rows.filter((r) => pickedGrades.includes(r.class)));
     return null;
   })();
 
@@ -589,6 +615,7 @@ export default function App() {
   const [calAdding, setCalAdding] = useState(false);
   // Collect fee pop-up, over whatever page is open: {} to pick a student,
   // { student } when one was tapped. feesAt nudges the Fees page to refresh.
+  const [actionsFor, setActionsFor] = useState(null);
   const [collect, setCollect] = useState(null);
   const [feesAt, setFeesAt] = useState(0);
   // The common search: the session's students (kept from the Students
@@ -732,6 +759,7 @@ export default function App() {
   const openStudents = (status = "active", grade = null) => {
     switchMode("students");
     setStatusPick(status);
+    setSectionPick("");
     setPickedGrades(grade ? [grade] : []);
     setNeedPick(null);
     setBusPick(null);
@@ -1197,6 +1225,11 @@ export default function App() {
           {isStudents && (
             <FilterSheet
               grades={gradeChoices}
+              sections={sectionsInSession}
+              section={sectionPick}
+              onSection={setSectionPick}
+              recent={recentStudents}
+              openRecent={openStudent}
               picked={pickedGrades}
               onPick={setPickedGrades}
               sort={sort}
@@ -1233,7 +1266,7 @@ export default function App() {
               {mode === "students" && (isAdmin || isPrincipal) && !viewOnly && source === "supabase" && school.plan !== "premium" && (
                 <InsightsButton section="results" label="Results insights" />
               )}
-              {isAdmin && !computerOnly && !loading && <ExportButton school={school} role={role} people={current} preselect={visible} label={`students-${currentLabel}`} />}
+              {isAdmin && !computerOnly && !loading && <ExportButton school={school} sessionId={sessionId} role={role} people={current} preselect={visible} label={`students-${currentLabel}`} />}
               {canEdit && !computerOnly && (
                 <button className="btn btn-secondary" onClick={() => setImporting(true)} aria-label="Import" title="Import">
                   <Icon name="upload" />
@@ -1282,8 +1315,15 @@ export default function App() {
         ) : (
           <Grid
             items={ordered}
-            resetKey={`${mode}|${query}|${pickedGrades.join(",")}|${needPick}|${busPick}|${statusPick}`}
-            render={(p, i) => <PersonCard key={p.id} person={p} mode={mode} index={i} showFee={seesFees} onOpen={() => openStudent(p.id)} />}
+            resetKey={`${mode}|${query}|${sectionPick}|${pickedGrades.join(",")}|${needPick}|${busPick}|${statusPick}`}
+            render={(p, i) => {
+                const card = <PersonCard key={p.id} person={p} mode={mode} index={i} showFee={seesFees} onOpen={() => openStudent(p.id)} />;
+                if (mode !== "students" || viewOnly || p.status === "inactive") return card;
+                return <div key={p.id} className="directory-person">
+                  {card}
+                  <button className="directory-more" aria-label={`Actions for ${p.name}`} aria-haspopup="dialog" onClick={() => setActionsFor(p)}>•••</button>
+                </div>;
+              }}
           />
         )}
         </>
@@ -1312,6 +1352,10 @@ export default function App() {
             onAct={onAskAct}
             onClose={closeAsk}
           />
+        )}
+        {actionsFor && !viewOnly && (
+          <StudentActions person={actionsFor} close={() => setActionsFor(null)}
+            open={openStudent} chats={true} collect={editsFees ? () => setCollect({ student: actionsFor }) : null} />
         )}
         {collect && editsFees && (
           <CollectFee

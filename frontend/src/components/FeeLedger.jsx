@@ -22,6 +22,7 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
   const [ledger, setLedger] = useState(null);
   const [error, setError] = useState("");
   const [paying, setPaying] = useState(false); // true: due now; "picked": the ticked dues
+  const [splitReceipts, setSplitReceipts] = useState([]);
   const [receipt, setReceipt] = useState(null);
   const [picked, setPicked] = useState(() => new Set());
   const pick = (id) =>
@@ -51,7 +52,14 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
     onChanged?.();
   }
 
-  if (error) return <p className="field-error">{error}</p>;
+  if (error) return (
+    <div role="alert">
+      {splitReceipts.length > 0 && <p>Payment recorded. Receipts {splitReceipts.map((r) => r.receipt_no).join(", ")}.</p>}
+      {receipt && <p>Payment recorded. Receipt {receipt}.</p>}
+      <p className="field-error">{error}</p>
+      <button className="btn btn-secondary" onClick={load}>Reload fees</button>
+    </div>
+  );
   if (!ledger) return <p className="row-sub">Loading…</p>;
 
   const { dues, payments, heads, sessions } = ledger;
@@ -78,6 +86,12 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
 
   return (
     <div className="ledger-view fees2">
+      {splitReceipts.length > 0 && <div className="phase3-stack" role="status">Split payment recorded.
+        {splitReceipts.map((r) => <button key={r.payment_id} className="btn btn-secondary" onClick={() => setReceipt(r.receipt_no)}>Receipt {r.receipt_no}</button>)}
+      </div>}
+      {receipt && !payments.some((p) => p.receipt_no === receipt) && (
+        <p role="status">Payment recorded. Receipt {receipt}. <button className="btn btn-secondary" onClick={load}>Reload receipt</button></p>
+      )}
       <Summary
         yearDues={yearDues}
         sid={sid}
@@ -99,11 +113,14 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
           onClose={() => setPaying(false)}
           onSave={async (form) => {
             const saved = await recordPayment(person.id, form);
+            if (!saved?.payment_id) throw new Error("Missing confirmation");
             haptic("success");
             setPaying(false);
             setPicked(new Set());
-            await changed();
-            setReceipt(saved?.receipt_no);
+            setSplitReceipts(form.second ? saved.receipts : []);
+            setReceipt(form.second ? null : saved.receipt_no);
+            await load();
+            Promise.resolve().then(() => onChanged?.()).catch(() => {});
           }}
         />
       )}
@@ -264,17 +281,26 @@ function Summary({ yearDues, sid, toneOf, open, late, dueNow, later, canEdit, pa
 // Collect: what it's for, how it was paid and who took it (CollectForm).
 // picked: the dues ticked on the page, to start from. On phones it slides up.
 function CollectPanel({ dues, sid, picked = [], onClose, onSave }) {
+  const [saving, setSaving] = useState(false);
+  async function save(form) {
+    setSaving(true);
+    try {
+      await onSave(form);
+    } finally {
+      setSaving(false);
+    }
+  }
   return (
     <>
-      <div className="fees2-sheet-backdrop" onClick={onClose} />
+      <div className="fees2-sheet-backdrop" onClick={saving ? undefined : onClose} />
       <section className="fees2-collect" aria-label="Collect fee">
         <header className="fees2-collect-head">
           <h3>Collect fee</h3>
-          <button className="icon-btn-sm" onClick={onClose} aria-label="Close">
+          <button className="icon-btn-sm" disabled={saving} onClick={onClose} aria-label="Close">
             <Icon name="x" size={16} />
           </button>
         </header>
-        <CollectForm dues={dues} sid={sid} picked={picked.map((d) => d.id)} onCancel={onClose} onSave={onSave} />
+        <CollectForm dues={dues} sid={sid} picked={picked.map((d) => d.id)} onCancel={onClose} onSave={save} />
       </section>
     </>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { studentLedger } from "../data/api.js";
 import { savePhoto } from "../data/photos.js";
 import { attendanceMonth, listAssignments, listResults, staffDocumentsFor, staffDocumentUrl, studentDocumentUrl, updateStudent, uploadStudentDocument } from "../data/api.js";
 import { idText } from "./Designation.jsx";
@@ -14,6 +15,7 @@ import { Photo, gradeLabel, tintFor } from "./PersonCard.jsx";
 import { rupees } from "../data/money.js";
 import { mapsLink } from "../data/maps.js";
 import Icon, { WhatsAppLogo } from "./Icon.jsx";
+import { ACTION_PIC, PROFILE_TAB_PIC, picUrl } from "../data/icons.js";
 import ClassCard, { ClassTeacherBadge, useClassTeachers } from "./ClassCard.jsx";
 import { usePerms } from "../data/permissions.js";
 
@@ -31,7 +33,7 @@ const digits = (n = "") => String(n).replace(/\D/g, "").slice(-10);
 
 // Facts shown as an icon and the value (the label is the tooltip); facts
 // without an icon keep a small label.
-// Each detail's picture: a small 3D image in public/icons/3d/<name>.png.
+// Each detail's picture: one of Godview's icons (data/icons.js).
 // To redraw one, save a new square PNG under the same name.
 const FACT_PIC = {
   Father: "man",
@@ -279,38 +281,67 @@ function StaffDocuments({ schoolId, email }) {
   );
 }
 
-// This month's attendance: a dot per marked day and the totals.
-export function MonthAttendance({ studentId, title = "This month" }) {
-  const [days, setDays] = useState(null);
+// Use local calendar months so midnight UTC cannot shift the selected month.
+export function MonthAttendance({ studentId, title = "Attendance" }) {
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState(null);
+  const now = new Date();
+  const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const date = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}-01`;
+  const key = `${studentId}:${date}:${retry}`;
   useEffect(() => {
-    const d = new Date();
-    const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    attendanceMonth(studentId, local).then(setDays, () => setDays([]));
-  }, [studentId]);
-  if (!days?.length) return null;
-  const n = (s) => days.filter((d) => d.status === s).length;
-  const present = n("present") + n("late");
+    let live = true;
+    attendanceMonth(studentId, date).then(
+      (days) => live && setResult({ key, days }),
+      () => live && setResult({ key, error: true })
+    );
+    return () => { live = false; };
+  }, [studentId, date, key]);
+  const days = result?.key === key ? result.days : null;
+  const present = days?.filter((d) => ["present", "late"].includes(d.status)).length;
   return (
     <section className="profile-group month-att">
       <h3>{title}</h3>
-      <div className="month-att-dots" aria-hidden="true">
-        {days.map((d) => (
-          <i key={d.day} className={`att-dot att-${d.status}`} title={`${d.day}: ${d.status}`} />
-        ))}
+      <div className="student-month">
+        <button type="button" className="btn-icon" aria-label="Previous month" onClick={() => setOffset(offset - 1)}>‹</button>
+        <strong>{month.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}</strong>
+        <button type="button" className="btn-icon" aria-label="Next month" disabled={offset === 0} onClick={() => setOffset(offset + 1)}>›</button>
       </div>
-      <p className="month-att-sum">
-        <strong>
-          {present} of {days.length} days
-        </strong>{" "}
-        {n("absent") > 0 && ` · ${n("absent")} absent`}
-        {n("late") > 0 && ` · ${n("late")} late`}
-        {n("leave") > 0 && ` · ${n("leave")} on leave`}
-      </p>
+      <div aria-live="polite">
+        {result?.key !== key ? "Loading attendance…" : result.error ? (
+          <p>Couldn’t load attendance. <button className="link-btn" onClick={() => setRetry(retry + 1)}>Retry</button></p>
+        ) : !days.length ? "No attendance recorded this month." : (
+          <>
+            <div className="month-att-dots" aria-hidden="true">
+              {days.map((d) => <i key={d.day} className={`att-dot att-${d.status}`} title={`${d.day}: ${d.status}`} />)}
+            </div>
+            <p className="month-att-sum">
+              <strong>{present} of {days.length} days present · {Math.round(100 * present / days.length)}%</strong>
+              {["absent", "late", "leave"].map((status) => {
+                const n = days.filter((d) => d.status === status).length;
+                return n ? ` · ${n} ${status === "leave" ? "on leave" : status}` : null;
+              })}
+            </p>
+            <details className="student-days" key={date}>
+              <summary>Daily records</summary>
+              {[...days].reverse().map((d) => <div key={d.day}><time dateTime={d.day}>{d.day}</time><span>{d.status}</span></div>)}
+            </details>
+          </>
+        )}
+      </div>
     </section>
   );
 }
 
 const TAB_ICONS = { details: "file", fees: "rupee", messages: "plane", results: "chart", certificates: "certificate" };
+
+// One of Godview's pictures (data/icons.js), or the line icon until it exists
+function Pic({ name, size, fallback, className = "" }) {
+  const [missing, setMissing] = useState(false);
+  if (missing || !name) return <Icon name={fallback} size={size} />;
+  return <img className={`pic-icon ${className}`} src={picUrl(name)} alt="" width={size} height={size} decoding="async" onError={() => setMissing(true)} />;
+}
 
 // The student page's sections (the highlight slides: see pwa/slideTabs.js)
 function SectionTabs({ tabs, tab, onTab }) {
@@ -318,7 +349,7 @@ function SectionTabs({ tabs, tab, onTab }) {
     <nav className="ig-tabs" aria-label="Profile sections">
       {tabs.map(([value, label]) => (
         <button key={value} className={tab === value ? "is-on" : ""} onClick={() => onTab(value)} aria-current={tab === value ? "page" : undefined}>
-          <Icon name={TAB_ICONS[value]} size={18} weight={tab === value ? "fill" : "regular"} />
+          <Pic name={PROFILE_TAB_PIC[value]} size={22} fallback={TAB_ICONS[value]} className="ig-tab-pic" />
           <span>{label}</span>
         </button>
       ))}
@@ -516,12 +547,12 @@ function StudentHero({ person, mode, school, schoolId, sessionId, routes, isAdmi
         {!editing && (
           <div className="ig-actions">
             {/* Messages with the parents, beside the other ways to reach them */}
-            <button className="ig-act ig-act-msg" onClick={() => onTab("messages")} aria-label="Messages" title="Messages">
-              <Icon name="message" size={18} />
+            <button className="ig-act ig-act-msg is-pic" onClick={() => onTab("messages")} aria-label="Messages" title="Messages">
+              <Pic name={ACTION_PIC.message} size={24} fallback="message" />
             </button>
             {callNo && (
-              <a className="ig-act" href={`tel:${callNo}`} aria-label="Call parent" title="Call parent">
-                <Icon name="phone" size={18} />
+              <a className="ig-act is-pic" href={`tel:${callNo}`} aria-label="Call parent" title="Call parent">
+                <Pic name={ACTION_PIC.call} size={24} fallback="phone" />
               </a>
             )}
             {callNo && (
@@ -530,14 +561,14 @@ function StudentHero({ person, mode, school, schoolId, sessionId, routes, isAdmi
               </a>
             )}
             {canEdit && (
-              <button className="ig-act" onClick={onEdit} aria-label="Edit details" title="Edit details">
-                <Icon name="edit" size={18} />
+              <button className="ig-act is-pic" onClick={onEdit} aria-label="Edit details" title="Edit details">
+                <Pic name={ACTION_PIC.edit} size={24} fallback="edit" />
               </button>
             )}
             {/* Owners only: opens the delete check (what goes with it, or Mark as Left) */}
             {onDelete && (
-              <button className="ig-act ig-act-del" onClick={onDelete} aria-label="Delete student" title="Delete student">
-                <Icon name="trash" size={18} />
+              <button className="ig-act ig-act-del is-pic" onClick={onDelete} aria-label="Delete student" title="Delete student">
+                <Pic name={ACTION_PIC.delete} size={24} fallback="trash" />
               </button>
             )}
           </div>
@@ -651,6 +682,13 @@ function GenderMark({ gender }) {
 // with a back bar and previous/next; employees as a pop-up.
 export default function ProfileModal({ person, mode, initialTab = "details", school, schoolId, sessionId, me, isAdmin, isOwner = false, canEdit, canWrite, onUpdate, onDeleted, onFeesChanged, onClose, routes = [], asPage = false, students = [], onOpenStudent }) {
   const [editing, setEditing] = useState(false);
+  const editGuard = useRef(null);
+  const cancelEdit = () => {
+    if (editGuard.current?.() !== false) setEditing(false);
+  };
+  const closeProfile = () => {
+    if (editGuard.current?.() !== false) onClose();
+  };
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState(initialTab);
   // Phones: Messages opens as a screen of its own; Back returns to Details.
@@ -660,7 +698,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== "Escape") return;
-      if (editing) setEditing(false);
+      if (editing) cancelEdit();
       else onClose();
     };
     window.addEventListener("keydown", onKey);
@@ -746,8 +784,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
               {!editing && (
                 <div className="ig-actions">
                   {callNo && (
-                    <a className="ig-act" href={`tel:${callNo}`} aria-label="Call" title="Call">
-                      <Icon name="phone" size={18} />
+                    <a className="ig-act is-pic" href={`tel:${callNo}`} aria-label="Call" title="Call">
+                      <Pic name={ACTION_PIC.call} size={24} fallback="phone" />
                     </a>
                   )}
                   {callNo && (
@@ -756,15 +794,15 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
                     </a>
                   )}
                   {canEdit && (
-                    <button className="ig-act" onClick={() => setEditing(true)} aria-label="Edit details" title="Edit details">
-                      <Icon name="edit" size={18} />
+                    <button className="ig-act is-pic" onClick={() => setEditing(true)} aria-label="Edit details" title="Edit details">
+                      <Pic name={ACTION_PIC.edit} size={24} fallback="edit" />
                     </button>
                   )}
                 </div>
               )}
             </div>
           </div>
-          <button className="btn-icon profile-close staff-close" onClick={onClose} aria-label="Close">
+          <button className="btn-icon profile-close staff-close" onClick={closeProfile} aria-label="Close">
             <Icon name="x" size={18} />
           </button>
         </header>
@@ -827,7 +865,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
               kind={mode}
               sessionId={sessionId}
               routes={routes}
-              onCancel={() => setEditing(false)}
+              editGuard={editGuard}
+              onCancel={cancelEdit}
               onDelete={isOwner && onDeleted ? () => setDeleting(true) : undefined}
               onSaved={(changes) => {
                 onUpdate(person.id, changes);
@@ -836,7 +875,8 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
             />
           ) : (
             <div className="profile-groups">
-              {isStudent && <MonthAttendance studentId={person.id} />}
+              {isStudent && <StudentActivity person={person} sessionId={sessionId} fees={isAdmin && perms.fees >= 1} results={perms.results >= 1} attendance={perms.attendance >= 1}/>}
+              {isStudent && perms.attendance >= 1 && <MonthAttendance studentId={person.id} />}
               {groups.length === 0 && <p className="row-sub">No details recorded yet.</p>}
               {/* One card per group (Family, Personal, School…): each fact
                   with its icon, its value, and what it is underneath */}
@@ -847,7 +887,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
                     {rows.map(([label, value, wide]) => (
                       <li key={label} className={wide ? "is-wide" : ""}>
                         <span className="fact-icon is-pic" aria-hidden="true">
-                          <img src={`/icons/3d/${FACT_PIC[label] ?? "memo"}.png`} alt="" width="34" height="34" loading="lazy" decoding="async" />
+                          <img src={picUrl(FACT_PIC[label] ?? "memo")} alt="" width="34" height="34" loading="lazy" decoding="async" />
                         </span>
                         <span className="fact-text">
                           <span className="fact-value">{value}</span>
@@ -904,7 +944,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
     <div className="profile-page">
       {del}
       <nav className="profile-page-bar" aria-label="Student">
-        <button className="back-btn" onClick={onClose} aria-label="Back to students" title="Back">
+        <button className="back-btn" onClick={closeProfile} aria-label="Back to students" title="Back">
           <Icon name="chevronLeft" size={22} />
         </button>
       </nav>
@@ -932,3 +972,37 @@ function StudentClass({ person, sessionId, students, onOpenStudent }) {
   );
 }
 
+
+function StudentActivity({person, sessionId, fees, results, attendance}) {
+  const [open,setOpen]=useState(false);
+  const [events,setEvents]=useState(null);
+  useEffect(()=>{
+    if(!open) return;
+    let live=true;
+    setEvents(null);
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-01`;
+    Promise.all([
+      fees ? studentLedger(person.id) : null,
+      results && sessionId ? listResults(person.id,sessionId) : [],
+      attendance ? attendanceMonth(person.id,month) : [],
+    ]).then(([ledger,marks,days])=>{
+      if(!live)return;
+      const items=[];
+      if(person.admission_date) items.push([person.admission_date,"Admitted"]);
+      for(const p of ledger?.payments ?? []) {
+        items.push([p.paid_on,`Receipt ${p.receipt_no} · ${rupees(p.amount)}`]);
+        if(p.status==="cancelled") items.push([p.cancelled_at ?? p.paid_on,`Receipt ${p.receipt_no} cancelled`]);
+      }
+      for(const r of marks) if(r.marks!=null) items.push([r.updated_at,`${r.exam} · ${r.subject} · ${r.marks}/${r.max_marks}`]);
+      for(const d of days) if(d.status!=="present") items.push([d.day,"Attendance · "+d.status]);
+      setEvents(items.sort((a,b)=>String(b[0]??"").localeCompare(String(a[0]??""))).slice(0,20));
+    }).catch(()=>live && setEvents(false));
+    return ()=>{live=false;};
+  },[open,person.id,person.admission_date,sessionId,fees,results,attendance]);
+  return <details className="profile-group phase3-stack" onToggle={(e)=>setOpen(e.currentTarget.open)}>
+    <summary>Student activity</summary>
+    {events===null?"Loading…":events===false?"Couldn’t load activity. Reopen to retry.":!events.length?"No activity recorded.":
+      events.map(([date,label],i)=><div className="phase3-line" key={i}><time>{String(date??"").slice(0,10)}</time><span>{label}</span></div>)}
+  </details>;
+}

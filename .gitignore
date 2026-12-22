@@ -22,3 +22,5 @@ scripts/*.local.json
 scripts/node_modules/
 scripts/.env.local
 scripts/out/
+# Icon studio: Google Flow originals (dev only)
+frontend/studio/originals/
