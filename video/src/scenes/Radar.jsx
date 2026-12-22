@@ -3,6 +3,7 @@ import { Bus, GraduationCap } from "@phosphor-icons/react";
 import { C, fontFamily } from "../theme.js";
 import { cardStyle, ease, useLayout } from "../ui.jsx";
 import { Caption, NightBg } from "../fx.jsx";
+import { RADAR } from "../timeline.mjs";
 
 // Made-up villages: [name, students, angle (deg, clockwise from up), distance (0 to 1 of 15 km)].
 const VILLAGES = [
@@ -31,8 +32,8 @@ const RINGS = [
   [10, 2 / 3, 143],
   [15, 1, 161],
 ];
-const SWEEP_AT = 8;
-const DEG_PER_FRAME = 6; // one turn every 2 seconds
+const SWEEP_AT = RADAR.sweep;
+const DEG_PER_FRAME = RADAR.degPerFrame; // one turn every 2 seconds
 const ROUTE = ["Dheen", "Saha", "Moga"]; // bus stops, then the school
 const ROADS = [
   [[-1.5, 0.9], [-0.7, 0.42], [0, 0], [0.8, -0.45], [1.6, -0.8]],
@@ -73,9 +74,9 @@ export function Radar() {
   const path = (pts) => pts.map((p, i) => `${i ? "L" : "M"}${P(p).join(" ")}`).join(" ");
 
   const route = [...ROUTE.map((n) => polar(byName[n][2], byName[n][3])), [0, 0]];
-  const busT = ease(frame, 44, 112);
+  const busT = ease(frame, RADAR.bus, RADAR.busEnd);
   const [bx, by] = P(along(route, busT));
-  const card = spring({ frame: frame - 84, fps, config: { damping: 12, mass: 0.7 } });
+  const card = spring({ frame: frame - RADAR.card, fps, config: { damping: 12, mass: 0.7 } });
   const saha = P(polar(byName.Saha[2], byName.Saha[3]));
 
   return (
@@ -213,7 +214,7 @@ export function Radar() {
       </span>
 
       {/* the bus */}
-      {frame >= 44 && (
+      {frame >= RADAR.bus && (
         <span
           style={{
             position: "absolute",
@@ -227,7 +228,7 @@ export function Radar() {
             background: "#fff",
             color: C.navy,
             boxShadow: "0 0 30px rgba(245,184,61,.9), 0 0 0 3px " + C.gold,
-            transform: `scale(${ease(frame, 44, 52)})`,
+            transform: `scale(${ease(frame, RADAR.bus, RADAR.bus + 8)})`,
             zIndex: 3,
           }}
         >

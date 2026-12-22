@@ -4,6 +4,7 @@ import { C } from "../theme.js";
 import { LogoMark, cardStyle, ease, useLayout } from "../ui.jsx";
 import { Tilt, useLand } from "../fx.jsx";
 import { Feature } from "./Feature.jsx";
+import { PARENTS } from "../timeline.mjs";
 
 const TILES = [
   [CurrencyInr, "Fees", "All paid", "#f1f7e0", "#5a7d0c"],
@@ -15,10 +16,10 @@ const DAYS = Array.from({ length: 16 }, (_, i) => (i === 9 ? "A" : "P"));
 
 // Notifications that fly in and land around the phone: [icon, tone, title, body, at, wide xy, tall xy].
 const PINGS = [
-  [CheckCircle, C.present, "Ishita reached school", "Present today · 7:52", 22, [-330, -330], [-290, -480]],
-  [BookOpenText, C.leave, "Homework for tomorrow", "Maths, page 42", 34, [380, -160], [290, -310]],
-  [ChartBar, C.violet, "Term 1 results are out", "Ishita scored 86%", 46, [-330, 330], [-290, 290]],
-  [MegaphoneSimple, C.brand, "Annual day on 14 Nov", "New notice from school", 58, [390, 200], [290, 480]],
+  [CheckCircle, C.present, "Ishita reached school", "Present today · 7:52", PARENTS.pings[0], [-330, -330], [-290, -480]],
+  [BookOpenText, C.leave, "Homework for tomorrow", "Maths, page 42", PARENTS.pings[1], [380, -160], [290, -310]],
+  [ChartBar, C.violet, "Term 1 results are out", "Ishita scored 86%", PARENTS.pings[2], [-330, 330], [-290, 290]],
+  [MegaphoneSimple, C.brand, "Annual day on 14 Nov", "New notice from school", PARENTS.pings[3], [390, 200], [290, 480]],
 ];
 
 function Phone() {
@@ -75,8 +76,8 @@ function Phone() {
       </div>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "flex-end", gap: 10 }}>
         {[
-          ["Ishita did well in the science quiz today!", false, 50],
-          ["Thank you, ma’am 🙏", true, 64],
+          ["Ishita did well in the science quiz today!", false, PARENTS.chats[0]],
+          ["Thank you, ma’am 🙏", true, PARENTS.chats[1]],
         ].map(([text, out, at]) => {
           const p = ease(frame, at, at + 8);
           return (

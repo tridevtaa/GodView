@@ -2,9 +2,10 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 import { ramp, fontFamily } from "../theme.js";
 import { ease, useLayout } from "../ui.jsx";
 import { NightBg } from "../fx.jsx";
+import { EYE } from "../timeline.mjs";
 
 // The logo draws itself, blinks, looks around, then the camera dives into the pupil.
-export const ZOOM_AT = 74;
+export const ZOOM_AT = EYE.zoom;
 
 export function Rays({ opacity = 0.14, speed = 0.3 }) {
   const frame = useCurrentFrame();

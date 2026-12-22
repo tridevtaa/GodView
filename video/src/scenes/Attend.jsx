@@ -4,6 +4,7 @@ import { C } from "../theme.js";
 import { Tap, cardStyle, ease, pressScale, useLayout } from "../ui.jsx";
 import { Burst, Tilt, useLand } from "../fx.jsx";
 import { Feature } from "./Feature.jsx";
+import { ATTEND } from "../timeline.mjs";
 
 // Made-up class, same names as the landing page mock.
 const REGISTER = [
@@ -13,7 +14,7 @@ const REGISTER = [
   ["MJ", "Meera Joshi", "#fef3c7"],
   ["RV", "Rohan Verma", "#dcfce7"],
 ];
-const T = { allTap: 28, cascade: 31, kabir: 58, rohan: 66, alert: 74 };
+const T = ATTEND;
 const TONE = { P: C.present, A: C.absent, L: C.leave };
 
 function markOf(i, frame) {

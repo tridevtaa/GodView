@@ -24,6 +24,7 @@ import {
 import { C, fontFamily } from "../theme.js";
 import { ease, useLayout } from "../ui.jsx";
 import { NightBg } from "../fx.jsx";
+import { WALL } from "../timeline.mjs";
 
 // Everything Godview does today (from the landing page list).
 const TILES = [
@@ -48,7 +49,7 @@ const TILES = [
   [Lock, "Access rules", C.gold],
   [ShieldCheck, "Data in India", C.present],
 ];
-export const COLLAPSE = 74;
+export const COLLAPSE = WALL.collapse;
 
 export function Wall() {
   const frame = useCurrentFrame();
@@ -67,7 +68,7 @@ export function Wall() {
   const rx = interpolate(pull, [0, 1], [30, 12]);
   const rz = interpolate(pull, [0, 1], [-10, -4]);
 
-  const text = spring({ frame: frame - 30, fps, config: { damping: 16, mass: 0.7 } });
+  const text = spring({ frame: frame - WALL.text, fps, config: { damping: 16, mass: 0.7 } });
   const gone = ease(frame, COLLAPSE + 4, COLLAPSE + 14);
 
   return (

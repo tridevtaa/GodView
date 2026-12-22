@@ -8,29 +8,33 @@ import { Money } from "./scenes/Money.jsx";
 import { Parents } from "./scenes/Parents.jsx";
 import { Radar } from "./scenes/Radar.jsx";
 import { Wall } from "./scenes/Wall.jsx";
+import { Insights } from "./scenes/Insights.jsx";
 import { End } from "./scenes/End.jsx";
+import { AT, DURATION, FPS } from "./timeline.mjs";
 
-export const FPS = 30;
-export const DURATION = 900; // 30s. Cuts land on 120 BPM beats (every 15 frames).
+export { DURATION, FPS };
 
-// [scene, start, length, wipe origin]. Later scenes sit on top and open with a circle wipe
+// [scene, start, next start, wipe origin]. Later scenes sit on top and open with a circle wipe
 // over the scene underneath, so each one overlaps the previous by 14 frames.
+// Cuts land on 120 BPM beats (every 15 frames).
+const OVERLAP = 14;
 const SCENES = [
-  [Hook, 0, 120],
-  [Eye, 120, 100],
-  [Attend, 206, 130, ["50%", "50%"]], // opens out of the pupil
-  [Money, 322, 134, ["30%", "75%"]],
-  [Parents, 442, 134, ["70%", "30%"]],
-  [Radar, 562, 134, ["64%", "52%"]],
-  [Wall, 682, 104, ["50%", "50%"]],
-  [End, 780, 120],
+  [Hook, AT.hook, AT.eye],
+  [Eye, AT.eye, AT.attend + OVERLAP],
+  [Attend, AT.attend, AT.money + OVERLAP, ["50%", "50%"]], // opens out of the pupil
+  [Money, AT.money, AT.parents + OVERLAP, ["30%", "75%"]],
+  [Parents, AT.parents, AT.radar + OVERLAP, ["70%", "30%"]],
+  [Radar, AT.radar, AT.ai + OVERLAP, ["64%", "52%"]],
+  [Insights, AT.ai, AT.wall + OVERLAP, ["72%", "40%"]],
+  [Wall, AT.wall, AT.end + 6, ["50%", "50%"]],
+  [End, AT.end, DURATION],
 ];
 
 export function Video() {
   return (
     <AbsoluteFill style={{ fontFamily, background: "#070a2b" }}>
-      {SCENES.map(([Scene, from, len, wipe], i) => (
-        <Sequence key={i} from={from} durationInFrames={len}>
+      {SCENES.map(([Scene, from, until, wipe], i) => (
+        <Sequence key={i} from={from} durationInFrames={until - from}>
           {wipe ? (
             <Iris x={wipe[0]} y={wipe[1]}>
               <Scene />

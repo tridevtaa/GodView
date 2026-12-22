@@ -4,6 +4,7 @@ import { C, rupees, fontFamily } from "../theme.js";
 import { Tap, cardStyle, ease, pressScale, useLayout } from "../ui.jsx";
 import { Burst, Tilt, useLand } from "../fx.jsx";
 import { Feature } from "./Feature.jsx";
+import { MONEY } from "../timeline.mjs";
 
 // Same made-up structure as the landing page mock.
 const FEES = [
@@ -14,12 +15,13 @@ const FEES = [
   ["Grade 9 to 10", 2800],
   ["Grade 11 · Non Medical", 3100],
 ];
-const T = { rows: 10, count: 14, create: 62, paid: 84 };
+const T = MONEY;
 
 function Row({ grade, amount, i }) {
   const frame = useCurrentFrame();
-  const p = useLand(T.rows + i * 4, 14);
-  const n = ease(frame, T.rows + i * 4 + 4, T.rows + i * 4 + 20);
+  const at = T.rows + i * T.rowGap;
+  const p = useLand(at, 14);
+  const n = ease(frame, at + 4, at + 20);
   const paidAt = T.create + 4 + i * 2;
   const paid = frame >= paidAt;
   const flash = ease(frame, paidAt, paidAt + 10);
@@ -64,7 +66,7 @@ function Row({ grade, amount, i }) {
 function FeeStack() {
   const frame = useCurrentFrame();
   const { tall } = useLayout();
-  const total = ease(frame, T.count, T.count + 40, 0, 1.84);
+  const total = ease(frame, T.count, T.count + T.countLen, 0, 1.84);
   const created = frame >= T.create + 3;
   const paidCard = useLand(T.paid, 11);
   return (

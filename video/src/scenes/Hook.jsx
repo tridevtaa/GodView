@@ -1,6 +1,7 @@
 import { AbsoluteFill, interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { C, BEAT, fontFamily } from "../theme.js";
 import { ease, useLayout } from "../ui.jsx";
+import { HOOK } from "../timeline.mjs";
 
 // One word per beat, each on its own colour. Earlier words pile up as clutter.
 const WORDS = [
@@ -12,7 +13,7 @@ const WORDS = [
   ["Parents.", "#fff", C.brand],
 ];
 const CHAOS_END = WORDS.length * BEAT; // 90
-const SUCK = 104; // clutter starts collapsing to the centre
+const SUCK = HOOK.suck; // clutter starts collapsing to the centre
 
 // Extra clutter so the screen feels crowded by the end.
 const EXTRA = ["Receipts", "Datesheet", "Notices", "Marks", "Calendar", "Chats", "Dues", "Syllabus", "Exams", "Leave", "Holidays", "Stops"];
@@ -29,7 +30,7 @@ export function Hook() {
 
   const slam = ease(frame, idx * BEAT, idx * BEAT + 5);
   const shake = inChaos && t < 4 ? (random(`sh${frame}`) - 0.5) * 18 : 0;
-  const suck = ease(frame, SUCK, 122);
+  const suck = ease(frame, SUCK, SUCK + 18);
 
   // Every word shown so far, plus extras after the third beat, scattered around.
   const stickers = [
@@ -91,7 +92,8 @@ export function Hook() {
 
 function Question({ frame, tall, suck }) {
   const words = ["Too", "much", "to", "keep", "an", "eye", "on?"];
-  const shrink = ease(frame, 112, 124);
+  // Holds for about a second and a half so it can be read, then shrinks into the eye.
+  const shrink = ease(frame, HOOK.shrink, HOOK.shrink + 12);
   return (
     <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", padding: tall ? "0 90px" : "0 200px" }}>
       <div
