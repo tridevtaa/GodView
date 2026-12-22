@@ -172,7 +172,7 @@ function PayDetails({ child, amount, startAtUtr, onDismiss, onSent }) {
       </div>
       {visible && <img className="upi-qr" alt={"UPI QR for " + name + " · " + rupees(amount)} src={png} />}
       {error && <span role="alert" className="field-error">{error}</span>}
-      <button type="button" className="upi-action" onClick={() => switchStep(true)}>
+      <button type="button" className="upi-action is-paid" onClick={() => switchStep(true)}>
         <CheckCircle size={21} /> I’ve paid
       </button>
       </>}

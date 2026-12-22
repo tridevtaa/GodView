@@ -22073,6 +22073,7 @@ button.hc-card:hover .hc-value {
   user-select: text;
 }
 .upi-detail button, .upi-sheet .upi-action { min-height: 50px; padding: 10px; color: white; background: var(--brand); font-size: 16px; }
+.upi-sheet .upi-action.is-paid { background: #0b7d55; }
 .upi-payee + .upi-detail, .upi-summary {
   background: radial-gradient(ellipse at top right, rgb(255 255 255 / 16%), transparent 58%),
     linear-gradient(120deg, var(--brand), var(--brand-deep));
