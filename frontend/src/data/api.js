@@ -1087,6 +1087,27 @@ export async function listUpiClaims(schoolId) {
   );
 }
 
+// Only send reference numbers to the school-scoped queries. Statement rows stay local.
+export async function statementRecords(schoolId, references, includePending = true) {
+  const claims = () => supabase.from("upi_claims")
+    .select("id, student_id, amount, utr, paid_on, status, student:students(name, admission_no)")
+    .eq("school_id", schoolId).order("id");
+  const pending = includePending ? await all(() => claims().eq("status", "pending")) : [];
+  const records = new Map(pending.map(c => [c.id, c]));
+  const payments = [];
+  for (let i = 0; i < references.length; i += 100) {
+    const batch = references.slice(i, i + 100);
+    const [found, receipts] = await Promise.all([
+      all(() => claims().in("utr", batch)),
+      all(() => supabase.from("fee_payments").select("id, student_id, amount, reference, paid_on, status, student:students(name, admission_no)")
+        .eq("school_id", schoolId).in("reference", batch).order("id")),
+    ]);
+    for (const c of found) records.set(c.id, c);
+    payments.push(...receipts);
+  }
+  return { claims: [...records.values()], payments };
+}
+
 export async function confirmUpiClaim(id, confirmedBy) {
   const rows = must(await supabase.rpc("confirm_upi_claim", { p_claim: id, p_collected_by: `UPI, confirmed by ${confirmedBy || "the office"}`.slice(0, 80), p_device: deviceInfo() }));
   return rows?.[0] ?? null;
@@ -1096,8 +1117,11 @@ export const rejectUpiClaim = async (id, reason) => must(await supabase.rpc("rej
 
 // A parent: the UPI payments they've told the school about, newest first.
 export async function parentUpiClaims(studentId) {
+  // Pending amounts still reduce the payable balance even after newer payments.
+  const since = new Date(Date.now() - 14 * 864e5).toISOString();
   return must(
-    await supabase.from("upi_claims").select("id, amount, utr, paid_on, status, reason, created_at").eq("student_id", studentId).order("created_at", { ascending: false }).limit(10)
+    await supabase.from("upi_claims").select("id, amount, utr, paid_on, status, reason, created_at")
+      .eq("student_id", studentId).or(`status.eq.pending,created_at.gte.${since}`).order("created_at", { ascending: false })
   );
 }
 

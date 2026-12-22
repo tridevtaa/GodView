@@ -36,11 +36,6 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>tel</string>
-		<string>upi</string>
-		<string>gpay</string>
-		<string>phonepe</string>
-		<string>paytmmp</string>
-		<string>navi</string>
 		<string>https</string>
 	</array>
 	<key>LSRequiresIPhoneOS</key>

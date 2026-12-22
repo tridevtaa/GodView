@@ -35,7 +35,7 @@ android {
         debug {
             // Installs next to the Play app while this is being built.
             applicationIdSuffix = ".dev"
-            manifestPlaceholders["appLabel"] = "Godview"
+            manifestPlaceholders["appLabel"] = "Godview Dev"
         }
         release {
             // TODO: Add your own signing config for the release build.

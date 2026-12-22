@@ -1,119 +1,114 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CheckCircle, Copy, QrCode } from "@phosphor-icons/react";
 import qrcode from "qrcode-generator";
 import { claimUpiPayment, parentUpiClaims } from "../data/api.js";
 import { rupees } from "../data/money.js";
-import { today } from "../data/dates.js";
-import { apps, providerLink, takesLinks, upiLink, upiReference } from "../data/upi.js";
+import { localDay, today } from "../data/dates.js";
+import { feeNote, upiLink, upiReference } from "../data/upi.js";
 import Icon from "./Icon.jsx";
-
-function UpiApps({ link }) {
-  const android = /Android/i.test(navigator.userAgent);
-  const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  if (!android && !ios) return <>
-    <Qr text={link} />
-    <p className="row-sub">Scan with any UPI app on your phone.</p>
-  </>;
-
-  const launch = (app) => (event) => {
-    const request = link.replace(/([?&]tr=)[^&]+/, (_, prefix) => prefix + upiReference());
-    event.currentTarget.href = providerLink(request, android, app);
-  };
-  return (
-    <div className="upi-apps" role="group" aria-label="Choose a UPI app">
-      <strong>Choose a UPI app</strong>
-      <div className="upi-app-grid">
-        {[...apps, null].map((app) => (
-          <a key={app?.[0] ?? "other"} className="btn btn-secondary" href={providerLink(link, android, app)} onClick={launch(app)}>
-            {app?.[0] ?? "Other UPI app"}
-          </a>
-        ))}
-      </div>
-      <p className="row-sub">Choose an app installed on your phone. After payment, return here and tap “I’ve paid”.</p>
-      <details>
-        <summary>Show QR code</summary>
-        <Qr text={link} />
-      </details>
-    </div>
-  );
-}
 
 const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
-// A parent pays the school's UPI ID from their UPI app (on a phone it opens
-// with everything filled in; on a computer, a QR to scan), then gives the
-// 12-digit UTR so the school can find it and send the receipt.
-function CopyUpi({ address }) {
-  const [message, setMessage] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(address.trim());
-      setMessage("UPI ID copied");
-    } catch { setMessage("Select the UPI ID above to copy it."); }
+// Render locally. Both QR actions use the same PNG, including a white quiet zone.
+function qrPng(link) {
+  const qr = qrcode(0, "M");
+  qr.addData(link);
+  qr.make();
+  const count = qr.getModuleCount();
+  const scale = Math.ceil(900 / (count + 8));
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = (count + 8) * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "black";
+  for (let y = 0; y < count; y++) {
+    for (let x = 0; x < count; x++) {
+      if (qr.isDark(y, x)) ctx.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
+    }
   }
-  return <>
-    <button type="button" className="link-btn" onClick={copy}>Copy UPI ID</button>
-    <span role="status">{message}</span>
-    <p className="row-sub">If an app declines, check your bank first. If no money was debited, pay manually using the UPI ID above. Verify the recipient before paying.</p>
-  </>;
+  return canvas.toDataURL("image/png");
 }
 
-// The school's UPI ID to copy into any UPI app.
-function PayById({ school, amount }) {
-  const [copied, setCopied] = useState(null); // true, or false when it couldn't
-  const copy = () => navigator.clipboard.writeText(school.upi_id.trim()).then(() => setCopied(true), () => setCopied(false));
-  return (
-    <div className="upi-id">
-      <span>
-        <strong>{school.upi_id}</strong>
-        <span>{school.upi_name || school.name}</span>
-      </span>
-      <button type="button" className="btn btn-primary" onClick={copy}>
-        <Icon name={copied ? "check" : "copy"} /> {copied ? "Copied" : "Copy UPI ID"}
-      </button>
-      <p className="row-sub" role="status">
-        {copied === false ? "Couldn’t copy it. Type the UPI ID above into your UPI app" : "In your UPI app, choose to pay a UPI ID, paste it"} and pay {amount > 0 ? rupees(amount) : "the amount"}.
-      </p>
-    </div>
-  );
-}
-
-export function UpiPay({ child, due: balance, onRefresh }) {
-  const [checking,setChecking]=useState(true);
-  const [unavailable,setUnavailable]=useState(false);
-  const [claims, setClaims] = useState([]);
-  const pending = claims.filter((c)=>c.status==="pending").reduce((s,c)=>s+Number(c.amount),0);
-  const due = Math.max(0, balance - pending);
-  const school = child.school;
-  const [step, setStep] = useState("idle"); // idle | pay | utr | sent
-  const [reference, setReference] = useState(upiReference);
-  const [amount, setAmount] = useState(() => String(Number(due.toFixed(2))));
+function PayDetails({ child, amount, startAtUtr, onDismiss, onSent }) {
+  const [entering, setEntering] = useState(startAtUtr);
   const [utr, setUtr] = useState("");
-  const [paidOn, setPaidOn] = useState(today());
+  const [paidOn, setPaidOn] = useState(today);
   const [busy, setBusy] = useState(false);
+  const earliest = new Date();
+  earliest.setDate(earliest.getDate() - 30);
+  const minDay = localDay(earliest);
+  const ready = utr.length === 12 && paidOn >= minDay && paidOn <= today() && !busy;
+  const dialog = useRef(null);
+  const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
-  const load = useCallback(() => {
-    setChecking(true);
-    return parentUpiClaims(child.id).then((rows)=>{setClaims(rows);setUnavailable(false);},()=>setUnavailable(true)).finally(()=>setChecking(false));
-  },[child.id]);
-  useEffect(() => {
-    load();
-  }, [load]);
-  useEffect(() => setAmount(String(Number(due.toFixed(2)))), [due]);
+  const [png, setPng] = useState("");
+  const [visible, setVisible] = useState(false);
+  const [reference] = useState(upiReference);
+  const { school } = child;
+  const address = school.upi_id.trim();
+  const name = school.upi_name || school.name;
 
-  const n = Number(amount);
-  const link = n > 0 ? upiLink({ upiId: school.upi_id, name: school.upi_name || school.name, amount: n, merchantCode: school.upi_mcc, reference }) : "";
-  const recent = claims.filter((c) => c.status === "pending" || Date.now() - new Date(c.created_at) < 14 * 864e5);
+  useEffect(() => {
+    const sheet = dialog.current;
+    sheet.showModal();
+    return () => sheet.close();
+  }, []);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(""), 1800);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function copy(label, value) {
+    setError("");
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+    } catch {
+      setCopied("");
+      setError("Select the " + label + " above and copy it manually.");
+    }
+  }
+
+  function openQr(download) {
+    setError("");
+    try {
+      const image = png || qrPng(upiLink({ upiId: address, name, amount, note: feeNote(child), merchantCode: school.upi_mcc, reference }));
+      setPng(image);
+      if (download) {
+        const a = document.createElement("a");
+        a.href = image;
+        a.download = "school-fees-qr.png";
+        a.click();
+      } else {
+        setVisible(!visible);
+      }
+    } catch {
+      setError("Couldn’t create the QR. Copy the amount and UPI ID above.");
+    }
+  }
+
+  function field(label, display, value) {
+    const done = copied === label;
+    return <div className="upi-detail">
+      <strong dir="ltr">{display}</strong>
+      <button type="button" aria-live="polite" onClick={() => copy(label, value)}>
+        {done ? <Icon name="check" size={21} /> : <Copy size={21} />}
+        {done ? (label === "amount" ? "Amount copied" : "UPI ID copied") : "Copy " + label}
+      </button>
+    </div>;
+  }
 
   async function send(e) {
     e.preventDefault();
+    if (!ready) return;
     setBusy(true);
     setError("");
     try {
-      await claimUpiPayment(child.id, n, utr, paidOn);
-      setStep("sent");
-      setUtr("");
-      load();
+      await claimUpiPayment(child.id, amount, utr, paidOn);
+      onSent();
     } catch (err) {
       const m = err?.message ?? "";
       setError(
@@ -131,9 +126,81 @@ export function UpiPay({ child, due: balance, onRefresh }) {
     setBusy(false);
   }
 
+  function switchStep(next) {
+    setEntering(next);
+    setError("");
+    setVisible(false);
+    dialog.current.scrollTop = 0;
+  }
+
+  return <dialog className="upi-sheet" ref={dialog} aria-label={entering ? "Payment details" : "Pay by UPI"}
+    onCancel={e => { e.preventDefault(); if (!busy) onDismiss(); }}
+    onClick={e => { if (!busy && e.target === e.currentTarget) onDismiss(); }}>
+    <div className="upi-sheet-body">
+      <div className="upi-payee">
+        {entering && !startAtUtr && <button type="button" disabled={busy} aria-label="Back" onClick={() => switchStep(false)}><Icon name="arrowLeft" size={20} /></button>}
+        <strong>{entering ? "Payment details" : name}</strong>
+        <button type="button" disabled={busy} aria-label="Close" onClick={onDismiss}><Icon name="x" size={19} /></button>
+      </div>
+      {entering ? <form className="upi-reference" onSubmit={send}>
+        <div className="upi-detail upi-summary">
+          <strong>{rupees(amount)}</strong>
+          <span>{child.name}</span>
+        </div>
+        <label className="upi-detail upi-entry">
+          <span>UPI reference (UTR)</span>
+          <small>Find the 12-digit number on your UPI receipt.</small>
+          <input className="input" inputMode="numeric" autoComplete="off" required pattern="[0-9]{12}"
+            value={utr} disabled={busy} onChange={e => { setUtr(e.target.value.replace(/[^0-9]/g, "").slice(0, 12)); setError(""); }}
+            placeholder="0000 0000 0000" aria-label="12-digit UTR" />
+        </label>
+        <label className="upi-date">
+          <Icon name="calendar" size={18} /> Paid on
+          <input type="date" required disabled={busy} value={paidOn} min={minDay} max={today()}
+            onChange={e => { setPaidOn(e.target.value); setError(""); }} />
+        </label>
+        {error && <span role="alert" className="field-error">{error}</span>}
+        <button className="upi-action" type="submit" disabled={!ready}>
+          <Icon name="send" size={20} /> {busy ? "Sending…" : "Send to school"}
+        </button>
+      </form> : <>
+      {field("amount", rupees(amount), amount.toFixed(2).replace(/\.00$/, ""))}
+      {field("UPI ID", address, address)}
+      <div className="upi-qr-actions">
+        <button type="button" onClick={() => openQr(true)}><Icon name="download" size={18} /> Download QR</button>
+        <button type="button" aria-expanded={visible} onClick={() => openQr(false)}><QrCode size={18} /> {visible ? "Hide QR" : "Show QR"}</button>
+      </div>
+      {visible && <img className="upi-qr" alt={"UPI QR for " + name + " · " + rupees(amount)} src={png} />}
+      {error && <span role="alert" className="field-error">{error}</span>}
+      <button type="button" className="upi-action" onClick={() => switchStep(true)}>
+        <CheckCircle size={21} /> I’ve paid
+      </button>
+      </>}
+    </div>
+  </dialog>;
+}
+
+export function UpiPay({ child, due: balance, onRefresh }) {
+  const [checking,setChecking]=useState(true);
+  const [unavailable,setUnavailable]=useState(false);
+  const [claims, setClaims] = useState([]);
+  const pending = claims.filter((c)=>c.status==="pending").reduce((s,c)=>s+Number(c.amount),0);
+  const due = Math.max(0, balance - pending);
+  const school = child.school;
+  const [step, setStep] = useState("idle"); // idle | pay | utr | sent
+  const load = useCallback(() => {
+    setChecking(true);
+    return parentUpiClaims(child.id).then((rows)=>{setClaims(rows);setUnavailable(false);},()=>setUnavailable(true)).finally(()=>setChecking(false));
+  },[child.id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  const n = Number(due.toFixed(2));
+  const recent = claims.filter((c) => c.status === "pending" || Date.now() - new Date(c.created_at) < 14 * 864e5);
+
   if(checking) return <p role="status">Checking UPI payments…</p>;
   if(unavailable) return <p role="alert">Couldn’t check pending payments. <button className="link-btn" onClick={load}>Retry</button></p>;
-  if (due <= 0 && !recent.length) return null;
+  if (n <= 0 && !recent.length) return null;
   return (
     <section className="pa-card">
       {pending > 0 && <div role="status">
@@ -155,75 +222,18 @@ export function UpiPay({ child, due: balance, onRefresh }) {
         </ul>
       )}
 
-      {due <= 0 ? null : step === "idle" || step === "sent" ? (
+      {n > 0 && (
         <div className="upi-pay-row">
           {step === "sent" && <span className="row-sub">Sent. The school will confirm it and your receipt will appear here.</span>}
-          <button type="button" className="btn btn-primary" onClick={() => { setReference(upiReference()); setStep("pay"); }}>
-            Pay {rupees(due)} by UPI
+          <button type="button" className="link-btn" onClick={() => setStep("utr")}>I’ve already paid · Enter UTR</button>
+          <button type="button" className="btn btn-primary" onClick={() => setStep("pay")}>
+            Pay {rupees(n)} by UPI
           </button>
+          {(step === "pay" || step === "utr") && <PayDetails key={[child.id, school.upi_id, school.upi_name, school.upi_mcc, n].join(":")}
+            child={child} amount={n} startAtUtr={step === "utr"}
+            onDismiss={() => setStep("idle")} onSent={() => { setStep("sent"); load(); }} />}
         </div>
-      ) : (
-        <form className="upi-pay" onSubmit={step === "utr" ? send : (e) => e.preventDefault()}>
-          {step === "pay" ? (
-            <>
-              <label className="upi-amount">
-                <span>Amount</span>
-                <span className="upi-amount-box">
-                  ₹<input inputMode="decimal" value={amount} onChange={(e) => {
-                    if (/^\d{0,9}(?:\.\d{0,2})?$/.test(e.target.value)) {
-                      setAmount(e.target.value);
-                      setReference(upiReference());
-                    }
-                  }} aria-label="Amount in rupees" />
-                </span>
-              </label>
-              {takesLinks(school) ? (
-                <>
-                  <p className="row-sub">To {school.upi_name || school.name} · {school.upi_id}</p>
-                  {n > 0 && <UpiApps link={link} />}
-                  <CopyUpi address={school.upi_id} />
-                </>
-              ) : (
-                <PayById school={school} amount={n} />
-              )}
-              <div className="upi-foot">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setStep("idle")}>
-                  Cancel
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" disabled={!(n > 0)} onClick={() => setStep("utr")}>
-                  I’ve paid <Icon name="arrowRight" />
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="upi-q">What's the UTR for your {n > 0 ? rupees(n) : ""} payment?</p>
-              <p className="row-sub">It's the 12-digit number on the payment in your UPI app (also called UPI reference or transaction ID).</p>
-              <input className="input upi-utr" inputMode="numeric" autoFocus value={utr} onChange={(e) => setUtr(e.target.value.replace(/[^0-9]/g, "").slice(0, 12))} placeholder="12 digits" aria-label="UTR" />
-              <label className="upi-date">
-                <span>Paid on</span>
-                <input type="date" className="input" value={paidOn} max={today()} onChange={(e) => setPaidOn(e.target.value)} />
-              </label>
-              {error && <p className="field-error">{error}</p>}
-              <div className="upi-foot">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setReference(upiReference()); setStep("pay"); }}>
-                  <Icon name="arrowLeft" /> Back
-                </button>
-                <button className="btn btn-primary btn-sm" disabled={busy || utr.length !== 12 || !(n > 0)}>
-                  {busy ? "Sending…" : "Send to school"}
-                </button>
-              </div>
-            </>
-          )}
-        </form>
       )}
     </section>
   );
-}
-
-function Qr({ text }) {
-  const q = qrcode(0, "M");
-  q.addData(text);
-  q.make();
-  return <span className="upi-qr" role="img" aria-label="UPI QR code" dangerouslySetInnerHTML={{ __html: q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) }} />;
 }

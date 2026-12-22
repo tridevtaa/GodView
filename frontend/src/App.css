@@ -21996,11 +21996,6 @@ button.hc-card:hover .hc-value {
 }
 
 /* Paying the school's UPI ID (UpiPay.jsx, the parent's Fees) */
-.upi-id { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--surface-2); }
-.upi-id > span { display: grid; min-width: 0; }
-.upi-id strong { font-size: 17px; overflow-wrap: anywhere; user-select: all; }
-.upi-id span span { color: var(--text-3); font-size: 13px; }
-.upi-id .row-sub { flex-basis: 100%; margin: 0; }
 .upi-pay-row {
   display: flex;
   flex-wrap: wrap;
@@ -22013,86 +22008,147 @@ button.hc-card:hover .hc-value {
   margin-left: auto;
 }
 
-.upi-pay {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.upi-sheet {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 24px));
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+  margin: auto;
+  border: 0;
+  border-radius: 28px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 80px rgb(10 14 32 / 22%);
+  overscroll-behavior: contain;
 }
 
-.upi-amount {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text-3);
-  font-size: 13px;
+.upi-sheet::backdrop {
+  background: rgb(11 15 29 / 44%);
+  backdrop-filter: blur(4px);
 }
 
-.upi-amount-box {
+.upi-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; }
+.upi-sheet button {
   display: flex;
   align-items: center;
-  gap: 4px;
-  color: var(--text);
-  font-size: 30px;
-  font-weight: 700;
-}
-
-.upi-amount-box input {
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-bottom: 2px solid var(--brand);
-  background: none;
-  color: inherit;
+  justify-content: center;
+  gap: 8px;
   font: inherit;
-  letter-spacing: -0.5px;
-  outline: none;
+  font-weight: 650;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  transition: transform .14s, filter .14s;
 }
-
-.upi-qr {
-  display: block;
-  width: 190px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: #fff;
-}
-
-.upi-qr svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.upi-foot {
+.upi-sheet button:active { transform: scale(.97); }
+.upi-sheet button:hover { filter: brightness(.96); }
+.upi-sheet button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.upi-payee {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  padding-left: 5px;
+  gap: 10px;
+  font-size: 17px;
+  overflow-wrap: anywhere;
 }
+.upi-payee button { flex: 0 0 40px; height: 40px; background: var(--surface-2); color: var(--text-2); }
 
-.upi-q {
-  margin: 0;
-  font-weight: 600;
-}
-
-.upi-utr {
-  font-size: 20px;
-  letter-spacing: 2px;
+.upi-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 15px;
+  border-radius: 21px;
+  background: var(--brand-soft);
+  color: var(--text);
+  padding: 22px 16px 16px;
   text-align: center;
 }
+.upi-detail strong {
+  font-size: clamp(20px, 5.8vw, 25px);
+  letter-spacing: -.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.upi-detail button, .upi-sheet .upi-action { min-height: 50px; padding: 10px; color: white; background: var(--brand); font-size: 16px; }
+.upi-payee + .upi-detail, .upi-summary {
+  background: radial-gradient(ellipse at top right, rgb(255 255 255 / 16%), transparent 58%),
+    linear-gradient(120deg, var(--brand), var(--brand-deep));
+  color: white;
+}
+.upi-payee + .upi-detail strong { font-size: clamp(30px, 9vw, 42px); font-variant-numeric: tabular-nums; }
+.upi-payee + .upi-detail button { background: white; color: var(--brand-deep); }
+.upi-qr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.upi-qr-actions button {
+  padding: 7px 4px;
+  min-height: 44px;
+  font-size: 13px;
+  line-height: 1.15;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+.upi-qr-actions svg { flex-shrink: 0; }
+.upi-qr {
+  display: block;
+  margin: 0 auto;
+  width: min(100%, 260px);
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+}
 
+@media (max-width: 520px) {
+  .upi-sheet { width: 100%; margin: auto 0 0; border-radius: 26px 26px 0 0; }
+  .upi-sheet-body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+
+.upi-payee strong { flex: 1; }
+.upi-reference { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.upi-summary { gap: 5px; padding: 18px 16px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.upi-summary strong { font-size: 34px; }
+.upi-entry { padding: 16px; gap: 5px; font-size: 16px; font-weight: 700; }
+.upi-entry small { font-size: 13px; color: var(--text-2); font-weight: 450; }
+.upi-entry .input {
+  margin-top: 7px;
+  width: 100%;
+  min-width: 0;
+  border-radius: 14px;
+  padding: 14px 8px;
+  background: var(--surface);
+  font-size: clamp(17px, 5.5vw, 21px);
+  font-weight: 600;
+  text-align: center;
+  letter-spacing: .075em;
+  font-variant-numeric: tabular-nums;
+}
+.upi-entry .input::placeholder { font-size: .9em; color: var(--text-3); font-weight: 450; }
 .upi-date {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--text-3);
-  font-size: 13px;
+  gap: 8px;
+  padding: 8px 16px;
+  min-height: 50px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
 }
-
-.upi-date .input {
-  flex: 0 0 auto;
-  width: 170px;
+.upi-date svg { color: var(--brand); }
+.upi-date input {
+  min-width: 0;
+  max-width: 60%;
+  margin-left: auto;
+  text-align: right;
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: transparent;
 }
+.upi-sheet button:disabled { opacity: .5; cursor: default; }
 
 .upi-status {
   display: flex;
@@ -22212,11 +22268,6 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .directory-actions::backdrop { background: rgb(0 0 0 / 40%); }
 .directory-actions > div { display: grid; gap: 10px; padding: 20px; text-align: center; }
 
-.upi-apps { display: grid; gap: 12px; }
-.upi-app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 8px; }
-.upi-app-grid .btn { min-height: 46px; padding-inline: 8px; text-decoration: none; }
-.upi-apps summary { cursor: pointer; font-weight: 600; }
-.upi-apps .upi-qr { margin-top: 12px; }
 
 /* A page's top tile, like the app's main card: the school's colour, the
    label over the big number, what else there is in soft white */
@@ -22691,3 +22742,17 @@ button.hb-lead:hover strong, .hb-soon > button:hover { color: var(--brand); }
 @media (max-width: 960px) {
   .hc-slot.is-half :is(.hc-fact-rows, .hb-soon, .hb-lead ~ .hb-lead) { display: none; }
 }
+
+.statement-review { overflow-wrap: anywhere; scroll-margin-top: 100px; }
+.statement-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 12px 0;
+}
+.statement-tools label { display: grid; gap: 5px; font-size: 13px; min-width: 0; max-width: 100%; }
+.statement-tools input { max-width: 100%; min-width: 0; }
+.statement-review article { border-top: 1px solid rgb(var(--brand-rgb) / .16); padding: 14px 0; font-size: 14px; line-height: 1.6; }
+.statement-review article button { margin-top: 8px; }
+.statement-issue { display: block; color: var(--danger, #b42318); }

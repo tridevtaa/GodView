@@ -1146,7 +1146,7 @@ function FeesTab({ child, family, onPick, since }) {
             <strong>{rupees(view.dueTotal)}</strong>
             {!child.school?.upi_id && <span className="row-sub">Pay at the school office.</span>}
           </section>
-          {child.school?.upi_id && <UpiPay onRefresh={refresh} child={child} due={view.dueTotal} />}
+          {child.school?.upi_id && <UpiPay key={child.id} onRefresh={refresh} child={child} due={view.dueTotal} />}
           <section className="pa-card">
             <ul className="pa-list">
               {view.dueNow.map((d) => (

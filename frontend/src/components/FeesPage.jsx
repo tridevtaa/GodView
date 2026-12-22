@@ -17,6 +17,7 @@ import FeesFilter, { DUES_OPTIONS, NO_FEE_FILTER, feeDuesMatch, feeFilterMatch, 
 import Icon from "./Icon.jsx";
 import StatCards from "./StatCards.jsx";
 import { AiCard, InsightsButton, useInsights } from "./AiInsights.jsx";
+import StatementReview from "./StatementReview.jsx";
 import UpiClaims from "./UpiClaims.jsx";
 import { usePerms } from "../data/permissions.js";
 
@@ -38,6 +39,7 @@ function sessionMonths(session) {
 // view, onView: which tab shows.
 export default function FeesPage({ computerOnly = false, school, role, session, pastSession = false, students, routes = [], grades, onGradesChanged, onChanged, view: tab, onView: setTab, onCollect, onOpenStudent, refreshAt = 0, onOpened, editsFees = false, onStructureRequests }) {
   const [summary, setSummary] = useState(() => (session ? peek(`fees:summary:${session.id}`) ?? null : null));
+  const [reviewingStatement, setReviewingStatement] = useState(false);
   const confirmsUpi = usePerms().fees >= 2 && !pastSession;
   const [monthly, setMonthly] = useState(() => (session ? peek(`fees:monthly:${session.id}`) ?? [] : []));
   const [byClass, setByClass] = useState(() => (session ? peek(`fees:class:${session.id}`) ?? [] : []));
@@ -378,7 +380,11 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
 
       {error && <p className="notice notice-error">{error}</p>}
 
-      {confirmsUpi && (
+      {confirmsUpi && (isOwner || role === "admin") && (
+        <StatementReview key={school.id} onActive={setReviewingStatement} school={school} students={students}
+          onChanged={() => { load(); onChanged?.(); }} />
+      )}
+      {confirmsUpi && !reviewingStatement && (
         <UpiClaims
           school={school}
           students={students}

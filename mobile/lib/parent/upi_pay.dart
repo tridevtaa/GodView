@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+import 'package:share_plus/share_plus.dart';
 
 import '../data/api.dart';
 import '../data/format.dart';
@@ -15,26 +18,24 @@ import '../widgets/common.dart';
 import 'parent_api.dart';
 import 'parent_home.dart' show shortDay;
 
-// Paying fees to the school's own UPI ID: the parent's UPI app opens with
-// the school, the amount and a note filled in; then they give the 12-digit
-// UTR, and the school confirms it against its bank (see
-// supabase/migrations/20261227000000_upi_pay.sql). No gateway, no fee.
+final _paise = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
+String _money(num value) => value % 1 == 0 ? rupees(value) : _paise.format(value);
 
-// This reference identifies an app launch. The bank's UTR is collected separately.
+// The QR transaction reference is separate from the bank's UTR.
 String upiReference() {
   final random = Random.secure();
   return 'GV${List.generate(10, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 }
 
-// Whether to offer app buttons and our QR code, or just the UPI ID to copy.
-// They need the school's merchant code, and Punjab & Sind Bank (@psbpay)
-// refused every link we tried, even its own QR's details (Dec 2026).
-bool takesLinks(DbRow school) =>
-    RegExp(r'^[0-9]{4}$').hasMatch('${school['upi_mcc'] ?? ''}') &&
-    school['upi_mcc'] != '0000' &&
-    !'${school['upi_id'] ?? ''}'.trim().toLowerCase().endsWith('@psbpay');
+String feeNote(Child child) {
+  String clean(Object? value) => (value ?? '').toString().replaceAll(RegExp('[^a-zA-Z0-9]'), '').toUpperCase();
+  final admission = clean(child.student.raw['admission_no']);
+  final id = clean(child.id);
+  if (admission.isEmpty) return 'GVFID${id.substring(0, id.length > 10 ? 10 : id.length)}';
+  return 'GVF${admission.length > 16 ? admission.substring(admission.length - 16) : admission}';
+}
 
-String upiLink({required String upiId, required String name, required num amount, String? merchantCode, String? reference}) {
+String upiLink({String note = 'School fees', required String upiId, required String name, required num amount, String? merchantCode, String? reference}) {
   final payee = name.trim().replaceAll(RegExp(r'\s+'), ' ');
   final code = merchantCode?.trim() ?? '';
   final params = {
@@ -42,27 +43,21 @@ String upiLink({required String upiId, required String name, required num amount
     'pn': payee.isEmpty ? 'School' : String.fromCharCodes(payee.runes.take(50)),
     if (RegExp(r'^[0-9]{4}$').hasMatch(code) && code != '0000') 'mc': code,
     'tr': reference ?? upiReference(),
-    'tn': 'School fees',
+    'tn': note,
     'am': amount.toStringAsFixed(2),
     'cu': 'INR',
   };
   return 'upi://pay?${params.entries.map((p) => '${p.key}=${Uri.encodeComponent(p.value)}').join('&')}';
 }
 
-const _upiChannel = MethodChannel('in.godview.app/upi');
-const _iosApps = {'Google Pay': 'gpay://upi/pay', 'PhonePe': 'phonepe://pay', 'Paytm': 'paytmmp://upi/pay', 'Navi': 'navi://upi/pay'};
-
-Future<Map<String, String>> _installedApps() async {
-  final apps = <String, String>{};
-  for (final app in _iosApps.entries) {
-    if (await canLaunchUrl(Uri.parse(app.value)).catchError((_) => false)) apps[app.key] = app.value;
-  }
-  return apps;
-}
-
 // Swappable for previews.
 Future<List<DbRow>> Function(String studentId) loadUpiClaims = (studentId) async => List<DbRow>.from(
-  await db.from('upi_claims').select('id, amount, utr, paid_on, status, reason, created_at').eq('student_id', studentId).order('created_at', ascending: false).limit(10),
+  await db
+      .from('upi_claims')
+      .select('id, amount, utr, paid_on, status, reason, created_at')
+      .eq('student_id', studentId)
+      .or('status.eq.pending,created_at.gte.${DateTime.now().toUtc().subtract(const Duration(days: 14)).toIso8601String()}')
+      .order('created_at', ascending: false),
 );
 
 Future<void> claimUpiPayment(String studentId, num amount, String utr, String paidOn) =>
@@ -115,12 +110,12 @@ class _UpiPayCardState extends State<UpiPayCard> {
     if (checking) return const LinearProgressIndicator();
     if (failed) return ErrorNote('Couldn’t check pending UPI payments.', onRetry: _load);
     final pending = claims.where((c) => c['status'] == 'pending').fold<num>(0, (n, c) => n + (num.tryParse('${c['amount']}') ?? 0));
-    final remaining = widget.due - pending;
+    final remaining = ((widget.due - pending) * 100).round() / 100;
     final recent = claims.where((c) {
       final made = DateTime.tryParse('${c['created_at']}');
       return c['status'] == 'pending' || (made != null && DateTime.now().difference(made).inDays < 14);
     }).toList();
-    if (widget.due <= 0 && recent.isEmpty) return const SizedBox.shrink();
+    if (remaining <= 0 && recent.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Tile(
@@ -130,34 +125,35 @@ class _UpiPayCardState extends State<UpiPayCard> {
             for (final c in recent) _status(c),
             if (recent.isNotEmpty && widget.due > 0) const SizedBox(height: 10),
             if (pending > 0) ...[
-              Text('${rupees(pending)} awaiting school verification', style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text('${_money(pending)} awaiting school verification', style: const TextStyle(fontWeight: FontWeight.bold)),
               const Text('Do not pay this amount again. The receipt appears after confirmation.'),
               TextButton.icon(onPressed: widget.onSent ?? _load, icon: const Icon(Icons.refresh), label: const Text('Refresh payment status')),
             ],
-            if (remaining > 0)
-              FilledButton.icon(
-                onPressed: () async {
-                  final sent = await showModalBottomSheet<bool>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    useRootNavigator: true,
-                    builder: (_) => _PaySheet(child: widget.child, due: remaining),
-                  );
-                  if (sent == true) {
-                    if (!mounted) return;
-                    setState(() => checking = true);
-                    _load();
-                    widget.onSent?.call();
-                  }
-                },
-                icon: const Icon(Icons.qr_code_rounded, size: 19),
-                label: Text('Pay ${rupees(remaining)} by UPI'),
-              ),
+            if (remaining > 0) ...[
+              FilledButton.icon(onPressed: () => _openPayment(remaining), icon: const Icon(Icons.qr_code_rounded, size: 19), label: Text('Pay ${_money(remaining)} by UPI')),
+              TextButton(onPressed: () => _openPayment(remaining, enterUtr: true), child: const Text('I’ve already paid · Enter UTR')),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _openPayment(num due, {bool enterUtr = false}) async {
+    final sent = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      useRootNavigator: true,
+      backgroundColor: C.surface,
+      constraints: const BoxConstraints(maxWidth: 460),
+      builder: (_) => _PaySheet(child: widget.child, due: due, enterUtr: enterUtr),
+    );
+    if (sent == true && mounted) {
+      setState(() => checking = true);
+      _load();
+      widget.onSent?.call();
+    }
   }
 
   Widget _status(DbRow c) {
@@ -179,7 +175,7 @@ class _UpiPayCardState extends State<UpiPayCard> {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: rupees((c['amount'] as num?) ?? 0),
+                    text: _money((c['amount'] as num?) ?? 0),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   TextSpan(text: ' by UPI, ${shortDay('${c['paid_on']}')}: $text'),
@@ -195,7 +191,8 @@ class _UpiPayCardState extends State<UpiPayCard> {
 }
 
 class _PaySheet extends StatefulWidget {
-  const _PaySheet({required this.child, required this.due});
+  const _PaySheet({required this.child, required this.due, required this.enterUtr});
+  final bool enterUtr;
   final Child child;
   final num due;
 
@@ -204,67 +201,233 @@ class _PaySheet extends StatefulWidget {
 }
 
 class _PaySheetState extends State<_PaySheet> {
-  late final amount = TextEditingController(text: widget.due.toStringAsFixed(widget.due % 1 == 0 ? 0 : 2));
+  String? copied, error, saved;
   final utr = TextEditingController();
-  bool paid = false;
-  bool opening = false;
-  bool opened = false;
-  bool get android => defaultTargetPlatform == TargetPlatform.android;
-  late final apps = _installedApps();
+  late bool entering = widget.enterUtr;
+  bool busy = false;
+  late String paidOn = localDay();
+
+  void _switchStep(bool showUtr) {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      entering = showUtr;
+      error = null;
+      saved = null;
+      visible = false;
+    });
+  }
+
+  Timer? reset;
+  bool saving = false, visible = false;
+  final qrKey = GlobalKey();
+  DbRow get school => widget.child.school;
+  String get address => '${school['upi_id']}'.trim();
+  String get name => '${school['upi_name'] ?? school['name'] ?? 'School'}';
+  late final link = upiLink(note: feeNote(widget.child), upiId: address, name: name, merchantCode: school['upi_mcc'] as String?, amount: widget.due);
+  late final png = _paymentPng(link);
 
   @override
   void dispose() {
-    amount.dispose();
+    reset?.cancel();
     utr.dispose();
     super.dispose();
   }
 
-  bool busy = false;
-  String? error;
-  late String paidOn = localDay();
-
-  num get n => num.tryParse(amount.text) ?? 0;
-  DbRow get school => widget.child.school;
-
-  String qrReference = upiReference();
-  bool noApp = false;
-  bool qrVisible = false;
-  bool copied = false;
-  String get address => '${school['upi_id'] ?? ''}'.trim();
-  String paymentLink([String? reference]) =>
-      upiLink(upiId: address, name: '${school['upi_name'] ?? school['name'] ?? 'School'}', merchantCode: school['upi_mcc'] as String?, amount: n, reference: reference);
-
-  Future<void> _open([String? target]) async {
-    if (opening || n <= 0) return;
-    FocusScope.of(context).unfocus();
-    setState(() {
-      opening = true;
-      error = null;
-    });
-    final link = paymentLink();
-    var missing = false;
-    bool ok;
+  Future<void> _copy(String what, String value) async {
     try {
-      if (android) {
-        ok = await _upiChannel.invokeMethod<bool>('choose', link) ?? false;
-      } else {
-        final url = target == null ? link : link.replaceFirst('upi://pay', target);
-        ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-      }
-    } on PlatformException catch (e) {
-      missing = e.code == 'no_app';
-      ok = false;
-    } on MissingPluginException {
-      ok = false;
+      await Clipboard.setData(ClipboardData(text: value));
+      if (!mounted) return;
+      reset?.cancel();
+      setState(() {
+        copied = what;
+        error = null;
+        saved = null;
+      });
+      reset = Timer(const Duration(milliseconds: 1800), () => setState(() => copied = null));
+    } catch (_) {
+      if (mounted) setState(() => error = 'Couldn’t copy. Press and hold the value to copy it manually.');
     }
-    if (!mounted) return;
+  }
+
+  Future<void> _download() async {
+    if (saving) return;
     setState(() {
-      opening = false;
-      opened = ok;
-      noApp = missing;
-      qrVisible = !ok;
-      if (!ok && !missing) error = 'Couldn’t open a UPI app. Copy the ID or scan the QR code below.';
+      saving = true;
+      error = null;
+      saved = null;
     });
+    try {
+      final bytes = await png;
+      if (!mounted) return;
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        final done = await const MethodChannel('in.godview.app/upi').invokeMethod<bool>('saveQr', bytes);
+        if (mounted && done == true) setState(() => saved = 'QR saved');
+      } else {
+        final anchor = qrKey.currentContext!.findRenderObject()! as RenderBox;
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile.fromData(bytes, mimeType: 'image/png')],
+            fileNameOverrides: ['school-fees-qr.png'],
+            sharePositionOrigin: anchor.localToGlobal(Offset.zero) & anchor.size,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) setState(() => error = 'Couldn’t save the QR. Try Show QR instead.');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  BoxDecoration _panel(bool amount) => BoxDecoration(
+    borderRadius: BorderRadius.circular(21),
+    color: amount ? null : C.brandSoft,
+    gradient: amount ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.brand, accent.value.deep]) : null,
+  );
+
+  ButtonStyle _actionStyle({bool light = false}) => FilledButton.styleFrom(
+    backgroundColor: light ? Colors.white : C.brand,
+    foregroundColor: light ? accent.value.deep : Colors.white,
+    minimumSize: const Size(0, 50),
+    textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w600),
+  );
+
+  Widget _field(String what, String display, String value, {bool amount = false}) {
+    final done = copied == what;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
+      decoration: _panel(amount),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SelectableText(
+            display,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: amount ? 38 : 23, color: amount ? Colors.white : C.text, fontWeight: FontWeight.w700, letterSpacing: -0.7),
+          ),
+          const SizedBox(height: 15),
+          Semantics(
+            liveRegion: true,
+            child: FilledButton.icon(
+              onPressed: () => _copy(what, value),
+              style: _actionStyle(light: amount),
+              icon: Icon(done ? Icons.check_rounded : Icons.copy_rounded, size: 21),
+              label: Text(done ? (amount ? 'Amount copied' : 'UPI ID copied') : 'Copy $what'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canGoBack = entering && !widget.enterUtr;
+    return PopScope<bool>(
+      canPop: !busy && !canGoBack,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && canGoBack && !busy) _switchStep(false);
+      },
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          key: ValueKey(entering),
+          padding: EdgeInsets.fromLTRB(18, 12, 18, 18 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  if (canGoBack) IconButton(tooltip: 'Back', onPressed: busy ? null : () => _switchStep(false), icon: const Icon(Icons.arrow_back_rounded, size: 21)),
+                  const SizedBox(width: 5),
+                  Expanded(
+                    child: Text(entering ? 'Payment details' : name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  ),
+                  IconButton.filledTonal(tooltip: 'Close', onPressed: busy ? null : () => Navigator.pop(context), icon: const Icon(Icons.close_rounded, size: 20)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (entering) ..._referenceDetails() else ..._paymentDetails(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _paymentDetails() {
+    final small = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+      minimumSize: const Size(0, 44),
+      textStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: 13),
+    );
+    return [
+      _field('amount', _money(widget.due), widget.due.toStringAsFixed(widget.due % 1 == 0 ? 0 : 2), amount: true),
+      const SizedBox(height: 12),
+      _field('UPI ID', address, address),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              key: qrKey,
+              style: small,
+              onPressed: saving ? null : _download,
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: Text(saving ? 'Saving…' : 'Download QR'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: small,
+              onPressed: () => setState(() {
+                visible = !visible;
+                error = null;
+                saved = null;
+              }),
+              icon: const Icon(Icons.qr_code_rounded, size: 18),
+              label: Text(visible ? 'Hide QR' : 'Show QR'),
+            ),
+          ),
+        ],
+      ),
+      if (visible)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: FutureBuilder<Uint8List>(
+            future: png,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return const Text('Couldn’t create the QR. Copy the amount and UPI ID above.', style: TextStyle(color: C.danger));
+              if (!snapshot.hasData) return const LinearProgressIndicator();
+              return Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.memory(snapshot.data!, width: 260, semanticLabel: 'UPI QR for $name · ${_money(widget.due)}'),
+                ),
+              );
+            },
+          ),
+        ),
+      if (error != null || saved != null)
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            error ?? saved!,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: error != null ? C.danger : C.success),
+          ),
+        ),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        style: _actionStyle(),
+        onPressed: saving ? null : () => _switchStep(true),
+        icon: const Icon(Icons.check_circle_outline_rounded, size: 21),
+        label: const Text('I’ve paid'),
+      ),
+    ];
   }
 
   Future<void> _send() async {
@@ -273,9 +436,10 @@ class _PaySheetState extends State<_PaySheet> {
       error = null;
     });
     try {
-      await claimUpiPayment(widget.child.id, n, utr.text.trim(), paidOn);
+      await claimUpiPayment(widget.child.id, widget.due, utr.text.trim(), paidOn);
       if (mounted) Navigator.pop(context, true);
     } on PostgrestException catch (e) {
+      if (!mounted) return;
       setState(() {
         busy = false;
         error = switch (e.message) {
@@ -287,6 +451,7 @@ class _PaySheetState extends State<_PaySheet> {
         };
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() {
         busy = false;
         error = 'Couldn’t send it. Check your internet and try again.';
@@ -294,176 +459,138 @@ class _PaySheetState extends State<_PaySheet> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: paid ? _utrStep() : _payStep()),
-    );
+  Future<void> _chooseDate() async {
+    FocusScope.of(context).unfocus();
+    final now = DateTime.now();
+    final picked = await showDatePicker(context: context, firstDate: DateTime(now.year, now.month, now.day - 30), lastDate: now, initialDate: DateTime.parse(paidOn));
+    if (mounted && picked != null) {
+      setState(() {
+        paidOn = localDay(picked);
+        error = null;
+      });
+    }
   }
 
-  // The school's UPI ID to copy into any UPI app.
-  List<Widget> _payById() => [
+  List<Widget> _referenceDetails() => [
     Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SelectableText(address, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        Text('${school['upi_name'] ?? school['name']}', style: const TextStyle(color: C.text3, fontSize: 13)),
-      ]),
+      decoration: _panel(true),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      child: Column(
+        children: [
+          Text(
+            _money(widget.due),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 34, height: 1.15, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: -0.7),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            widget.child.name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
+        ],
+      ),
     ),
     const SizedBox(height: 12),
-    FilledButton.icon(
-      onPressed: () async {
-        await Clipboard.setData(ClipboardData(text: address));
-        if (mounted) setState(() => copied = true);
-      },
-      icon: Icon(copied ? Icons.check_rounded : Icons.copy_rounded, size: 18),
-      label: Text(copied ? 'Copied' : 'Copy UPI ID'),
+    Container(
+      decoration: _panel(false),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          const Text('UPI reference (UTR)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 5),
+          const Text(
+            'Find the 12-digit number on your UPI receipt.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: C.text2),
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            label: '12-digit UTR',
+            child: TextField(
+              controller: utr,
+              enabled: !busy,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12)],
+              onChanged: (_) => setState(() => error = null),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 21, letterSpacing: 1.6, fontWeight: FontWeight.w600),
+              decoration: InputDecoration(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+                hintText: '0000 0000 0000',
+                hintStyle: const TextStyle(color: C.text3, fontSize: 19, letterSpacing: 1.2),
+                filled: true,
+                fillColor: C.surface,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: C.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: C.brand, width: 2),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
-    const SizedBox(height: 10),
-    Text('In your UPI app, choose to pay a UPI ID, paste it and pay ${n > 0 ? rupees(n) : 'the amount'}.', style: const TextStyle(color: C.text2, fontSize: 13.5)),
-    const SizedBox(height: 10),
+    const SizedBox(height: 12),
     OutlinedButton(
-      onPressed: n > 0
-          ? () => setState(() {
-              paid = true;
-              error = null;
-            })
-          : null,
-      child: const Text('I’ve paid · Enter UTR'),
-    ),
-  ];
-
-  bool get links => takesLinks(school);
-
-  List<Widget> _payStep() => [
-    const Text('Pay by UPI', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-    const SizedBox(height: 4),
-    if (links) SelectableText('To ${school['upi_name'] ?? school['name']} · ${school['upi_id']}', style: const TextStyle(color: C.text3, fontSize: 13)),
-    const SizedBox(height: 18),
-    TextField(
-      controller: amount,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [TextInputFormatter.withFunction((old, next) => RegExp(r'^\d{0,9}(?:\.\d{0,2})?$').hasMatch(next.text) ? next : old)],
-      enabled: !opening,
-      onChanged: (_) => setState(() {
-        opened = false;
-        qrReference = upiReference();
-        error = null;
-      }),
-      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
-      decoration: const InputDecoration(prefixText: '₹ ', labelText: 'Amount'),
+      onPressed: busy ? null : _chooseDate,
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 50), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10)),
+      child: Row(
+        children: [
+          Icon(Icons.calendar_today_rounded, size: 18, color: C.brand),
+          const SizedBox(width: 8),
+          const Text('Paid on'),
+          const SizedBox(width: 6),
+          Expanded(child: Text(paidOn == localDay() ? 'Today' : longDate(paidOn), textAlign: TextAlign.end)),
+          const SizedBox(width: 5),
+          const Icon(Icons.expand_more_rounded, size: 19),
+        ],
+      ),
     ),
     if (error != null)
       Padding(
         padding: const EdgeInsets.only(top: 10),
-        child: Text(error!, style: const TextStyle(color: C.danger, fontSize: 13)),
-      ),
-    const SizedBox(height: 18),
-    if (!links) ..._payById() else ..._payByApp(),
-  ];
-
-  List<Widget> _payByApp() => [
-    if (noApp) const Text('No UPI app was found on this device. Use another phone to scan the code or copy the school’s UPI ID.'),
-    if (android)
-      FilledButton.icon(
-        onPressed: n > 0 && !opening ? () => _open() : null,
-        icon: const Icon(Icons.apps_rounded),
-        label: Text(noApp ? 'Check for apps again' : 'Choose a UPI app'),
-      )
-    else ...[
-      const Text('Choose a UPI app', style: TextStyle(fontWeight: FontWeight.w700)),
-      FutureBuilder<Map<String, String>>(
-        future: apps,
-        builder: (context, snapshot) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (snapshot.connectionState == ConnectionState.waiting) const LinearProgressIndicator(),
-            for (final app in snapshot.data?.entries ?? const <MapEntry<String, String>>[])
-              OutlinedButton(onPressed: n > 0 && !opening ? () => _open(app.value) : null, child: Text(app.key)),
-            OutlinedButton(onPressed: n > 0 && !opening ? () => _open() : null, child: Text(snapshot.data?.isNotEmpty == true ? 'Other UPI app' : 'Open UPI app')),
-          ],
-        ),
-      ),
-    ],
-    const SizedBox(height: 6),
-    Wrap(
-      alignment: WrapAlignment.spaceEvenly,
-      children: [
-        TextButton.icon(
-          icon: const Icon(Icons.copy_rounded, size: 17),
-          label: const Text('Copy UPI ID'),
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: address));
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('UPI ID copied')));
-          },
-        ),
-        if (n > 0)
-          TextButton.icon(
-            icon: const Icon(Icons.qr_code_rounded, size: 18),
-            label: Text(qrVisible ? 'Hide QR' : 'Show QR'),
-            onPressed: () => setState(() => qrVisible = !qrVisible),
+        child: Semantics(
+          liveRegion: true,
+          child: Text(
+            error!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: C.danger, fontSize: 13),
           ),
-      ],
-    ),
-    if (qrVisible && n > 0)
-      Center(
-        child: QrImageView(data: paymentLink(qrReference), backgroundColor: Colors.white, size: 210, padding: const EdgeInsets.all(16)),
-      ),
-    const Text(
-      'If an app declines, check your bank first. If no money was debited, you can pay the school’s UPI ID manually. Verify the recipient before paying.',
-      style: TextStyle(fontSize: 12, color: C.text3),
-    ),
-    if (opened) const Text('Check the payment in your UPI app. If it succeeded, enter the 12-digit UTR below.'),
-    TextButton(
-      onPressed: n > 0 && !opening
-          ? () => setState(() {
-              paid = true;
-              error = null;
-            })
-          : null,
-      child: Text(opened ? 'I’ve paid · Enter UTR' : 'I’ve already paid'),
-    ),
-  ];
-
-  List<Widget> _utrStep() => [
-    Text('What’s the UTR for your ${rupees(n)} payment?', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-    const SizedBox(height: 4),
-    const Text('It’s the 12-digit number on the payment in your UPI app (also called UPI reference or transaction ID).', style: TextStyle(color: C.text3, fontSize: 13)),
-    const SizedBox(height: 16),
-    TextField(
-      controller: utr,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12)],
-      onChanged: (_) => setState(() {}),
-      textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 22, letterSpacing: 3, fontWeight: FontWeight.w600),
-      decoration: const InputDecoration(hintText: '12 digits'),
-    ),
-    const SizedBox(height: 8),
-    Row(
-      children: [
-        const Text('Paid on', style: TextStyle(color: C.text3, fontSize: 13)),
-        const SizedBox(width: 6),
-        TextButton(
-          onPressed: () async {
-            final now = DateTime.now();
-            final got = await showDatePicker(context: context, firstDate: now.subtract(const Duration(days: 30)), lastDate: now, initialDate: DateTime.parse(paidOn));
-            if (got != null) setState(() => paidOn = localDay(got));
-          },
-          child: Text(longDate(paidOn)),
         ),
-      ],
-    ),
-    if (error != null)
-      Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(error!, style: const TextStyle(color: C.danger, fontSize: 13)),
       ),
-    const SizedBox(height: 14),
-    FilledButton(onPressed: busy || utr.text.length != 12 ? null : _send, child: Text(busy ? 'Sending…' : 'Send to school')),
-    TextButton(onPressed: () => setState(() => paid = false), child: const Text('Back')),
+    const SizedBox(height: 12),
+    FilledButton.icon(
+      style: _actionStyle(),
+      onPressed: busy || utr.text.length != 12 ? null : _send,
+      icon: const Icon(Icons.send_rounded, size: 20),
+      label: Text(busy ? 'Sending…' : 'Send to school'),
+    ),
   ];
+}
+
+// Draw whole modules and a four-module white margin, also when saving before showing.
+Future<Uint8List> _paymentPng(String data) async {
+  final code = QrCode.fromData(data: data, errorCorrectLevel: QrErrorCorrectLevel.M);
+  final scale = (900 / (code.moduleCount + 8)).ceil();
+  final size = (code.moduleCount + 8) * scale;
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder)..drawColor(Colors.white, BlendMode.src);
+  canvas.translate(scale * 4.0, scale * 4.0);
+  QrPainter.withQr(qr: code, gapless: true).paint(canvas, Size.square((code.moduleCount * scale).toDouble()));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(size, size);
+  picture.dispose();
+  try {
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (bytes == null) throw StateError('QR encoding failed');
+    return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+  } finally {
+    image.dispose();
+  }
 }

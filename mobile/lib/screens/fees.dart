@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
 import '../data/app_state.dart';
@@ -154,6 +155,23 @@ class _FeesScreenState extends State<FeesScreen> {
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: ErrorNote(error, onRetry: () => _load(app)),
+                      ),
+                    ),
+                  if (app.collectsFees && (app.role == 'owner' || app.role == 'admin'))
+                    SliverToBoxAdapter(
+                      child: ListTile(
+                        leading: const Icon(Icons.account_balance_outlined),
+                        title: const Text('Match bank statement'),
+                        subtitle: const Text('Upload CSV or Excel in GodView on the web'),
+                        trailing: const Icon(Icons.open_in_new),
+                        onTap: () async {
+                          try {
+                            if (await launchUrl(Uri.https('godview.in', '/').replace(fragment: 'upi-statement'), mode: LaunchMode.externalApplication)) return;
+                          } on PlatformException {
+                            // Offer the same path when the browser is unavailable.
+                          }
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Open Fees on godview.in to match a statement.')));
+                        },
                       ),
                     ),
                   if (app.collectsFees)

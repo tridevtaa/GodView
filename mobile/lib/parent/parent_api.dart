@@ -98,7 +98,8 @@ Future<List<Child>> _parentFamily() async {
       ),
     );
   }
-  await addPhotoLinks([for (final c in children) c.student]);
+  // Keep the dashboard usable with initials if photo storage is slow.
+  await addPhotoLinks([for (final c in children) c.student]).timeout(const Duration(seconds: 3), onTimeout: () {});
   return children;
 }
 
