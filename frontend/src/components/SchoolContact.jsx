@@ -124,8 +124,7 @@ export function SchoolContactCard({ school }) {
   ].filter(Boolean);
   if (!rows.length && !school.office_hours) return null;
   return (
-    <section className="pa-card school-contact">
-      <h3 className="pa-h2">Contact {school.short_name || school.name}</h3>
+    <section className="pa-card school-contact" aria-label="Contact the school">
       {school.office_hours && (
         <p className="school-contact-hours">
           <Icon name="calendar" size={15} />

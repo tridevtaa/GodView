@@ -29,7 +29,7 @@ export const SCREEN_AT = {
 };
 
 // The top bar section a page lights up
-export const SECTION_OF = { homework: "academics", calendar: "planner", admissions: "office", certificates: "office" };
+export const SECTION_OF = { homework: "academics", calendar: "planner", admissions: "office", certificates: "office", visitors: "office" };
 
 // section: which top bar section it's under, for the More sheet's groups
 // computerOnly: an owner or admin on a phone, without the reports and fee
@@ -45,6 +45,7 @@ export function listScreens({ isAdmin, isOwner, leads, classroom = true, seesAtt
     { key: "students", label: "Students", icon: "scholar", words: "active inactive" },
     ...(classroom ? [{ key: "requests", label: "Inbox", icon: "plane", words: "messages parents chat" }] : []),
     ...(seesAdmissions ? [{ key: "admissions", label: "Admissions", icon: "newAdmission", section: "office", words: "enquiry enquiries registration register new applicant" }] : []),
+    ...(seesAdmissions ? [{ key: "visitors", label: "Visitors", icon: "idcard", section: "office", words: "front desk register gate sign in" }] : []),
     ...(seesCertificates ? [{ key: "certificates", label: "Certificates", icon: "certificate", section: "office", words: "bona fide slc tc transfer leaving no dues character fee paid date of birth register" }] : []),
     ...(seesFees
       ? [

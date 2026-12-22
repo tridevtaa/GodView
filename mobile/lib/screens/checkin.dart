@@ -5,6 +5,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/home_facts.dart';
+import '../widgets/fact_card.dart';
 import '../data/api.dart';
 import '../data/app_state.dart';
 import '../data/format.dart';
@@ -12,7 +14,6 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
-import '../widgets/home_extras.dart';
 
 // Staff check-in by location, as on the web: staff check in on arrival and
 // out when leaving, only within the school's radius. The database measures
@@ -246,6 +247,7 @@ class StaffTodayTile extends StatefulWidget {
 }
 
 class _StaffTodayTileState extends State<StaffTodayTile> {
+  bool failed = false;
   List<_Person>? people;
   DbRow? settings;
 
@@ -262,11 +264,12 @@ class _StaffTodayTileState extends State<StaffTodayTile> {
       if (mounted) {
         setState(() {
           settings = got[0] as DbRow;
+          failed = false;
           people = _people(got[1] as List<DbRow>);
         });
       }
     } catch (_) {
-      if (mounted) setState(() => people = const []);
+      if (mounted) setState(() => failed = people == null);
     }
   }
 
@@ -274,41 +277,18 @@ class _StaffTodayTileState extends State<StaffTodayTile> {
   Widget build(BuildContext context) {
     final on = settings?['checkin_enabled'] == true && settings?['lat'] != null;
     final list = people;
-    // Nothing to show until it's loaded, or while check-in is off.
-    if (list == null || !on || list.isEmpty) return const SizedBox.shrink();
-    final inToday = list.where((p) => p.days.isNotEmpty).length;
-    final late = list.where((p) => p.days.isNotEmpty && isLate(p.days.first['in_at'] as String?, settings?['checkin_late_after'] as String?)).length;
-    final out = list.length - inToday;
-    Widget part(int n, Color c) => n == 0 ? const SizedBox.shrink() : Expanded(flex: n, child: Container(height: 10, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(5))));
-    Widget key(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
-      const SizedBox(width: 6),
-      Text(t, style: const TextStyle(fontSize: 12.5, color: C.text2, fontWeight: FontWeight.w500)),
-    ]);
-    const onTime = Color(0xFF22A06B), lateC = Color(0xFFF0B429);
-    final outC = C.border;
-    return HomeCard(
-      pic: 'staff-checkin',
-      title: 'Staff today',
-      action: 'Register',
+    final late = (list ?? const <_Person>[]).where((p) => p.days.isNotEmpty && isLate(p.days.first['in_at'] as String?, settings?['checkin_late_after'] as String?)).length;
+    return FactCard(
+      failed || list == null
+          ? null
+          : !on
+          ? const Fact.none('Staff check-in is off')
+          : staffIn(list.where((p) => p.days.isNotEmpty).length, list.length, late: late),
+      failed: failed ? 'staff check-ins' : null,
       onTap: () async {
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: widget.app, child: const StaffAttendanceScreen())));
         _load();
       },
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text.rich(TextSpan(children: [
-          TextSpan(text: '$inToday', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6, color: C.text)),
-          TextSpan(text: ' of ${list.length} checked in', style: const TextStyle(fontSize: 14, color: C.text2)),
-        ])),
-        const SizedBox(height: 10),
-        Row(children: [part(inToday - late, onTime), part(late, lateC), part(out, outC)]),
-        const SizedBox(height: 10),
-        Wrap(spacing: 14, runSpacing: 6, children: [
-          key(onTime, '${inToday - late} on time'),
-          if (late > 0) key(lateC, '$late late'),
-          if (out > 0) key(outC, '$out not in'),
-        ]),
-      ]),
     );
   }
 }
@@ -473,7 +453,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
               )
             else if (people.isEmpty && error == null)
-              const EmptyNote('No staff sign in to Godview yet. Add them in App access on the website.')
+              const EmptyNote('No staff sign in to Godview yet. The owner adds them in App access.')
             else if (view == 'today')
               ..._today(people, lateAfter)
             else

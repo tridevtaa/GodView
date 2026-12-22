@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import Icon from "./Icon.jsx";
 import { Tile } from "./Widgets.jsx";
 import { loadHomeLayout, saveHomeLayout } from "../data/homeLayout.js";
+import { keepOthers, placeNew } from "../data/homeOrder.js";
 import { haptic } from "../pwa/haptics.js";
 
 // Home's widgets, arranged by each person like an iPhone home screen:
@@ -32,23 +33,24 @@ const write = (key, value) => {
 
 // meta: [{ key, defaultOn }] for every widget this person could have.
 // Returns which show (in order), which are off, and how to change them.
-export function useHomeLayout(storeKey, meta) {
-  const [saved, setSaved] = useState(() => read(storeKey));
+// localKey: the browser copy's name, for screens where people share a computer.
+export function useHomeLayout(storeKey, meta, localKey = storeKey) {
+  const [saved, setSaved] = useState(() => read(localKey));
   const upload = useRef(null);
 
   // The account's copy wins when it's newer (changed on another device);
   // a layout only this browser has is sent up. Checked again on return
   // to the app.
   useEffect(() => {
-    setSaved(read(storeKey));
+    setSaved(read(localKey));
     let live = true;
     const sync = () =>
       loadHomeLayout(storeKey).then(
         (row) => {
           if (!live) return;
-          const local = read(storeKey);
+          const local = read(localKey);
           if (row?.layout && (!local || (row.layout.at ?? 0) > (local.at ?? 0))) {
-            write(storeKey, row.layout);
+            write(localKey, row.layout);
             setSaved(row.layout);
           } else if (!row && local) {
             saveHomeLayout(storeKey, local).catch(() => {});
@@ -63,24 +65,32 @@ export function useHomeLayout(storeKey, meta) {
       live = false;
       document.removeEventListener("visibilitychange", onShow);
     };
-  }, [storeKey]);
+  }, [storeKey, localKey]);
   // Send the last change when leaving
-  useEffect(() => () => upload.current?.flush(), [storeKey]);
+  useEffect(() => () => upload.current?.flush(), [storeKey, localKey]);
 
   const keys = meta.map((m) => m.key);
   const present = new Set(keys);
   const order = saved?.order ?? [];
   const hidden = new Set(saved?.hidden ?? []);
   const known = new Set([...order, ...hidden]);
-  // Saved order first, then anything new that shows by default
-  const visible = [...order.filter((k) => present.has(k) && !hidden.has(k)), ...meta.filter((m) => !known.has(m.key) && m.defaultOn !== false).map((m) => m.key)];
+  // The saved order, with new cards in their usual places. It keeps cards
+  // that aren't here now, so a change doesn't lose the app's own.
+  const every = placeNew(order, keys);
+  const startsOff = new Set(meta.filter((m) => m.defaultOn === false && !known.has(m.key)).map((m) => m.key));
+  const full = every.filter((k) => !startsOff.has(k));
+  // Pinned cards come first, the rest in their order
+  const pins = saved?.pinned ?? [];
+  const pinned = new Set(pins);
+  const pinFirst = (list) => [...list.filter((k) => pinned.has(k)), ...list.filter((k) => !pinned.has(k))];
+  const visible = pinFirst(full.filter((k) => present.has(k) && !hidden.has(k)));
   const off = keys.filter((k) => !visible.includes(k));
   const sizes = saved?.sizes ?? {};
 
   const save = (change) => {
-    const next = change && { ...change, at: Date.now() };
+    const next = { ...change, at: Date.now() };
     setSaved(next);
-    write(storeKey, next);
+    write(localKey, next);
     // A drag makes many small moves: send the last one, shortly after
     clearTimeout(upload.current?.timer);
     const send = () => {
@@ -92,29 +102,45 @@ export function useHomeLayout(storeKey, meta) {
   };
   // shownSizes: the sizes as they look now, kept with the first change so
   // nothing resizes on its own once someone has arranged Home
-  const base = (shownSizes) => ({ order: visible, hidden: [...hidden], sizes: { ...shownSizes, ...sizes } });
+  const base = (shownSizes) => ({ order: full, hidden: [...hidden], sizes: { ...shownSizes, ...sizes }, pinned: pins });
   return {
     visible,
     off,
     sizes,
-    custom: Boolean(saved),
+    pinned,
+    custom: order.length > 0 || hidden.size > 0,
+    all: pinFirst(every.filter((k) => present.has(k))),
+    pin(key) {
+      save({ ...base(), pinned: pinned.has(key) ? pins.filter((k) => k !== key) : [...pins, key] });
+    },
+    // The Customise sheet: every card in its new order, and one on or off
+    arrange(list) {
+      save({ ...base(), order: keepOthers(every, list).filter((k) => !startsOff.has(k)) });
+    },
+    toggle(key) {
+      const off = visible.includes(key);
+      save({ ...base(), order: every.filter((k) => k === key || !startsOff.has(k)), hidden: off ? [...hidden, key] : [...hidden].filter((k) => k !== key) });
+    },
     // A finished drag: the new order, saved once
     setOrder(list, shownSizes) {
-      save({ ...base(shownSizes), order: [...list, ...visible.filter((k) => !list.includes(k))] });
+      // (dragged where they want it, so a pin has nothing left to say)
+      save({ ...base(shownSizes), pinned: [], order: keepOthers(full, [...list, ...visible.filter((k) => !list.includes(k))]) });
     },
     hide(key, shownSizes) {
-      save({ ...base(shownSizes), order: visible.filter((k) => k !== key), hidden: [...hidden, key] });
+      save({ ...base(shownSizes), hidden: [...hidden, key] });
     },
     show(key, shownSizes) {
       // New widgets go on top, like the iPhone
-      save({ ...base(shownSizes), order: [key, ...visible], hidden: [...hidden].filter((k) => k !== key) });
+      save({ ...base(shownSizes), order: [key, ...full.filter((k) => k !== key)], hidden: [...hidden].filter((k) => k !== key) });
     },
     resize(key, size, shownSizes) {
       const b = base(shownSizes);
       save({ ...b, sizes: { ...b.sizes, [key]: size } });
     },
     reset() {
-      save(null);
+      // Saved as an empty layout, not removed: another device would send its
+      // own copy back up
+      save({ order: [], hidden: [], sizes: {}, pinned: [] });
     },
   };
 }

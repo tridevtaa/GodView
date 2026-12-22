@@ -14,6 +14,7 @@ import FeeLedger from "./FeeLedger.jsx";
 import CertificatesTab from "./CertificatesTab.jsx";
 import StudentParents from "./StudentParents.jsx";
 import StudentSiblings from "./StudentSiblings.jsx";
+import StudentAwards from "./StudentAwards.jsx";
 import { Photo, gradeLabel, tintFor } from "./PersonCard.jsx";
 import { rupees } from "../data/money.js";
 import { mapsLink } from "../data/maps.js";
@@ -976,6 +977,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
                   </ul>
                 </section>
               ))}
+              {isStudent && <StudentAwards schoolId={schoolId ?? school?.id} studentId={person.id} me={me} canAdd={perms.students >= 2 || (canWrite && !isAdmin)} canRemoveAny={isAdmin && perms.students >= 2} />}
               {isStudent && <StudentSiblings person={person} students={students} canEdit={canEdit && isAdmin && perms.students >= 2} onOpenStudent={onOpenStudent} />}
               {isStudent && <StudentClass person={person} sessionId={sessionId} students={students} onOpenStudent={onOpenStudent} />}
               {isStudent && (!isAdmin || perms.students >= 1) && <StudentDocuments person={person} schoolId={schoolId} sessionId={sessionId} canEdit={canEdit && perms.students >= 2} onUpdate={onUpdate} />}

@@ -1,3 +1,4 @@
+import HomeArt from "./HomeArt.jsx";
 import { CountUp } from "./StatCards.jsx";
 import Icon from "./Icon.jsx";
 import { TrendPanel, TrendStat } from "./HomeTrend.jsx";
@@ -12,8 +13,9 @@ import { TrendPanel, TrendStat } from "./HomeTrend.jsx";
 // arrangeTiles puts it first); hot: something new, the same glow; urgent: it
 // needs this person now, so it turns red. facts: short lines that always
 // show; sub: the latest update there, for wide tiles. big: twice as wide
-// (Home makes the tiles that need attention big).
-export function Tile({ tone, label, value, format, badge = 0, hot = false, urgent = false, sub, facts = [], big = false, onClick, index = 0 }) {
+// (Home makes the tiles that need attention big). art: its small chart
+// (HomeArt.jsx).
+export function Tile({ tone, label, value, format, badge = 0, hot = false, urgent = false, sub, facts = [], art = null, big = false, onClick, index = 0 }) {
   const lines = facts.filter(Boolean);
   const long = typeof value === "string" && value.length > 6;
   const wordy = long && value.split(" ").some((w) => w.length > 9);
@@ -23,6 +25,7 @@ export function Tile({ tone, label, value, format, badge = 0, hot = false, urgen
         <span className="hw-main">
           <strong className={`hw-value${long ? " is-long" : ""}${wordy ? " is-wordy" : ""}`}>{value === undefined ? "…" : typeof value === "number" ? <CountUp to={value} format={format} /> : value}</strong>
           <span className="hw-label">{label}</span>
+          <HomeArt art={art} />
         </span>
         {(lines.length > 0 || sub) && (
           <span className="hw-facts">

@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../data/home_api.dart';
+import '../data/home_facts.dart';
+import '../widgets/fact_card.dart';
 import '../data/widget_sync.dart';
 
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../screens/notices.dart';
 import '../theme.dart';
+import '../widgets/awards.dart';
 import '../widgets/calendar.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
@@ -20,7 +23,7 @@ import 'parent_app.dart';
 import 'parent_more.dart';
 import 'parent_state.dart';
 import 'upi_pay.dart' show loadUpiClaims;
-import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/customise_home.dart';
 
 // Home for a parent, as for staff: the school's film, the child's card on
 // it (today's mark, fees, attendance, homework, messages), then smaller
@@ -104,60 +107,20 @@ class _HomeBody extends StatefulWidget {
   State<_HomeBody> createState() => _HomeBodyState();
 }
 
-class _HomeBodyState extends State<_HomeBody> {
+class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
   List<Due>? dues;
   List<DbRow>? homework;
   List<DbRow>? days;
-  List<DbRow> upiClaims = [];
+  List<DbRow>? upiClaims, requests, familyDues, won;
+  List<Payment>? payments;
+  DbRow? bus; // empty when they don't use it
   int? previousAttendance;
-  Set<String> hidden = {};
-  static const homeCards = {
-    'progress': 'Progress rings', 'upi': 'UPI verification', 'attendance': 'Attendance',
-    'periods': 'Today’s periods', 'agenda': 'Coming up', 'results': 'Results',
-    'notices': 'Notices', 'contact': 'Call school',
-  };
 
-  String preferenceKey(String account) => 'godview.parent.home.cards.$account';
+  @override
+  String get layoutScope => 'home:parent';
+  @override
+  String get layoutAccount => ParentScope.of(context).me;
 
-  Future<void> loadLayout() async {
-    final key = preferenceKey(ParentScope.of(context).me);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (mounted) setState(() => hidden = prefs.getStringList(key)?.toSet() ?? {});
-    } catch (_) {}
-  }
-
-  Future<void> customise(String account) async {
-    final next = {...hidden};
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheet) => StatefulBuilder(builder: (context, update) => ListView(
-        shrinkWrap: true,
-        children: [
-          const ListTile(title: Text('Customise Home')),
-          for (final card in homeCards.entries)
-            SwitchListTile(
-              title: Text(card.value),
-              value: !next.contains(card.key),
-              onChanged: (enabled) => update(() {
-                if (enabled) { next.remove(card.key); } else { next.add(card.key); }
-              }),
-            ),
-          TextButton(onPressed: () => update(next.clear), child: const Text('Show all')),
-          FilledButton(onPressed: () => Navigator.pop(sheet, true), child: const Text('Done')),
-        ],
-      )),
-    );
-    if (!mounted || saved != true) return;
-    setState(() => hidden = next);
-    try {
-      await (await SharedPreferences.getInstance()).setStringList(preferenceKey(account), next.toList());
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Home preferences couldn’t be saved on this device.')));
-    }
-  }
   List<Notice>? notices;
   List<DbRow>? exams;
   List<DbRow>? calendar;
@@ -170,15 +133,21 @@ class _HomeBodyState extends State<_HomeBody> {
   @override
   void initState() {
     super.initState();
-    _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) loadLayout(); });
+    // Next frame: which children there are comes from the scope.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _load();
+      loadLayout();
+    });
   }
 
   int _request = 0;
+  List<Child> kids = const [];
   final failed = <String>{};
 
   Future<void> _load() async {
     final request = ++_request;
+    kids = ParentScope.of(context).children ?? const [];
     Future<void> read<T>(String name, Future<T> source, void Function(T) apply) async {
       try {
         final value = await source;
@@ -196,7 +165,10 @@ class _HomeBodyState extends State<_HomeBody> {
     await Future.wait([
       if (child.school['upi_id'] != null) read('UPI verification', loadUpiClaims(child.id), (r) => upiClaims = r),
       read('previous attendance', attendanceMonth(child.id, localDay(DateTime(now.year, now.month - 1))), (r) => previousAttendance = attendanceRate(r)),
-      read('fees',  studentLedger(child.schoolId, child.id), (r) => dues = r.$1),
+      read('fees',  studentLedger(child.schoolId, child.id), (r) {
+        dues = r.$1;
+        payments = [for (final p in r.$2) if (p.status == 'success') p];
+      }),
       read('homework', childHomework(child.id), (r) => homework = r),
       read('attendance', attendanceMonth(child.id, localDay()), (r) => days = r),
       read('notices', listNotices(child.schoolId), (r) => notices = r.where((n) => n.forParents).toList()),
@@ -204,6 +176,10 @@ class _HomeBodyState extends State<_HomeBody> {
       read('calendar', schoolCalendar(child.schoolId), (r) => calendar = r),
       read('results', child.sessionId == null ? Future.value(<DbRow>[]) : studentResults(child.id, child.sessionId!), (r) => results = r),
       read('timetable', childTimetable(child.id), (r) => timetable = r),
+      read('school bus', homeChildBus(child.id), (r) => bus = r ?? {}),
+      read('awards', listAwards(studentId: child.id, since: child.sessionStart), (r) => won = r),
+      read('requests', homeRequests(child.id), (r) => requests = r),
+      if (kids.length > 1) read('family fees', homeFamilyDues([for (final c in kids) c.id]), (r) => familyDues = r),
     ]);
     if (request == _request && !failed.any({'attendance', 'fees', 'exams'}.contains)) _syncWidget();
   }
@@ -245,27 +221,34 @@ class _HomeBodyState extends State<_HomeBody> {
     ];
   }
 
-  // The latest exam, subject by subject.
-  Widget _results() {
-    final byExam = <String, List<DbRow>>{};
-    for (final r in results ?? const <DbRow>[]) {
-      if (r['marks'] is num && ((r['max_marks'] as num?) ?? 0) > 0) byExam.putIfAbsent('${r['exam']}', () => []).add(r);
-    }
-    if (byExam.isEmpty) return const SizedBox.shrink();
-    String newest(List<DbRow> l) => l.map((r) => '${r['updated_at'] ?? ''}').reduce((a, b) => a.compareTo(b) > 0 ? a : b);
-    final latest = (byExam.entries.toList()..sort((a, b) => newest(b.value).compareTo(newest(a.value)))).first;
-    final got = latest.value.fold<num>(0, (t, r) => t + (r['marks'] as num)), outOf = latest.value.fold<num>(0, (t, r) => t + (r['max_marks'] as num));
-    return ResultsCard(
-      exam: latest.key,
-      average: (got / outOf).toDouble(),
-      sub: '${_n(got)} of ${_n(outOf)} · ${plural(latest.value.length, 'subject')}',
-      rows: [for (final r in latest.value) ScoreRow('${r['subject']}', ((r['marks'] as num) / (r['max_marks'] as num)).toDouble())]
-        ..sort((a, b) => b.share.compareTo(a.share)),
-      onMore: () => ParentShell.goTo(context, 'results'),
+  Widget _periodsCard(ParentState st) {
+    final list = _periods();
+    return FactCard(
+      list == null
+          ? null
+          : list.isEmpty
+          ? const Fact.none('No periods today', [], StepsArt(6, 0))
+          : Fact('${list.length}', '${list.length == 1 ? 'period' : 'periods'} today', [for (final p in list.take(4)) row('${p.no}. ${p.subject}', p.sub)], StepsArt(list.length, list.length)),
+      failed: failed.contains('timetable') ? 'today’s periods' : null,
+      onTap: () => openDatesheet(context, st, 'timetable'),
     );
   }
 
-  static String _n(num v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+  // What tomorrow holds, once everything it's read from is in.
+  Fact? _tomorrow() {
+    final periods = timetable, hw = homework, papers = exams, events = calendar;
+    if (periods == null || hw == null || papers == null || events == null) return null;
+    final now = DateTime.now(), next = DateTime(now.year, now.month, now.day + 1), day = localDay(next);
+    final on = calendarItems(events, notices ?? const [], parents: true).where((it) => !it.staffOnly && it.start.compareTo(day) <= 0 && it.last.compareTo(day) >= 0);
+    final holiday = on.where((it) => it.kind == 'holiday').firstOrNull;
+    return tomorrow(
+      closed: holiday?.title ?? (next.weekday == DateTime.sunday ? 'Sunday' : null),
+      periods: periods.where((r) => r['day_of_week'] == next.weekday).length,
+      homework: [for (final h in hw) if (h['due_date'] == day) '${h['subject'] ?? 'Homework'}'],
+      exams: [for (final d in papers) if (d['exam_date'] == day) '${d['subject']}'],
+      events: [for (final it in on) if (it.kind != 'holiday') it.title],
+    );
+  }
 
   // What's new for this child, newest kinds first; the strip over the film.
   List<AlertItem> _alerts(ParentState st, DbRow? next, String today) {
@@ -336,10 +319,9 @@ class _HomeBodyState extends State<_HomeBody> {
     int n(String s) => (list ?? const <DbRow>[]).where((d) => d['status'] == s).length;
     final m = list == null ? null : Marks(present: n('present'), late: n('late'), absent: n('absent'), leave: n('leave'));
     return AttendanceCard(
-      title: '${child.first}’s attendance',
       marks: m,
       headline: m == null ? '' : 'Present ${m.here} of ${plural(m.marked, 'day')}',
-      note: 'This month',
+      note: previousAttendance == null ? 'This month' : 'This month · $previousAttendance% last month',
       days: [for (final d in list ?? const <DbRow>[]) '${d['status']}'],
       onMore: () => Navigator.of(context).push(
         MaterialPageRoute(
@@ -363,89 +345,112 @@ class _HomeBodyState extends State<_HomeBody> {
             .firstOrNull;
     final phone = child.schoolPhone;
 
+    bool has(Object? data, String name) => data != null || !failed.contains(name);
+    final pending = (upiClaims ?? const <DbRow>[]).where((row) => row['status'] == 'pending');
+    // Keys match the website's cards (ParentApp.jsx) where it has the same one.
+    final waiting = pending.fold<num>(0, (total, row) => total + (num.tryParse('${row['amount']}') ?? 0));
+    void to(String tab) => ParentShell.goTo(context, tab);
+    final cards = <HomeEntry>[
+      if (has(results, 'results')) (key: 'progress', label: 'Progress rings', card: RingsCard(rings: _rings())),
+      (
+        key: 'tomorrow',
+        label: 'Tomorrow at school',
+        card: FactCard(_tomorrow(), failed: failed.any({'timetable', 'homework', 'exams', 'calendar'}.contains) ? 'tomorrow' : null, onTap: () => openCalendar(context, st)),
+      ),
+      (key: 'attendance', label: 'Attendance', card: has(days, 'attendance') ? _attendance() : const FactCard(null, failed: 'attendance')),
+      (key: 'periods', label: 'Today’s periods', card: _periodsCard(st)),
+      (
+        key: 'upcoming',
+        label: 'Coming up',
+        card: AgendaCard(
+          items: homework == null && exams == null && calendar == null && !failed.contains('calendar')
+              ? null
+              : parentAgenda(
+                  today: today,
+                  homework: homework ?? const [],
+                  exams: exams ?? const [],
+                  events: calendar ?? const [],
+                  notices: notices ?? const [],
+                  open: (section) => switch (section) {
+                    'homework' => to('homework'),
+                    'datesheet' => openDatesheet(context, st),
+                    'notices' => openNotices(context, st),
+                    _ => openCalendar(context, st),
+                  },
+                ),
+          onMore: () => openCalendar(context, st),
+        ),
+      ),
+      (key: 'results', label: 'Results', card: FactCard(results == null ? null : childMarks(results!), failed: failed.contains('results') ? 'results' : null, onTap: () => to('results'))),
+      (key: 'requests', label: 'Requests', card: FactCard(requests == null ? null : requestStatus(requests!), failed: failed.contains('requests') ? 'requests' : null, onTap: () => to('messages'))),
+      if (kids.length > 1)
+        (
+          key: 'family-fees',
+          label: 'Family fees',
+          card: FactCard(
+            familyDues == null ? null : familyFees([for (final c in kids) (id: c.id, name: c.name)], familyDues!, today, rupees),
+            failed: failed.contains('family fees') ? 'family fees' : null,
+            onTap: () => to('fees'),
+          ),
+        ),
+      (
+        key: 'receipts',
+        label: 'Payments made',
+        card: FactCard(payments == null ? null : receipts([for (final p in payments!) (amount: p.amount, on: p.paidOn)], rupees), failed: failed.contains('fees') ? 'payments' : null, onTap: () => to('fees')),
+      ),
+      if (has(bus, 'school bus')) (key: 'bus', label: 'School bus', card: FactCard(bus == null ? null : childBus(bus), onTap: () => to('messages'))),
+      (
+        key: 'holiday',
+        label: 'Next holiday',
+        card: FactCard(
+          calendar == null ? null : nextHoliday([for (final it in calendarItems(calendar!, notices ?? const [], parents: true)) if (it.kind == 'holiday' && !it.staffOnly) (title: it.title, start: it.start, end: it.last)], today),
+          failed: failed.contains('calendar') ? 'holidays' : null,
+          onTap: () => openCalendar(context, st),
+        ),
+      ),
+      if (has(won, 'awards')) (key: 'awards', label: 'Awards', card: FactCard(won == null ? null : awards(won!), onTap: won == null ? null : () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(child.first)),
+            body: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [if (won!.isEmpty) const EmptyNote('No awards yet.'), StudentAwards(schoolId: child.schoolId, studentId: child.id)]),
+          ),
+        ),
+      ))),
+      if (child.school['upi_id'] != null)
+        (
+          key: 'upi-pending',
+          label: 'UPI payments',
+          card: FactCard(
+            upiClaims == null ? null : (waiting == 0 ? const Fact.none('No UPI payments waiting', [], DoneArt()) : Fact(rupees(waiting), 'waiting for the school to confirm', const [], const StepsArt(3, 2))),
+            failed: failed.contains('UPI verification') ? 'UPI payments' : null,
+            onTap: () => to('fees'),
+          ),
+        ),
+      (
+        key: 'notices',
+        label: 'Notices',
+        card: NoticesCard(notices: notices, failed: failed.contains('notices') ? 'notices' : null, onTap: () => openNotices(context, st)),
+      ),
+      if (phone != null)
+        (
+          key: 'contact',
+          label: 'Call school',
+          card: CallCard(phone),
+        ),
+    ];
+
     return HeroHome(
       school: child.school,
       onRefresh: () async {
-        await Future.wait([_load(), st.loadUnread()]);
+        await Future.wait([_load(), st.loadUnread(), loadLayout()]);
       },
       account: AccountBubble(onTap: () => showParentAccount(context, st)),
       alerts: _alerts(st, next, today),
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, failed: failed, homework: homework, days: days),
       children: [
-        Align(alignment: Alignment.centerRight, child: TextButton.icon(
-          onPressed: () => customise(st.me), icon: const Icon(Icons.tune_rounded), label: const Text('Customise Home'),
-        )),
-        if (!hidden.contains('upi') && upiClaims.any((row) => row['status'] == 'pending'))
-          HomeCard(pic: 'rupee', title: 'UPI verification', action: 'Fees', onTap: () => ParentShell.goTo(context, 'fees'), child: Text(
-            '${rupees(upiClaims.where((row) => row['status'] == 'pending').fold<num>(0, (total, row) => total + (num.tryParse('${row['amount']}') ?? 0)))} awaiting school confirmation',
-          )),
-        if (failed.isNotEmpty) ErrorNote('Couldn’t refresh ${failed.join(', ')}. Some details may be out of date.', onRetry: _load),
-        if (!hidden.contains('progress') && (results != null || !failed.contains('results'))) RingsCard(rings: _rings()),
-        if (!hidden.contains('attendance') && (days != null || !failed.contains('attendance'))) _attendance(),
-        if (!hidden.contains('attendance') && previousAttendance != null)
-          Padding(padding: const EdgeInsets.only(top: 6, left: 16), child: Text('Last month · $previousAttendance% present', style: const TextStyle(color: C.text2))),
-        if (!hidden.contains('periods') && (timetable != null || !failed.contains('timetable')))
-          PeriodsCard(title: '${child.first}’s periods today', periods: _periods(), onMore: () => openDatesheet(context, st, 'timetable')),
-        if (!hidden.contains('agenda')) AgendaCard(
-          items: parentAgenda(
-            today: today,
-            homework: homework ?? const [],
-            exams: exams ?? const [],
-            events: calendar ?? const [],
-            notices: notices ?? const [],
-            open: (section) {
-              switch (section) {
-                case 'homework':
-                  ParentShell.goTo(context, 'homework');
-                case 'datesheet':
-                  openDatesheet(context, st);
-                case 'notices':
-                  openNotices(context, st);
-                default:
-                  openCalendar(context, st);
-              }
-            },
-          ),
-          expandable: true,
-          badge: st.count('datesheet'),
-          onMore: () => openCalendar(context, st),
-        ),
-        if (!hidden.contains('results') && (results != null || !failed.contains('results'))) _results(),
-        if (!hidden.contains('notices') && (notices != null || !failed.contains('notices')))
-          NoticesList(notices: (notices ?? const <Notice>[]).take(3).toList(), loading: notices == null, badge: st.count('notices'), onTap: () => openNotices(context, st)),
-        if (!hidden.contains('contact') && phone != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Tile(
-              onTap: () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}')),
-              padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-              child: Row(
-                children: [
-                  const PicBadge('telephone'),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('Call school', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
-                        const SizedBox(height: 2),
-                        Text(phone, style: const TextStyle(fontSize: 13, color: C.text3)),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [accent.value.light, C.brand]),
-                    ),
-                    child: const Icon(Icons.call_rounded, color: Colors.white, size: 20),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // (the bus and awards cards just stay away when they can't load)
+        if (failed.difference(const {'school bus', 'awards'}) case final missed when missed.isNotEmpty) ErrorNote('Couldn’t refresh ${missed.join(', ')}. Some details may be out of date.', onRetry: _load),
+        ...homeCards(cards),
       ],
     );
   }

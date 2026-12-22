@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { addHomework, addSyllabusEntry, deleteHomework, deleteSyllabusEntry, listHomework, listSyllabus } from "../data/api.js";
+import { addHomework, addSyllabusEntry, deleteHomework, deleteSyllabusEntry, listHandIns, listHomework, listSyllabus, setSyllabusDone } from "../data/api.js";
 import { peek, remember, swr } from "../data/cache.js";
 import { gradeRank } from "./GradeFilter.jsx";
 import { Photo, classText, gradeLabel } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 import StatCards from "./StatCards.jsx";
+import HandIns from "./HandIns.jsx";
 import { AiCard, InsightsButton, useInsights } from "./AiInsights.jsx";
 import ClassSwitcher from "./ClassSwitcher.jsx";
 import { haptic } from "../pwa/haptics.js";
@@ -75,6 +76,42 @@ export default function HomeworkPage({ school, session, students, me, isAdmin, r
       setError("Couldn’t load the syllabus. Check your connection and try again.")
     );
   }, [school.id, session]);
+
+  // Who has handed in what: homework id -> student id -> "in" or "late"
+  const [handIns, setHandIns] = useState(null);
+  const homeworkIds = (homework ?? []).map((h) => h.id).join(",");
+  useEffect(() => {
+    if (view !== "homework" || !homework) return;
+    let live = true;
+    listHandIns(homework.map((h) => h.id)).then((rows) => {
+      if (!live) return;
+      const m = new Map();
+      for (const r of rows) m.set(r.homework_id, (m.get(r.homework_id) ?? new Map()).set(r.student_id, r.late ? "late" : "in"));
+      setHandIns(m);
+    }, () => {});
+    return () => {
+      live = false;
+    };
+  }, [homeworkIds, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const markHandIn = (id, student, state) =>
+    setHandIns((all) => {
+      const one = new Map(all.get(id));
+      if (state) one.set(student, state);
+      else one.delete(student);
+      return new Map(all).set(id, one);
+    });
+  const givenTo = (h) => {
+    const some = new Set((h.students ?? []).map((x) => x.student_id));
+    return groups.filter((g) => g.klass === h.class && (!h.section || g.section === h.section)).flatMap((g) => g.kids).filter((k) => !some.size || some.has(k.id));
+  };
+  async function markDone(y) {
+    try {
+      const day = await setSyllabusDone(y.id, !y.done_on);
+      setSyllabus((xs) => xs.map((x) => (x.id === y.id ? { ...x, done_on: day } : x)));
+    } catch {
+      setError("Couldn’t save that. Check you teach this class and try again.");
+    }
+  }
 
   const inFilter = (c, s) => {
     if (!filter) return true;
@@ -268,6 +305,7 @@ export default function HomeworkPage({ school, session, students, me, isAdmin, r
                           </button>
                         )}
                       </div>
+                      {handIns && <HandIns schoolId={school.id} homework={h} kids={givenTo(h)} marks={handIns.get(h.id) ?? new Map()} me={me} readOnly={readOnly} onMark={markHandIn} />}
                     </li>
                   );
                 })}
@@ -324,6 +362,11 @@ export default function HomeworkPage({ school, session, students, me, isAdmin, r
                           <p className="hw-body">{y.body}</p>
                         )}
                       </div>
+                      {(!readOnly || y.done_on) && (
+                        <button type="button" className={`icon-btn-sm syll-done${y.done_on ? " is-on" : ""}`} disabled={readOnly} onClick={() => markDone(y)} aria-pressed={Boolean(y.done_on)} aria-label={`${y.unit || y.subject} done`} title={y.done_on ? `Done on ${dayText(y.done_on)}` : "Mark as done"}>
+                          <Icon name="check" size={15} />
+                        </button>
+                      )}
                       {!readOnly && (y.created_by === me || isAdmin) && (
                         <button className="icon-btn-sm syll-unit-remove" onClick={() => removeSyllabus(y.id)} aria-label="Remove unit" title="Remove">
                           <Icon name="trash" size={15} />

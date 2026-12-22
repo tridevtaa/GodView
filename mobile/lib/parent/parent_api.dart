@@ -49,10 +49,10 @@ Future<void> setParentPassword(String password) async => await db.auth.updateUse
 
 // One of the parent's children, with their school and newest class.
 class Child {
-  Child({required this.student, required this.school, this.sessionId, this.sessionName});
+  Child({required this.student, required this.school, this.sessionId, this.sessionName, this.sessionStart});
   final Student student;
   final DbRow school;
-  final String? sessionId;
+  final String? sessionId, sessionStart;
   final String? sessionName;
   String get id => student.id;
   String get name => student.name;
@@ -65,7 +65,7 @@ class Child {
 Future<List<Child>> _parentFamily() async {
   final kids = await db
       .from('students')
-      .select('id, name, admission_no, photo_path, school_id, enrolments:student_enrolments(class, section, status, session:academic_sessions(id, name))')
+      .select('id, name, admission_no, photo_path, school_id, enrolments:student_enrolments(class, section, status, session:academic_sessions(id, name, starts_on))')
       .order('name');
   final schoolIds = {for (final k in kids) '${k['school_id']}'}.toList();
   const fields = 'id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email';
@@ -93,6 +93,7 @@ Future<List<Child>> _parentFamily() async {
         student: Student(Map<String, dynamic>.from(k)..remove('enrolments'), {'class': e['class'], 'section': e['section'], 'status': 'active'}, null),
         school: bySchool['${k['school_id']}'] ?? const {},
         sessionId: session?['id'] as String?,
+        sessionStart: session?['starts_on'] as String?,
         sessionName: session?['name'] as String?,
       ),
     );

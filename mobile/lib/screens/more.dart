@@ -9,6 +9,8 @@ import 'academics.dart';
 import 'checkin.dart';
 import 'notices.dart';
 import 'planner.dart';
+import 'staff_access.dart';
+import 'visitors.dart';
 
 // Every screen the tab bar has no room for, as on the web's More: found by
 // Search, and laid out by section in the More sheet.
@@ -32,7 +34,9 @@ List<Place> placesFor(AppState app) => [
   Place('Planner', 'Datesheet', 'exams', 'datesheet', Ph.exam, (c, a) => openPlanner(c, a, 'datesheet')),
   Place('Planner', 'Timetable', 'periods', 'timetable', Ph.table, (c, a) => openPlanner(c, a, 'timetable')),
   if (app.seesNotices) Place('Office', 'Notices', 'noticeboard circular announcements', 'loudspeaker', Ph.megaphone, (c, a) => _push(c, a, const NoticesScreen())),
+  if (app.leads && app.level('admissions') >= 1) Place('Office', 'Visitors', 'front desk register gate sign in', 'id-card', Ph.identificationBadge, (c, a) => openVisitors(c, a)),
   if (app.level('staff') >= 1) Place('Office', 'Staff attendance', 'check-in teachers late', 'staff-checkin', Ph.identificationBadge, (c, a) => _push(c, a, const StaffAttendanceScreen())),
+  if (app.role == 'owner') Place('Office', 'App access', 'staff roles permissions approve join requests users', 'key', Icons.key_rounded, (c, a) => openStaffAccess(c, a)),
 ];
 
 Future<void> showMore(BuildContext context, AppState app) => showModalBottomSheet(

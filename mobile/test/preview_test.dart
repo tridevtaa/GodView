@@ -5,6 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:godview/auth_gate.dart';
 import 'package:godview/data/api.dart' as api;
+import 'package:godview/data/home_api.dart' as homeapi;
+import 'package:godview/data/access_api.dart' as access;
+import 'package:godview/data/home_layout.dart' as layout;
+import 'package:godview/screens/visitors.dart';
 import 'package:godview/data/app_state.dart';
 import 'package:godview/data/format.dart';
 import 'package:godview/data/models.dart';
@@ -19,6 +23,7 @@ import 'package:godview/screens/notices.dart';
 import 'package:godview/screens/planner.dart';
 import 'package:godview/screens/results.dart';
 import 'package:godview/screens/shell.dart';
+import 'package:godview/screens/staff_access.dart';
 import 'package:godview/screens/student_fees.dart';
 import 'package:godview/screens/student_form.dart';
 import 'package:godview/screens/student_profile.dart';
@@ -78,8 +83,8 @@ AppState sample(String role) {
   return app;
 }
 
-Future<void> shot(WidgetTester t, Widget w, String name) async {
-  t.view.physicalSize = const Size(390 * 3, 844 * 3);
+Future<void> shot(WidgetTester t, Widget w, String name, {Size size = const Size(390, 844)}) async {
+  t.view.physicalSize = size * 3;
   t.view.devicePixelRatio = 3;
   await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: w));
   await t.pumpAndSettle();
@@ -182,6 +187,52 @@ void main() {
       ];
     };
     String dayPlus(int n) => localDay(DateTime.now().add(Duration(days: n)));
+    homeapi.homeAdmissions = (_) async => [
+      {'id': 1, 'stage': 'enquiry', 'name': 'Meher Kaur', 'follow_up': today, 'parent_phone': '9800000000'},
+      {'id': 2, 'stage': 'registered', 'name': 'Kabir Singh', 'follow_up': '2026-01-02', 'parent_phone': '9800000001'},
+    ];
+    homeapi.homeSeats = (_) async => [
+      {'code': '4', 'seats': 30},
+      {'code': '5', 'seats': 4},
+    ];
+    homeapi.homeAbsences = (_, _) async => [for (final s in ['st0', 'st0', 'st0', 'st1', 'st1', 'st1', 'st1']) {'student_id': s}];
+    homeapi.homeShare = (_, _, _) async => (marked: 600, away: 48);
+    homeapi.homeClassFees = (_) async => [
+      {'class': '4', 'billed': 100, 'collected': 82},
+      {'class': '5', 'billed': 100, 'collected': 41},
+    ];
+    homeapi.homeLatestPayments = (_) async => [
+      for (final (i, a) in [4500, 1200, 800].indexed) {'id': i, 'amount': a, 'student': {'name': 'Student $i'}},
+    ];
+    homeapi.homeUpcomingDues = (_, _, _) async => [{'student_id': 'st0', 'balance': 4000, 'due_date': dayPlus(3)}, {'student_id': 'st1', 'balance': 9000, 'due_date': dayPlus(12)}];
+    homeapi.homeTransportDues = (_, _) async => [{'student_id': 'st0', 'balance': 1200, 'due_date': dayPlus(-5)}, {'student_id': 'st1', 'balance': 1200, 'due_date': dayPlus(9)}];
+    homeapi.homeConcessions = (_) async => [{'student_id': 'st0', 'concession': 5000, 'head': {'name': 'Tuition fee'}}, {'student_id': 'st1', 'concession': 1500, 'head': {'name': 'Transport'}}];
+    homeapi.homeCancelled = (_, _) async => [{'amount': 4500, 'cancel_reason': 'Entered twice', 'student': {'name': 'Asha Rao'}}];
+    homeapi.homeSchools = () async => [
+      {'name': 'Demo Public School', 'students': 620, 'marked': 600, 'present': 552, 'billed': 100, 'collected': 71},
+      {'name': 'Demo Junior School', 'students': 210, 'marked': 0, 'present': 0, 'billed': 100, 'collected': 38},
+    ];
+    homeapi.homeSyllabus = (_) async => [{'class': '4', 'section': 'A', 'subject': 'Maths', 'units': 10, 'done': 3}, {'class': '4', 'section': 'A', 'subject': 'Hindi', 'units': 8, 'done': 6}];
+    homeapi.homeChildBus = (_) async => {'uses_bus': true, 'route': 'Route 1', 'stop': 'Model Town', 'pickup_at': '07:25:00', 'drop_at': '14:40:00', 'bus': 'PB 11 AB 1234'};
+    homeapi.homeFleet = (_) async => ([{'id': 'b1', 'seats': 30, 'insurance_until': dayPlus(9)}], [{'name': 'Route 1', 'bus_id': 'b1'}, {'name': 'Route 2', 'bus_id': null}]);
+    homeapi.homeCertificates = (_, _) async => [{'student_id': 'st0', 'kind': 'bonafide', 'issued_on': dayPlus(-1)}, {'student_id': 'st1', 'kind': 'slc', 'issued_on': dayPlus(-4), 'cancelled_at': 'x'}];
+    homeapi.listAwards = ({schoolId, studentId, since}) async => [
+      {'id': 'a1', 'student_id': 'st0', 'title': 'Gold in the district relay', 'category': 'sports', 'won_on': dayPlus(-2)},
+      {'id': 'a2', 'student_id': 'st1', 'title': 'Maths olympiad, 3rd', 'category': 'academic', 'won_on': dayPlus(-12)},
+    ];
+    homeapi.listHandIns = (ids) async => [for (final id in ids) for (final (i, s) in ['st0', 'st1', 'st2'].indexed) {'homework_id': id, 'student_id': s, 'late': i == 2}];
+    homeapi.setHandIn = (_, _, _, _) async {};
+    homeapi.setSyllabusDone = (_, done) async => done ? dayPlus(0) : null;
+    final early = DateTime.now().subtract(const Duration(hours: 1)).toIso8601String();
+    homeapi.listVisitors = (_, _) async => [
+      {'id': 'v1', 'name': 'Mr. Sethi', 'purpose': 'Meet a teacher', 'meeting': 'Ms. Kaur', 'phone': '9800000000', 'in_at': early},
+      {'id': 'v2', 'name': 'Courier', 'purpose': 'Delivery', 'in_at': early, 'out_at': early},
+    ];
+    homeapi.homeRequests = (_) async => [
+      {'id': 1, 'kind': 'leave', 'subject': 'Leave for a wedding', 'status': 'open'},
+      {'id': 2, 'kind': 'certificate', 'subject': 'Bonafide certificate', 'status': 'approved'},
+    ];
+    homeapi.homeFamilyDues = (ids) async => [for (final id in ids) {'student_id': id, 'balance': 2500, 'due_date': '2026-01-01'}];
     api.listCalendar = (_) async => [
           {'id': 'c1', 'title': 'Parent-teacher meeting', 'kind': 'meeting', 'starts_on': dayPlus(1), 'ends_on': null, 'note': '', 'for_parents': true},
           {'id': 'c2', 'title': 'Half Yearly exams', 'kind': 'exam', 'starts_on': dayPlus(3), 'ends_on': dayPlus(9), 'note': '', 'for_parents': true},
@@ -349,9 +400,12 @@ void main() {
     await t.drag(find.text('Collected today'), const Offset(0, -500));
     await t.pump(const Duration(seconds: 2));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-bottom.png'));
-    await tapMid(t, find.text('Fees this week'), tap: false);
+    await tapMid(t, find.text('in the last 7 days'), tap: false);
     await t.pump(const Duration(seconds: 2));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-fees.png'));
+    await tapMid(t, find.text('Customise Home'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-customise.png'));
   });
 
   testWidgets('goddess: a swipe across Home (owner)', skip: !preview, (t) async {
@@ -435,7 +489,7 @@ void main() {
       ..classTeacherOf = [{'class': '4', 'section': 'A'}]
       ..inboxCount = 1;
     await shot(t, AppScope(state: app, child: const Shell()), 'home-teacher');
-    await t.scrollUntilVisible(find.text('Notices'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
+    await t.scrollUntilVisible(find.text('Latest notices'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
     await t.drag(find.byType(RefreshIndicator).first, const Offset(0, -260));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-teacher-bottom.png'));
@@ -661,6 +715,48 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account-upi-sheet.png'));
   });
 
+  testWidgets('app access (owner)', skip: !preview, (t) async {
+    final app = sample('owner');
+    app.school.raw['join_code'] = 'DEMO-7K2P-9XQ4';
+    access.loadAccess = (_, _) async => access.AccessData(
+      members: [
+        {'email': 'priya@example.com', 'full_name': 'Priya Sharma', 'role': 'owner'},
+        {'email': 'asha@example.com', 'full_name': 'Asha Verma', 'role': 'teacher'},
+        {'email': 'new.teacher@example.com', 'role': 'teacher'},
+        {'email': 'ravi@example.com', 'full_name': 'Ravi Kumar', 'role': 'accountant', 'designation': 'Senior accountant'},
+      ],
+      classes: [
+        {'id': 't1', 'email': 'asha@example.com', 'class': '4', 'section': 'A', 'is_class_teacher': true},
+        {'id': 't2', 'email': 'asha@example.com', 'class': '5', 'section': null},
+      ],
+      requests: [
+        {'id': 'r1', 'name': 'Neha Gill', 'email': 'neha@example.com', 'designation': 'Front desk executive', 'phone': '9800000000', 'message': 'Joining from Monday', 'id_proof_path': 'x', 'education_cert_path': 'y'},
+      ],
+      classRequests: [
+        {'id': 'c1', 'email': 'asha@example.com', 'subjects': 'Maths', 'classes': [{'class': '4', 'section': 'A', 'in_charge': true}, {'class': '5', 'section': null}]},
+      ],
+      exceptions: {'ravi@example.com': {'transport': 2}},
+    );
+    const tall = Size(390, 1300);
+    await shot(t, StaffAccessScreen(app: app), 'access', size: tall);
+    await t.tap(find.text('Ravi Kumar'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/access-person.png'));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Asha Verma').last);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/access-teacher.png'));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Roles'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/access-roles.png'));
+    await t.tap(find.byIcon(Icons.person_add_alt_1_rounded));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/access-add.png'));
+  });
+
   testWidgets('parent: sign in', skip: !preview, (t) async {
     await shot(t, const ParentSignIn(), 'parent-signin');
   });
@@ -672,6 +768,16 @@ void main() {
   testWidgets('two-step login: setup', skip: !preview, (t) async {
     await shot(t, TwoStep(mode: 'setup', onDone: () {}, onSignOut: () {}, sample: 'otpauth://totp/Godview:owner@example.com?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Godview'), 'two-step-setup');
   });
+
+  // Every card, on one very tall phone.
+  for (final role in ['owner', 'admin', 'accountant', 'principal', 'academic_head', 'receptionist', 'teacher', 'parent']) {
+    testWidgets('all cards: $role', skip: !preview, (t) async {
+      final app = role == 'parent' ? null : (sample(role)..inboxCount = 1);
+      if (role == 'teacher') app!.classTeacherOf = [{'class': '4', 'section': 'A'}];
+      await shot(t, app == null ? parentApp() : AppScope(state: app, child: const Shell()), 'cards-$role', size: const Size(390, 3000));
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('parent: home, fees, homework, messages', skip: !preview, (t) async {
     await shot(t, parentApp(), 'parent-home');
@@ -833,6 +939,48 @@ void main() {
     await t.tap(find.text('Staff training'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/planner-event.png'));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('visitors and signing in (receptionist)', skip: !preview, (t) async {
+    await shot(t, VisitorsScreen(app: sample('receptionist')), 'visitors');
+    await t.tap(find.text('Sign in a visitor'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/visitors-add.png'));
+  });
+
+  testWidgets('home customised: half width, pinned (owner)', skip: !preview, (t) async {
+    final app = sample('owner');
+    final old = layout.fetchHomeLayout;
+    addTearDown(() => layout.fetchHomeLayout = old);
+    layout.fetchHomeLayout = (_) async => {'order': <String>[], 'hidden': <String>[], 'pinned': ['strength'], 'sizes': {'strength': 'small', 'rings': 'small', 'fees-month': 'small', 'fees-week': 'small', 'payments': 'small', 'staff': 'small', 'fleet': 'small'}, 'at': DateTime.now().millisecondsSinceEpoch + 9999};
+    await shot(t, AppScope(state: app, child: const Shell()), 'cards-custom', size: const Size(390, 3000));
+    await t.ensureVisible(find.text('Customise Home'));
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Customise Home'));
+    await t.pumpAndSettle();
+    expect(find.text('Half width'), findsWidgets);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/customise.png'));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('awards and handed-in homework', skip: !preview, (t) async {
+    final app = sample('teacher')..classTeacherOf = [{'class': '4', 'section': 'A'}];
+    await shot(t, StudentProfile(student: app.students!.first, app: app), 'profile-awards', size: const Size(390, 1500));
+    await t.tap(find.text('Awards'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/award-add.png'));
+    await t.pumpWidget(const SizedBox());
+    await shot(t, AppScope(state: app, child: const Shell()), 'homework-pre2');
+    await openVia(t, 'Homework');
+    await t.dragFrom(const Offset(195, 480), const Offset(0, -260));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('handed in').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not yet').hitTestable().first);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/homework-handins.png'));
     await t.pumpWidget(const SizedBox());
   });
 

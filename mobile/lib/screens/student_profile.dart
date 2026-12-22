@@ -6,6 +6,7 @@ import '../data/api.dart' show studentResults, studentLedger;
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../widgets/awards.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
@@ -271,6 +272,13 @@ class _StudentProfileState extends State<StudentProfile> {
           if (links.length == 2) TilePair(links[0], links[1]) else if (links.length == 1) Padding(padding: const EdgeInsets.only(top: 12), child: links.first),
           _Activity(app: app, student: s),
           if (app.seesAttendance) _AttendanceHistory(studentId: s.id),
+          StudentAwards(
+            key: ValueKey('awards-${s.id}'),
+            schoolId: app.school.id,
+            studentId: s.id,
+            canAdd: app.level('students') >= 2 || app.role == 'teacher',
+            mayRemove: (r) => (app.leads && app.level('students') >= 2) || r['created_by'] == app.email,
+          ),
           if (siblings.isNotEmpty)
             HomeCard(
               icon: Icons.people_outline,
