@@ -31,7 +31,8 @@ version code.
 | 3 | 1.2 | 14 Dec 2026 | **Production** | First public release |
 | 4 | 1.3 | 14 Dec 2026 (built) | Never uploaded | Godview app icon and loading screen (were Capacitor's); replaced by code 5 |
 | 5 | 1.3 | 22 Dec 2026 | Production | Built from master ef08d34: UPI fee payments, new Home cards, receptionist role, parent portal, school colours |
-| **6** | **1.4** | | | **← next** |
+| 6 | 2.0 | 22 Dec 2026 | Closed testing | **Flutter app** (`mobile/`), first build; same package and upload key. Production stays on the Capacitor app until the Flutter app has every feature |
+| **7** | | | | **← next** (Capacitor or Flutter) |
 
 ## Private files
 
@@ -155,6 +156,20 @@ wrong (step 4 of the setup).
 6. **Save → Publishing overview → Send changes for review.** Managed
    publishing is off, so the update goes live by itself once Google approves.
 7. Add the new row to [Release history](#release-history) and commit it.
+
+## The Flutter app (`mobile/`)
+
+The new app, being built in Flutter, will replace the Capacitor app under the
+same package name. Until it has every feature it goes to **closed testing**
+only. It shares the version codes with the Capacitor app, so always take the
+next code from the table above.
+
+1. Link the upload key once: `ln -s ~/godview-signing/keystore.properties mobile/android/key.properties`
+   (git ignores it; without it the build is signed with debug keys and Play rejects it).
+2. Set `version:` in `mobile/pubspec.yaml`, e.g. `2.0.0+6` (name + code).
+3. `cd mobile && flutter build appbundle --release --dart-define-from-file=env.json`
+4. Upload `mobile/build/app/outputs/bundle/release/app-release.aab` to
+   **Test and release → Testing → Closed testing (Alpha)**.
 
 ## Testing a build before release (optional)
 
