@@ -22274,7 +22274,7 @@ button.hc-card:hover .hc-value {
 }
 
 .upi-sheet-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 18px; }
-.upi-sheet button {
+.upi-sheet-body button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -22286,9 +22286,9 @@ button.hc-card:hover .hc-value {
   border-radius: 999px;
   transition: transform .14s, filter .14s;
 }
-.upi-sheet button:active { transform: scale(.97); }
-.upi-sheet button:hover { filter: brightness(.96); }
-.upi-sheet button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.upi-sheet-body button:active { transform: scale(.97); }
+.upi-sheet-body button:hover { filter: brightness(.96); }
+.upi-sheet-body button:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
 .upi-payee {
   display: flex;
   justify-content: space-between;
@@ -22355,7 +22355,26 @@ button.hc-card:hover .hc-value {
 .upi-payee strong { flex: 1; }
 .upi-reference { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .upi-summary { gap: 5px; padding: 18px 16px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.upi-summary strong { font-size: 34px; }
+.upi-paid { position: relative; display: block; }
+.upi-paid input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 9px 48px;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 13%);
+  color: white;
+  font: inherit;
+  font-size: clamp(26px, 8vw, 32px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.upi-paid input:focus { outline: 2px solid white; outline-offset: 1px; }
+.upi-paid svg { position: absolute; top: 20px; right: 17px; opacity: .85; pointer-events: none; }
+.upi-summary small { font-size: 13px; opacity: .88; }
 .upi-entry { padding: 16px; gap: 5px; font-size: 16px; font-weight: 700; }
 .upi-entry small { font-size: 13px; color: var(--text-2); font-weight: 450; }
 .upi-entry .input {
@@ -22394,7 +22413,7 @@ button.hc-card:hover .hc-value {
   border: 0;
   background: transparent;
 }
-.upi-sheet button:disabled { opacity: .5; cursor: default; }
+.upi-sheet-body button:disabled { opacity: .5; cursor: default; }
 
 .upi-status {
   display: flex;
@@ -22902,10 +22921,18 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .hc-fact.has-pic, .hc-card:has(> .hc-empty) { overflow: hidden; }
 .hc-empty { display: flex; align-items: center; justify-content: space-between; gap: 14px; align-self: stretch; margin-block: auto; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 .hc-fact.has-pic .hc-fact-text { color: var(--text); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.hc-pic { position: relative; flex: none; display: block; width: 58px; height: 58px; margin-right: 6px; }
-.hc-pic::before { content: ""; position: absolute; left: 50%; top: 50%; width: 190px; height: 190px; translate: -50% -50%; border-radius: 50%; background: repeating-radial-gradient(circle, transparent 0 6px, var(--brand) 6.4px 7px); opacity: 0.2; -webkit-mask: radial-gradient(circle, transparent 34px, #000 35px, transparent 95px); mask: radial-gradient(circle, transparent 34px, #000 35px, transparent 95px); pointer-events: none; }
-.hc-pic img { position: relative; display: block; }
-.hc-pic .hc-pic-done { position: absolute; right: -5px; bottom: -4px; padding: 2px; border-radius: 50%; background: #fff; box-sizing: content-box; }
+.hc-fact-words, .hc-fact.has-pic .hc-fact-rows { position: relative; z-index: 1; }
+.hc-pic { position: relative; flex: none; display: block; width: 62px; height: 62px; margin-right: 6px; }
+/* Its tint and scene, centred on it and cut off by the card */
+.hc-pic::before, .hc-pic::after { content: ""; position: absolute; left: 50%; top: 50%; width: 320px; height: 260px; translate: -50% -50%; pointer-events: none; }
+.hc-pic::before { height: 700px; background: linear-gradient(100deg, transparent 10%, var(--tint) 85%); }
+.hc-pic::after { background: var(--scene) center / 100% 100% no-repeat; }
+/* A narrow card: the scene keeps off the words */
+.hc-fact-top { container-type: inline-size; }
+@container (max-width: 270px) { .hc-pic::after { -webkit-mask: linear-gradient(90deg, transparent 30%, #000 48%); mask: linear-gradient(90deg, transparent 30%, #000 48%); } }
+.has-rows .hc-pic::after { display: none; }
+.hc-pic img { position: relative; z-index: 1; display: block; }
+.hc-pic .hc-pic-done { position: absolute; z-index: 1; right: -5px; bottom: -4px; padding: 2px; border-radius: 50%; background: #fff; box-sizing: content-box; }
 .hc-fact-rows > a:hover .hc-fact-label, .hc-fact-rows > button:hover .hc-fact-label, .hc-fact-head:hover .hc-fact-text { color: var(--brand); }
 
 /* The small charts (HomeArt.jsx); --t is the tone */

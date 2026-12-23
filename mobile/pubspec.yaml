@@ -83,6 +83,7 @@ flutter:
     - assets/hero_poster.jpg
     - assets/hero_building.png
     - assets/icons/
+    - assets/scenes/
 
   fonts:
     - family: Montserrat

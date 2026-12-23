@@ -604,7 +604,7 @@ function AttendanceToday({ today }) {
   ].filter((p) => p[1] > 0);
   const done = rows.filter((r) => Number(r.unmarked) === 0).length;
   const all = done === rows.length;
-  if (!marked && !rows.length) return <div className="hc-empty">Attendance not marked yet<EmptyPic name="attendance" /></div>;
+  if (!marked && !rows.length) return <div className="hc-empty">Attendance not marked yet<EmptyPic text="attendance" /></div>;
   return (
     <div className="hc-att">
       <div className="hc-att-top">

@@ -144,7 +144,8 @@ function open(input, focus) {
   // Not a click outside, to a menu or dialog this field may sit in
   for (const type of ["mousedown", "pointerdown", "click"]) box.addEventListener(type, (e) => e.stopPropagation());
   box.addEventListener("click", (e) => e.target === box && close());
-  document.body.append(box);
+  // A modal dialog covers everything outside it, so the calendar goes inside
+  (input.closest("dialog[open]") ?? document.body).append(box);
   draw(focus);
 }
 

@@ -9,19 +9,32 @@ import 'home_art.dart';
 
 // A card on Home: just what it holds. The whole card opens its page.
 class HomeTile extends StatelessWidget {
-  const HomeTile({super.key, required this.child, this.onTap});
+  const HomeTile({super.key, required this.child, this.onTap, this.behind});
   final Widget child;
   final VoidCallback? onTap;
+  final Widget? behind; // drawn under it, out to the card's edges
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: SizedBox(
       width: double.infinity,
-      child: Tile(onTap: onTap, padding: const EdgeInsets.fromLTRB(18, 16, 18, 16), child: child),
+      child: switch (behind) {
+        null => Tile(onTap: onTap, padding: _inset, child: child),
+        final art => Tile(
+          onTap: onTap,
+          padding: EdgeInsets.zero,
+          child: Stack(children: [
+            Positioned.fill(child: art),
+            Padding(padding: _inset, child: child),
+          ]),
+        ),
+      },
     ),
   );
 }
+
+const _inset = EdgeInsets.fromLTRB(18, 16, 18, 16);
 
 // A quiet line: what a figure is, or that there's nothing to show.
 class FactText extends StatelessWidget {
@@ -89,7 +102,8 @@ class FactCard extends StatelessWidget {
     final f = fact ?? Fact.none(failed == null ? 'Loading' : 'Couldn’t load $failed', const [], failed == null ? const SplitArt([]) : const RingArt(0));
     final small = SmallCard.of(context);
     // Nothing to show: a picture of what the card is about, not an empty chart.
-    final pic = fact != null && f.value == null && child == null ? RingedPic(emptyPic(f.text), size: small ? 46 : 58, done: f.art is DoneArt) : null;
+    final look = fact != null && f.value == null && child == null ? emptyLook(f.text) : null;
+    final pic = look == null ? null : DonePic(look.$2, size: small ? 50 : 62, done: f.art is DoneArt);
     final art = pic == null ? f.art : null;
     VoidCallback? open(FactRow r) {
       if (r.phone case final phone?) return () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}'));
@@ -99,8 +113,9 @@ class FactCard extends StatelessWidget {
 
     return HomeTile(
       onTap: onTap,
+      behind: look == null ? null : _CardScene(look, small: small, plain: f.rows.isNotEmpty && !small),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (pic != null && small) ...[Align(alignment: Alignment.centerLeft, child: pic), const SizedBox(height: 14)],
+        if (pic != null && small) ...[Align(alignment: Alignment.centerRight, child: pic), const SizedBox(height: 14)],
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -121,6 +136,46 @@ class FactCard extends StatelessWidget {
         ],
       ]),
     );
+  }
+}
+
+// A card's tint and scene, centred on its picture: at the right, or at the top
+// right of a small card. plain: only the tint, under a card's lines.
+class _CardScene extends StatelessWidget {
+  const _CardScene(this.look, {required this.small, required this.plain});
+  final EmptyLook look;
+  final bool small, plain;
+
+  @override
+  Widget build(BuildContext context) {
+    final right = (small ? 18 + 25 : 18 + 6 + 31) - SceneArt.size.width / 2;
+    Widget art = Stack(clipBehavior: Clip.hardEdge, children: [
+      Positioned.fill(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(begin: const Alignment(-0.2, -0.1), end: Alignment.centerRight, colors: [look.$4.withValues(alpha: 0), look.$4]),
+          ),
+        ),
+      ),
+      if (!plain)
+        Positioned(
+          right: right,
+          top: small ? 16 + 25 - SceneArt.size.height / 2 : 0,
+          bottom: small ? null : 0,
+          child: small
+              ? SceneArt(look)
+              : SizedBox(width: SceneArt.size.width, child: OverflowBox(maxHeight: SceneArt.size.height, child: SceneArt(look))),
+        ),
+    ]);
+    // Clear of the words under a small card's picture
+    if (small) {
+      art = ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (box) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.white, Colors.white, Color(0x14FFFFFF)], stops: [0, 0.42, 0.62]).createShader(box),
+        child: art,
+      );
+    }
+    return art;
   }
 }
 
