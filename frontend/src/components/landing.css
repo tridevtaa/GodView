@@ -77,6 +77,133 @@
   color: var(--ink);
 }
 
+/* A separate Android download below the four questions. */
+.lp-download {
+  position: relative;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  border-radius: 999px;
+  background: rgba(48, 33, 21, 0.42);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 28px rgba(30, 17, 8, 0.2), inset 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.lp-download .lp-play {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 50px;
+  padding: 0 23px 0 19px;
+  border-radius: inherit;
+  background: linear-gradient(115deg, #fff, #fff3e0);
+  box-shadow: inset 0 1px #fff, 0 2px 6px rgba(48, 29, 15, 0.2);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.lp-download small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lp-download .lp-play:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(255, 209, 148, 0.3);
+}
+
+.lp-play:hover {
+  text-decoration: none;
+}
+
+.lp-play:focus-visible,
+.lp-download-scan button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.lp-play-arrow {
+  display: none;
+}
+
+.lp-download-scan button {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: white;
+  transition: background 0.2s;
+}
+
+.lp-download-scan button:hover,
+.lp-download-scan button[aria-expanded="true"] {
+  background: var(--cg-glass-2);
+}
+
+.lp-download-code {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 12px);
+  padding: 8px 8px 15px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 12px 40px rgba(30, 17, 8, 0.28);
+  color: var(--ink);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  transform-origin: 85% bottom;
+  animation: cv-pop 0.22s ease-out;
+}
+
+/* Keep the preview open while crossing the gap to the code. */
+.lp-download-code::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 18px;
+}
+
+.lp-download-code img {
+  display: block;
+}
+
+@media (max-width: 760px) {
+  .lp-download {
+    margin-top: 8px;
+    padding: 3px;
+  }
+
+  .lp-download-scan {
+    display: none;
+  }
+
+  .lp-download .lp-play {
+    padding-right: 16px;
+  }
+
+  .lp-play-arrow {
+    display: block;
+    margin-left: 4px;
+  }
+}
+
 .lp-sales {
   animation: cv-pop 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: var(--base, 0s);
@@ -2172,6 +2299,10 @@
 }
 
 @media (max-width: 640px) {
+  .lp-nav-inner {
+    gap: 8px;
+  }
+
   .lpm {
     padding: 16px;
   }
@@ -2312,6 +2443,10 @@
 
   .lp-cta .btn {
     flex: 1 1 100%;
+  }
+
+  .lp-cta .lp-play {
+    padding-inline: 12px;
   }
 
   .lp-final-card {

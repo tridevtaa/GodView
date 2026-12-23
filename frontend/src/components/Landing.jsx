@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight, QrCode, X } from "@phosphor-icons/react";
+import qrcode from "qrcode-generator";
 import { LogoMark } from "./Logo.jsx";
 import Icon from "./Icon.jsx";
 import {
@@ -147,6 +149,89 @@ const LINKS = [
   ["privacy", "Privacy"],
 ];
 const LINK_IDS = LINKS.map(([id]) => id);
+
+const PLAY_STORE = "https://play.google.com/store/apps/details?id=in.godview.app";
+
+function PlayStoreLink({ hero = false }) {
+  return (
+    <a
+      className={hero ? "lp-play" : "lp-play btn lp-btn-lg lp-ghost"}
+      href={PLAY_STORE}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Get Godview on Google Play"
+    >
+      <svg width={hero ? 26 : 20} height={hero ? 28 : 22} viewBox="0 0 26 28" aria-hidden="true">
+        <path fill="#4285f4" d="M1.2 1.2A2.8 2.8 0 0 0 .5 3v22q0 1.1.7 1.8L14.5 14Z" />
+        <path fill="#34a853" d="M1.2 1.2Q2.6-.3 4.6.8l14.8 8.5-5 4.8Z" />
+        <path fill="#ea4335" d="M1.2 26.8q1.4 1.5 3.4.4l14.8-8.5-5-4.8Z" />
+        <path fill="#fbbc04" d="m14.3 14 5-4.8 5 2.9a2.2 2.2 0 0 1 0 3.8l-5 2.9Z" />
+      </svg>
+      {hero ? <span><small>Get it on</small> Google Play</span> : "Get it on Google Play"}
+      {hero && <ArrowUpRight className="lp-play-arrow" size={17} aria-hidden="true" />}
+    </a>
+  );
+}
+
+function PlayStoreCode() {
+  const [src] = useState(() => {
+    const code = qrcode(0, "M");
+    code.addData(PLAY_STORE);
+    code.make();
+    return code.createDataURL(4);
+  });
+  return (
+    <div className="lp-download-code">
+      <img src={src} alt="QR code for Godview on Google Play" />
+      Scan with your phone
+    </div>
+  );
+}
+
+function AppDownload() {
+  const [mode, setMode] = useState(null);
+  const scan = useRef(null);
+
+  useEffect(() => {
+    if (!mode) return;
+    const dismiss = (e) => {
+      if (!scan.current?.contains(e.target)) setMode(null);
+    };
+    const escape = (e) => {
+      if (e.key === "Escape") setMode(null);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [mode]);
+
+  return (
+    <div className="lp-download">
+      <PlayStoreLink hero />
+      <div
+        className="lp-download-scan"
+        ref={scan}
+        onPointerEnter={(e) => e.pointerType === "mouse" && !mode && setMode("preview")}
+        onPointerLeave={() => mode === "preview" && setMode(null)}
+      >
+        <button
+          type="button"
+          aria-label={mode === "pinned" ? "Hide QR code" : "Show Google Play QR code"}
+          aria-expanded={!!mode}
+          onClick={() => setMode(mode === "pinned" ? null : "pinned")}
+        >
+          {mode === "pinned" ? <X size={22} /> : <QrCode size={25} />}
+        </button>
+        {mode && <PlayStoreCode />}
+      </div>
+    </div>
+  );
+}
 
 // Width the dashboard preview is drawn at; it is scaled to fit the screen.
 // Phones show its left part, closer up, so it stays readable.
@@ -616,6 +701,8 @@ function GoddessHero({ error, scene }) {
           </button>
         </div>
 
+        {!open && <AppDownload />}
+
         {/* Her answer, as plain words over the room. */}
         {(asked || sales) && (
           <div className="cv-reply" aria-live="polite" style={{ "--base": `${(say ? readTime(say) : 0) + 0.3}s` }}>
@@ -720,6 +807,17 @@ function GoddessHero({ error, scene }) {
 // --------------------------------------------------------------- page ---
 
 export default function Landing({ onLogin, onParentLogin, error, busy }) {
+  // Keep session replay off direct links to staff and parent screens.
+  // Body-level masking stays in force if the visitor signs in within the tab.
+  useEffect(() => {
+    if (!["godview.in", "www.godview.in"].includes(location.hostname) || window.clarity) return;
+    window.clarity = function (...args) { (window.clarity.q ??= []).push(args); };
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = "https://www.clarity.ms/tag/yvmq56x8is";
+    document.head.append(script);
+  }, []);
+
   const root = useRef(null);
   const steps = useRef(null);
   const screen = useRef(null);
@@ -1041,6 +1139,7 @@ export default function Landing({ onLogin, onParentLogin, error, busy }) {
                     <Icon name="arrowRight" size={16} className="lp-arrow" />
                   </button>
                   {secondCta}
+                  <PlayStoreLink />
                 </div>
               </div>
             </div>
