@@ -105,6 +105,15 @@ export async function disablePush(optOut = false) {
   await sub.unsubscribe();
 }
 
+// Switching accounts: this one's notifications stop here, but the device
+// stays allowed, so the next account picks it up on its own (syncPush).
+export async function releasePush() {
+  const endpoint = native()
+    ? localStorage.getItem(NATIVE_TOKEN_KEY)
+    : supported() && (await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription())?.endpoint;
+  if (endpoint) await supabase.rpc("drop_push_subscription", { p_endpoint: endpoint });
+}
+
 // On each visit: re-save this device for whoever is signed in now, in case
 // the subscription/token was renewed.
 export async function syncPush() {

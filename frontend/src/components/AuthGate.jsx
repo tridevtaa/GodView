@@ -1,11 +1,14 @@
 import { Suspense, createContext, lazy, useContext, useEffect, useRef, useState } from "react";
-import { supabase } from "../supabase.js";
-import { forgetDevices, isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, twoStepState, uploadStaffDocument } from "../data/api.js";
+import { SESSION_KEY, supabase } from "../supabase.js";
+import { forgetAccount, listAccounts, noteAccount, sessionUser, swapSession } from "../data/accounts.js";
+import { forgetDevices, isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, twoStepState } from "../data/api.js";
 import { saveJoinPhoto } from "../data/photos.js";
 import { gradeLabel } from "./PersonCard.jsx";
 import { LogoMark } from "./Logo.jsx";
 import ParentSignIn from "./ParentSignIn.jsx";
 import TwoStep from "./TwoStep.jsx";
+import ChooseAccount from "./ChooseAccount.jsx";
+import FinishRequest from "./FinishRequest.jsx";
 import { StepBar } from "./Steps.jsx";
 import Icon from "./Icon.jsx";
 import { isStandalone, parentLoginLive } from "../pwa/install.js";
@@ -28,13 +31,14 @@ export const useAuth = () => useContext(AuthContext);
 // "firebase:…"). Remove those on every start so no copy lingers on shared
 // computers. Only those: today's settings also start with "godview." (a
 // dismissed prompt, saved photo links…) and must survive a restart.
-// all: on sign-out, clear every "godview." setting too.
+// all: on sign-out, clear every "godview." setting too, except the key that
+// lets a remembered device skip the two-step code next time.
 async function clearLegacyCaches(all = false) {
   try {
     const dbs = (await indexedDB.databases?.()) ?? [];
     dbs.filter((d) => d.name?.startsWith("firestore/")).forEach((d) => indexedDB.deleteDatabase(d.name));
     Object.keys(localStorage)
-      .filter((k) => k.startsWith("godview.sync.") || k.startsWith("firebase:") || (all && k.startsWith("godview.")))
+      .filter((k) => k.startsWith("godview.sync.") || k.startsWith("firebase:") || (all && k.startsWith("godview.") && !k.startsWith("godview.device.")))
       .forEach((k) => localStorage.removeItem(k));
   } catch {
     // Storage blocked; nothing to clear.
@@ -75,18 +79,39 @@ async function leave(scope) {
   // This device stops getting the person's notifications (while still
   // signed in, so the database lets us remove it).
   await import("../pwa/push.js").then((p) => p.disablePush()).catch(() => {});
+  forgetAccount(sessionUser(localStorage.getItem(SESSION_KEY)));
   await supabase.auth.signOut({ scope });
-  // Photos kept on this device go with the session (shared computers).
+  await startFresh();
+}
+
+// Nothing of the last person's stays on this device (shared computers).
+async function startFresh() {
   await globalThis.caches?.delete("godview-photos-v2").catch(() => {});
   // So is everything remembered for speed (lists, photo links).
   await import("../data/cache.js").then((c) => c.clearCache()).catch(() => {});
   try {
-    localStorage.removeItem("godview.signed");
+    sessionStorage.removeItem("godview.page"); // the page they were on
   } catch {
     // nothing stored
   }
   await clearLegacyCaches(true);
   window.location.assign("/");
+}
+
+// Opens another account saved on this device, or with no id puts this one
+// aside and shows the accounts to choose from (Add account). Nobody is
+// signed out. False if that account has to log in again.
+export async function switchAccount(id = null) {
+  if (id && !listAccounts().some((a) => a.id === id && a.session)) id = null;
+  await withTimeout(import("../pwa/push.js").then((p) => p.releasePush()), 4000).catch(() => {});
+  // Let a renewal that's under way finish, so it can't land on top.
+  await supabase.auth.stopAutoRefresh();
+  await withTimeout(supabase.auth.getSession(), 4000).catch(() => {});
+  if (!swapSession(SESSION_KEY, id)) {
+    supabase.auth.startAutoRefresh();
+    throw new Error("not-switched");
+  }
+  await startFresh();
 }
 
 // An iPhone can stall a request when the home-screen app wakes up: it never
@@ -100,18 +125,10 @@ const toUser = (u) => ({
   photoURL: u.user_metadata?.avatar_url || u.user_metadata?.picture || "",
 });
 
-const ADDRESS_PROOF_TYPES = [
-  ["aadhaar", "Aadhaar card"],
-  ["pan", "PAN card"],
-  ["dl", "Driving licence"],
-  ["passport", "Passport"],
-  ["voter_id", "Voter ID"],
-  ["other", "Other"],
-];
-
 // Shown to someone signed in who isn't a member of any school yet:
-// 1) enter the school's join code, 2) details and classes, 3) sent.
-export function RequestAccess({ user, onSchool }) {
+// 1) the school's join code, 2) their details, then the request is sent and
+// they finish it while they wait (FinishRequest).
+function RequestAccess({ user, onSchool, onSent }) {
   const [step, setStep] = useState("code");
   const [code, setCode] = useState("");
   const [school, setSchool] = useState(null); // { school_name, session_name, classes }
@@ -120,22 +137,14 @@ export function RequestAccess({ user, onSchool }) {
     designation: "",
     phone: "",
     subjects: "",
-    joiningDate: "",
     note: "",
     photoPath: "",
     policyAgreed: false,
-    idProofPath: "",
-    addressProofType: "",
-    addressProofPath: "",
-    educationCertPath: "",
   });
   const [photo, setPhoto] = useState({ preview: "", busy: false, error: "" });
-  // Documents, keyed by kind (id_proof, address_proof, education_cert):
-  // { name, busy, error }. The saved path lives on `form` once uploaded.
-  const [docs, setDocs] = useState({});
-  // The details come in four short screens: photo, about you, the school's
-  // policy (if it has one), then the KYC documents. Classes come later,
-  // from the dashboard, once the owner has approved access.
+  // The details come in three short screens: photo, about you, then the
+  // school's policy (if it has one). Documents come next, while they wait,
+  // and classes from the dashboard once the owner has approved access.
   const [part, setPart] = useState(0);
 
   async function pickPhoto(e) {
@@ -157,22 +166,6 @@ export function RequestAccess({ user, onSchool }) {
   const [error, setError] = useState("");
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
-  const PATH_FIELD = { id_proof: "idProofPath", address_proof: "addressProofPath", education_cert: "educationCertPath" };
-  async function pickDocument(kind, e) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setDocs((d) => ({ ...d, [kind]: { name: file.name, busy: true, error: "" } }));
-    try {
-      const path = await uploadStaffDocument(kind, file);
-      setForm((f) => ({ ...f, [PATH_FIELD[kind]]: path }));
-      setDocs((d) => ({ ...d, [kind]: { name: file.name, busy: false, error: "" } }));
-    } catch {
-      setForm((f) => ({ ...f, [PATH_FIELD[kind]]: "" }));
-      setDocs((d) => ({ ...d, [kind]: { name: "", busy: false, error: "Couldn’t save that file. Use a photo or PDF under 8 MB." } }));
-    }
-  }
-
   async function findSchool(e) {
     e.preventDefault();
     setBusy(true);
@@ -193,13 +186,10 @@ export function RequestAccess({ user, onSchool }) {
   }
 
   const hasPolicy = Boolean(school?.staff_policy?.trim());
-  // Documents are optional; an address proof needs its type
-  const docsOk = (!form.addressProofPath || Boolean(form.addressProofType)) && !Object.values(docs).some((d) => d.busy);
   const partOk = [
     Boolean(form.photoPath) && !photo.busy,
     Boolean(form.fullName.trim() && form.designation.trim()),
     !hasPolicy || form.policyAgreed,
-    docsOk,
   ];
   const last = partOk.length - 1;
 
@@ -217,7 +207,7 @@ export function RequestAccess({ user, onSchool }) {
     }
     try {
       await requestAccess(code, form);
-      setStep("sent");
+      await onSent();
     } catch (err) {
       const msg = err?.message ?? "";
       setError(
@@ -225,27 +215,11 @@ export function RequestAccess({ user, onSchool }) {
           ? "Add a photo of yourself so the school can recognise you."
           : /policy/i.test(msg)
           ? "Agree to the school policy first."
-          : /proof|certificate/i.test(msg)
-          ? "One of your documents didn’t upload. Pick it again."
           : "Couldn’t send the request. Please try again."
       );
     } finally {
       setBusy(false);
     }
-  }
-
-  if (step === "sent") {
-    return (
-      <>
-        <h1>Request sent</h1>
-        <p className="muted">
-          {school.school_name}’s owner will review your request. Once it’s approved, sign in again to see your classes.
-        </p>
-        <button className="btn btn-secondary btn-block" onClick={logOut}>
-          Sign out
-        </button>
-      </>
-    );
   }
 
   if (step === "code") {
@@ -281,7 +255,7 @@ export function RequestAccess({ user, onSchool }) {
   return (
     <form className="request-form request-form-wide" onSubmit={submit}>
       <h1>{school.school_name}</h1>
-      <StepBar steps={["Photo", "About you", "Policy", "Documents"]} step={part} onPick={setPart} canPick={(i) => partOk.slice(0, i).every(Boolean)} />
+      <StepBar steps={["Photo", "About you", "Policy"]} step={part} onPick={setPart} canPick={(i) => partOk.slice(0, i).every(Boolean)} />
 
       {part === 0 && (
         <div className="join-photo join-photo-big">
@@ -311,13 +285,6 @@ export function RequestAccess({ user, onSchool }) {
             <span>Subjects you teach</span>
             <input value={form.subjects} onChange={set("subjects")} maxLength={200} placeholder="e.g. Maths, EVS" />
           </label>
-          {/* Teachers: when they joined the school (their staff record keeps it) */}
-          {form.designation === "Teacher" && (
-            <label>
-              <span>Joined the school on</span>
-              <input type="date" value={form.joiningDate} onChange={set("joiningDate")} max={new Date().toISOString().slice(0, 10)} />
-            </label>
-          )}
         </>
       )}
 
@@ -342,30 +309,6 @@ export function RequestAccess({ user, onSchool }) {
         </div>
       )}
 
-      {part === 3 && (
-        <div className="field-block">
-          <span className="field-label">Your documents</span>
-          <p className="row-sub">Optional. A photo or scan of each, seen only by {school.school_name}’s owner and admins.</p>
-          <DocPicker label="ID proof (Aadhaar / PAN)" kind="id_proof" doc={docs.id_proof} onPick={pickDocument} />
-          <DocPicker label="Address proof" kind="address_proof" doc={docs.address_proof} onPick={pickDocument} />
-          {/* Asked only once an address proof is attached */}
-          {form.addressProofPath && (
-            <label className="field-block">
-              <span>Address proof type *</span>
-              <select value={form.addressProofType} onChange={set("addressProofType")} required>
-                <option value="">Choose one</option>
-                {ADDRESS_PROOF_TYPES.map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <DocPicker label="Education / employment certificate" kind="education_cert" doc={docs.education_cert} onPick={pickDocument} />
-        </div>
-      )}
-
       {error && <p className="field-error">{error}</p>}
       <button className="btn btn-primary btn-block" disabled={busy || !partOk[part]}>
         {part < last ? "Next" : busy ? "Sending…" : "Send request"}
@@ -377,30 +320,12 @@ export function RequestAccess({ user, onSchool }) {
   );
 }
 
-// One document upload slot (ID proof, address proof, education/employment
-// certificate): a photo or PDF, picked once and replaced by tapping again.
-function DocPicker({ label, kind, doc, onPick }) {
-  const saved = Boolean(doc?.name) && !doc?.busy && !doc?.error;
-  return (
-    <label className="field-block doc-pick">
-      <span>{label}</span>
-      <span className={`doc-pick-box${saved ? " is-set" : ""}`}>
-        <Icon name={saved ? "check" : "upload"} size={16} />
-        {doc?.busy ? "Saving…" : saved ? doc.name : "Choose a photo or PDF"}
-      </span>
-      <input type="file" accept="image/*,application/pdf" onChange={(e) => onPick(kind, e)} hidden />
-      {doc?.error && <span className="field-error">{doc.error}</span>}
-    </label>
-  );
-}
-
 const when = (iso) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-const classList = (classes = []) =>
-  classes.map((c) => `${gradeLabel(c.class)}${c.section ? ` · ${c.section}` : ""}`).join(", ");
 
 // For someone signed in without access: their latest request's status, or
 // the join form if they haven't asked (or want to ask again / update it).
-function JoinStatus({ requests = [], user, onSchool }) {
+function JoinStatus({ requests: loaded = [], user, onSchool }) {
+  const [requests, setRequests] = useState(loaded);
   const latest = requests[0];
   const [joining, setJoining] = useState(!latest || latest.status === "approved");
 
@@ -408,58 +333,32 @@ function JoinStatus({ requests = [], user, onSchool }) {
     if (!joining && latest) onSchool(latest);
   }, [joining, latest, onSchool]);
 
-  if (joining) return <RequestAccess user={user} onSchool={onSchool} />;
+  // Just sent: on to the waiting screen. If the request isn't there (the
+  // code was changed, or they're already in), look again from the start.
+  async function sent() {
+    const rows = await myAccessRequests();
+    if (rows[0]?.status !== "pending") return window.location.reload();
+    setRequests(rows);
+    setJoining(false);
+  }
 
-  const pending = latest.status === "pending";
+  if (joining) return <RequestAccess user={user} onSchool={onSchool} onSent={sent} />;
+
+  const again = () => {
+    onSchool(null);
+    setJoining(true);
+  };
+  if (latest.status === "pending") {
+    return <FinishRequest request={latest} onChange={(d) => setRequests([{ ...latest, ...d }, ...requests.slice(1)])} onEdit={again} onSwitch={() => switchAccount()} onSignOut={logOut} />;
+  }
   return (
     <div className="request-form">
-      <h1>{pending ? "Waiting for approval" : "Request not approved"}</h1>
+      <h1>Request not approved</h1>
       <p className="muted">
-        {pending
-          ? `${latest.school_name}’s owner hasn’t reviewed your request yet. You’ll get access as soon as they approve it.`
-          : `${latest.school_name} didn’t approve your request${latest.decided_at ? ` on ${when(latest.decided_at)}` : ""}. Check with the school office, then you can ask again.`}
+        {latest.school_name} didn’t approve your request{latest.decided_at ? ` on ${when(latest.decided_at)}` : ""}. Check with the school office, then you can ask again.
       </p>
-      <dl className="summary-list">
-        <div>
-          <dt>School</dt>
-          <dd>{latest.school_name}</dd>
-        </div>
-        <div>
-          <dt>Sent</dt>
-          <dd>{when(latest.created_at)}</dd>
-        </div>
-        {latest.designation && (
-          <div>
-            <dt>As</dt>
-            <dd>{latest.designation}</dd>
-          </div>
-        )}
-        {latest.requested_classes?.length > 0 && (
-          <div>
-            <dt>Classes</dt>
-            <dd className="summary-wrap">{classList(latest.requested_classes)}</dd>
-          </div>
-        )}
-        <div>
-          <dt>Status</dt>
-          <dd>
-            <span className={`badge ${pending ? "badge-warning" : "badge-danger"}`}>{pending ? "Pending" : "Not approved"}</span>
-          </dd>
-        </div>
-      </dl>
-      {pending && (
-        <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
-          Check again
-        </button>
-      )}
-      <button
-        className={`btn btn-block ${pending ? "btn-secondary" : "btn-primary"}`}
-        onClick={() => {
-          onSchool(null);
-          setJoining(true);
-        }}
-      >
-        {pending ? "Update request" : "Request again"}
+      <button className="btn btn-primary btn-block" onClick={again}>
+        Request again
       </button>
       <button className="btn btn-secondary btn-block" onClick={logOut}>
         Sign out
@@ -489,7 +388,10 @@ export default function AuthGate({ children }) {
       const u = session?.user;
       if (!u) return setState({ status: "signed-out" });
       if (current === u.id) return; // token refreshes re-fire this
+      // Someone else signed in over them: start clean.
+      if (current) return window.location.assign("/");
       current = u.id;
+      noteAccount(u);
       // Parents sign in with a phone number and no email.
       if (u.phone && !u.email) return setState({ status: "parent", phone: u.phone });
       setState({ status: "checking" });
@@ -529,14 +431,24 @@ export default function AuthGate({ children }) {
       // Defer: Supabase must not be called from inside this callback.
       setTimeout(() => resolve(session), 0);
     });
-    return () => data.subscription.unsubscribe();
+    // Another tab switched account: this one follows, so it never shows one
+    // person's page with another's sign-in.
+    const follow = (e) => {
+      if (e.key === SESSION_KEY && current && sessionUser(e.newValue) !== current) window.location.assign("/");
+    };
+    window.addEventListener("storage", follow);
+    return () => {
+      data.subscription.unsubscribe();
+      window.removeEventListener("storage", follow);
+    };
   }, []);
 
-  async function signIn() {
+  // hint: the Google account to start with (logging in again)
+  async function signIn(hint) {
     setError("");
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } },
+      options: { redirectTo: window.location.origin, queryParams: typeof hint === "string" ? { login_hint: hint } : { prompt: "select_account" } },
     });
     if (err) setError("Sign-in failed. Please try again.");
   }
@@ -574,6 +486,7 @@ export default function AuthGate({ children }) {
   // parent sign-in (godview.in/parent or the landing page's Parent login).
   if (state.status === "signed-out") {
     if (parentLogin) return <ParentSignIn onBack={() => showParentLogin(false)} />;
+    if (listAccounts().length > 0) return <ChooseAccount onOpen={switchAccount} onStaff={signIn} onParent={() => showParentLogin(true)} error={error} />;
     // Opened from the home screen: an app sign-in, not the marketing page.
     if (isStandalone()) return <AppWelcome onStaff={signIn} onParent={() => showParentLogin(true)} error={error} />;
     return (

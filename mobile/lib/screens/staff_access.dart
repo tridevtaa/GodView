@@ -9,6 +9,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/finish_request.dart' show documentsLeft;
 
 // App access (owners): who can sign in, requests to join, and what each role
 // or person can do. As the website's Staff > App access.
@@ -207,6 +208,7 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
           key: ValueKey(r['id']),
           app: app,
           request: r,
+          current: [for (final c in d.classes) if (c['email'] == r['email']) c],
           name: names['${r['email']}'] ?? '${r['email']}',
           onApprove: (classes) => _act(() => approveClasses('${r['id']}', classes)),
           onReject: () => _reject('class_allocation_requests', r, names['${r['email']}'] ?? '${r['email']}'),
@@ -302,9 +304,10 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.title, required this.lines, required this.onApprove, required this.onReject, this.approve = 'Approve', this.extra});
+  const _RequestCard({required this.title, required this.lines, required this.onApprove, required this.onReject, this.approve = 'Approve', this.extra, this.note});
   final String title, approve;
   final List<String> lines;
+  final String? note; // what to know before approving
   final Widget? extra;
   final VoidCallback? onApprove;
   final VoidCallback onReject;
@@ -321,6 +324,7 @@ class _RequestCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               for (final l in lines) Padding(padding: const EdgeInsets.only(top: 3), child: Text(l, style: const TextStyle(fontSize: 13, color: C.text2, height: 1.35))),
+              if (note != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(note!, style: const TextStyle(fontSize: 13, color: C.warning, height: 1.35))),
             ]),
           ),
         ]),
@@ -353,6 +357,9 @@ class _JoinRequestState extends State<_JoinRequest> {
   Widget build(BuildContext context) {
     final r = widget.request;
     const docs = {'id_proof_path': 'ID proof', 'address_proof_path': 'Address proof', 'education_cert_path': 'Certificate'};
+    // Teachers need all three before they can be approved (the database checks too).
+    final sent = docs.keys.where((k) => r[k] != null).length;
+    final waiting = documentsLeft(r) > 0 && (role == 'teacher' || roleForJob(r['designation'] as String?) == 'teacher');
     return _RequestCard(
       title: '${r['name'] ?? ''}'.trim().isEmpty ? '${r['email']}' : '${r['name']}',
       lines: [
@@ -360,8 +367,9 @@ class _JoinRequestState extends State<_JoinRequest> {
         if (_joined([r['designation'], r['phone'], if ('${r['subjects'] ?? ''}'.isNotEmpty) 'Teaches ${r['subjects']}']) case final facts when facts.isNotEmpty) facts,
         if ('${r['message'] ?? ''}'.isNotEmpty) '“${r['message']}”',
       ],
+      note: waiting ? 'Waiting for their documents ($sent of 3)' : null,
       onReject: widget.onReject,
-      onApprove: () => widget.onApprove(role),
+      onApprove: waiting ? null : () => widget.onApprove(role),
       extra: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (docs.keys.any((k) => r[k] != null))
           Padding(
@@ -406,9 +414,10 @@ class _RoleRow extends StatelessWidget {
 }
 
 class _ClassRequest extends StatefulWidget {
-  const _ClassRequest({super.key, required this.app, required this.request, required this.name, required this.onApprove, required this.onReject});
+  const _ClassRequest({super.key, required this.app, required this.request, required this.current, required this.name, required this.onApprove, required this.onReject});
   final AppState app;
   final DbRow request;
+  final List<DbRow> current; // what they teach now
   final String name;
   final void Function(List<DbRow> classes) onApprove;
   final VoidCallback onReject;
@@ -424,8 +433,13 @@ class _ClassRequestState extends State<_ClassRequest> {
   @override
   Widget build(BuildContext context) {
     final r = widget.request;
+    // What they teach now but isn't picked goes when this is approved.
+    String keyOf(DbRow c) => '${c['class']}|${c['section'] ?? ''}';
+    final kept = {for (final i in picked) keyOf(asked[i])};
+    final dropped = [for (final c in widget.current) if (!kept.contains(keyOf(c))) widget.app.classText('${c['class']}', c['section'] as String?)];
     return _RequestCard(
       title: widget.name,
+      note: dropped.isEmpty ? null : 'Removes ${dropped.join(', ')}',
       lines: ['Asks for these classes', if ('${r['subjects'] ?? ''}'.isNotEmpty) 'Teaches ${r['subjects']}', if ('${r['note'] ?? ''}'.isNotEmpty) '“${r['note']}”'],
       onReject: widget.onReject,
       onApprove: picked.isEmpty ? null : () => widget.onApprove([for (final (i, c) in asked.indexed) if (picked.contains(i)) {...c, 'in_charge': c['in_charge'] == true}]),

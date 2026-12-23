@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SignOutScope;
 
+import 'data/accounts.dart';
 import 'data/api.dart';
 import 'theme.dart' show useMyAccent;
 
@@ -109,6 +110,20 @@ class Push {
     _subs.clear();
   }
 
+  // Switched to another account: the last one's notifications stop here. The
+  // next account's own start() saves this phone for them. [jwt]: the last
+  // account's, as someone else is signed in by now.
+  static Future<void> release(String jwt) async {
+    if (!_ready) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final token = prefs.getString(_tokenKey);
+      if (token == null) return;
+      await prefs.remove(_tokenKey);
+      await db.rpc('drop_push_subscription', params: {'p_endpoint': token}).setHeader('Authorization', 'Bearer $jwt');
+    } catch (_) {}
+  }
+
   // Before signing out: this phone stops getting the school's notifications.
   static Future<void> stop() async {
     stopListening();
@@ -129,9 +144,11 @@ Future<void> signOut() async {
   await Push.stop().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
   useMyAccent(null);
   WidgetSync.clear();
+  final me = db.auth.currentUser?.id;
   try {
     await db.auth.signOut();
   } catch (_) {
     await db.auth.signOut(scope: SignOutScope.local);
   }
+  await Accounts.forget(me);
 }

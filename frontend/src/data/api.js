@@ -597,7 +597,7 @@ export async function staffDocumentsFor(schoolId, email) {
 
 export async function requestAccess(
   code,
-  { fullName, designation, phone, subjects, note, photoPath, policyAgreed, idProofPath, addressProofType, addressProofPath, educationCertPath, joiningDate }
+  { fullName, designation, phone, subjects, note, photoPath, policyAgreed }
 ) {
   must(
     await supabase.rpc("request_access", {
@@ -609,13 +609,20 @@ export async function requestAccess(
       p_note: note,
       p_photo_path: photoPath,
       p_policy_agreed: policyAgreed,
-      p_id_proof_path: idProofPath,
-      p_address_proof_type: addressProofType || null,
-      p_address_proof_path: addressProofPath,
-      p_education_cert_path: educationCertPath,
-      p_joining_date: (designation === "Teacher" && joiningDate) || null,
+      // Added next, while they wait (updateMyAccessRequest)
+      p_id_proof_path: null,
+      p_address_proof_type: null,
+      p_address_proof_path: null,
+      p_education_cert_path: null,
+      p_joining_date: null,
     })
   );
+}
+
+// Adds to their own request while it waits: documents and a few details
+// for their staff record. Only what's passed changes.
+export async function updateMyAccessRequest(id, details) {
+  must(await supabase.rpc("update_my_access_request", { p_request: id, p_details: details }));
 }
 
 export async function listAccessRequests(schoolId) {
@@ -683,7 +690,7 @@ export async function listClassAllocationRequests(schoolId) {
   );
 }
 
-// Approve: adds the teacher_classes rows (owner only).
+// Approve: the list becomes all the classes they teach (owner only).
 export async function approveClassAllocation(id, classes) {
   must(await supabase.rpc("approve_class_allocation", { request: id, classes }));
 }

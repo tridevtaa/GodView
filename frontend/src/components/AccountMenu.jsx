@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { logOut, logOutEverywhere, switchSchool, useAuth } from "./AuthGate.jsx";
 import { useDismiss } from "./useDismiss.js";
 import Icon from "./Icon.jsx";
+import AccountSwitcher from "./AccountSwitcher.jsx";
 import { HapticsMenuItem, NotifyMenuItem } from "./Notify.jsx";
 import { ACCENTS, schoolAccent, setMyAccent, setSchoolAccentNow, useAccent } from "../data/accent.js";
 import { setThemeColor } from "../data/api.js";
@@ -76,6 +77,7 @@ export default function AccountMenu({ onSettings, onProfile }) {
           <ColourPicker owner={role === "owner"} school={school} />
           <NotifyMenuItem />
           <HapticsMenuItem />
+          <AccountSwitcher />
           <button role="menuitem" className="menu-item" onClick={logOut}>
             <Icon name="logout" />
             Sign out

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/account_switcher.dart';
 import '../widgets/ph.dart';
 
 import '../push.dart' as push;
@@ -283,7 +284,8 @@ void showParentAccount(BuildContext context, ParentState st) {
     showDragHandle: true,
     backgroundColor: C.surface,
     builder: (sheet) => SafeArea(
-      child: Column(
+      child: SingleChildScrollView(
+       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
@@ -323,6 +325,9 @@ void showParentAccount(BuildContext context, ParentState st) {
               Navigator.of(context).push(MaterialPageRoute(builder: (page) => SetPassword(onDone: () => Navigator.of(page).pop())));
             },
           ),
+          const Divider(),
+          const AccountRows(),
+          const Divider(),
           ListTile(
             leading: const Icon(Icons.logout_rounded),
             title: const Text('Log out'),
@@ -333,6 +338,7 @@ void showParentAccount(BuildContext context, ParentState st) {
           ),
           const SizedBox(height: 8),
         ],
+       ),
       ),
     ),
   );

@@ -5,6 +5,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'data/accounts.dart';
 import 'data/api.dart';
 import 'data/app_state.dart';
 import 'data/models.dart';
@@ -16,6 +17,7 @@ import 'screens/shell.dart';
 import 'screens/two_step.dart';
 import 'screens/staff_signup.dart';
 import 'theme.dart';
+import 'widgets/account_switcher.dart';
 import 'widgets/logo_splash.dart';
 
 // Signed out: the welcome screen. Signed in: find the person's school
@@ -49,7 +51,11 @@ class _AuthGateState extends State<AuthGate> {
     // An auth error (a failed refresh, a bad sign-in link) only sends them
     // to the welcome screen if there's no session left, and then forgets
     // who was signed in, so the next sign-in is never mistaken for a repeat.
-    sub = db.auth.onAuthStateChange.listen((s) => resolve(s.session), onError: (_) => resolve(db.auth.currentSession));
+    sub = db.auth.onAuthStateChange.listen((s) {
+      // Logged in from Add account, even as the same person: close it.
+      if (s.event == AuthChangeEvent.signedIn && mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+      resolve(s.session);
+    }, onError: (_) => resolve(db.auth.currentSession));
     resolve(db.auth.currentSession);
   }
 
@@ -70,9 +76,12 @@ class _AuthGateState extends State<AuthGate> {
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
       return setState(() => status = _Status.signedOut);
     }
+    unawaited(Accounts.save(session!)); // the newest, for switching back
     // Already open for this person (a token refresh re-fires): nothing to do.
     // Not when a screen without them shows (welcome, or couldn't check).
     if (current == u.id && status != _Status.signedOut && status != _Status.stuck) return;
+    // Another person's pages don't stay open on top.
+    Navigator.of(context).popUntil((r) => r.isFirst);
     current = u.id;
     bool stale() => !mounted || current != u.id || db.auth.currentUser?.id != u.id;
     // Parents sign in with a phone number and no email.
@@ -117,12 +126,7 @@ class _AuthGateState extends State<AuthGate> {
   Future<void> signIn() async {
     setState(() => error = '');
     try {
-      await db.auth.signInWithOAuth(
-        OAuthProvider.google,
-        redirectTo: authRedirect,
-        authScreenLaunchMode: LaunchMode.externalApplication,
-        queryParams: {'prompt': 'select_account'},
-      );
+      await googleSignIn();
     } catch (_) {
       setState(() => error = 'Sign-in failed. Please try again.');
     }
@@ -139,7 +143,8 @@ class _AuthGateState extends State<AuthGate> {
       switchOutCurve: Curves.easeIn,
       child: KeyedSubtree(
         // The welcome screen carries on from the splash's last frame, so no fade.
-        key: ValueKey(splash || status == _Status.signedOut ? 'splash' : status),
+        // Each account gets its own screens (switching between two parents).
+        key: ValueKey(splash || status == _Status.signedOut ? 'splash' : (status, current)),
         child: splash ? LogoSplash(text: status == _Status.checking ? 'Checking access…' : null) : _screen(),
       ),
     );
@@ -190,10 +195,19 @@ class _AuthGateState extends State<AuthGate> {
   }
 }
 
+// Google, for staff. [hint]: the account to start with (logging in again).
+Future<void> googleSignIn({String? hint}) => db.auth.signInWithOAuth(
+  OAuthProvider.google,
+  redirectTo: authRedirect,
+  authScreenLaunchMode: LaunchMode.externalApplication,
+  queryParams: hint == null ? {'prompt': 'select_account'} : {'login_hint': hint},
+);
+
 class Welcome extends StatelessWidget {
-  const Welcome({super.key, required this.onSignIn, required this.error});
+  const Welcome({super.key, required this.onSignIn, required this.error, this.adding = false});
   final VoidCallback onSignIn;
   final String error;
+  final bool adding; // Add account: opened over someone's app
 
   @override
   Widget build(BuildContext context) {
@@ -223,6 +237,7 @@ class Welcome extends StatelessWidget {
             right: 24,
             bottom: bottom + 24,
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (!adding) rise(0.42, const SavedAccounts()),
               rise(
                 0.48,
                 SizedBox(
@@ -247,6 +262,12 @@ class Welcome extends StatelessWidget {
               ],
             ]),
           ),
+          if (adding)
+            Positioned(
+              left: 12,
+              top: MediaQuery.of(context).padding.top + 8,
+              child: IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(), icon: const Icon(Icons.close_rounded, color: Colors.white)),
+            ),
         ]);
       },
     );

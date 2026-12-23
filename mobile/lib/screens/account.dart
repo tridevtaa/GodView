@@ -6,8 +6,10 @@ import '../push.dart';
 import '../data/format.dart';
 import '../theme.dart';
 import '../widgets/accent_picker.dart';
+import '../widgets/account_switcher.dart';
 import '../widgets/common.dart';
 import '../widgets/upi_setting.dart';
+import 'my_profile.dart';
 
 // Who's signed in, which school is open (switch when in more than one), the
 // school's colour and UPI ID for fees (owners set them), and sign out.
@@ -23,6 +25,7 @@ class AccountScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
           Tile(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MyProfileScreen(app: app))),
             child: Row(
               children: [
                 CircleAvatar(
@@ -41,9 +44,12 @@ class AccountScreen extends StatelessWidget {
                       Text(app.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
                       const SizedBox(height: 2),
                       Text(app.user.email ?? '', style: const TextStyle(color: C.text3, fontSize: 13)),
+                      const SizedBox(height: 4),
+                      Text('My profile', style: TextStyle(color: C.brand, fontSize: 13, fontWeight: FontWeight.w600)),
                     ],
                   ),
                 ),
+                const Icon(Icons.chevron_right_rounded, color: C.text3),
               ],
             ),
           ),
@@ -62,6 +68,8 @@ class AccountScreen extends StatelessWidget {
               ],
             ),
           ),
+          const SectionLabel('Switch account'),
+          const Tile(padding: EdgeInsets.symmetric(vertical: 4), child: AccountRows()),
           if (app.role == 'owner') ...[
             const SectionLabel('UPI for fees'),
             UpiSettingTile(key: ValueKey('upi-${app.school.id}'), app: app),

@@ -37,6 +37,7 @@ import { onNotificationOpen, syncPush } from "../pwa/push.js";
 import { onFresh } from "../pwa/fresh.js";
 import PaymentHistory from "./PaymentHistory.jsx";
 import Icon from "./Icon.jsx";
+import AccountSwitcher from "./AccountSwitcher.jsx";
 import Chat, { useBackToClose } from "./Chat.jsx";
 import GlassPill from "./GlassPill.jsx";
 import NoticeBoard, { AchievementsStrip, isWin, useImageUrls, useNotices } from "./NoticeBoard.jsx";
@@ -961,6 +962,7 @@ function ParentMenu({ onPreferences, phone, onPassword, onProfile }) {
             <Icon name="bell" /> Notification preferences
           </button>
           <HapticsMenuItem />
+          <AccountSwitcher />
           <button role="menuitem" className="menu-item" onClick={logOut}>
             <Icon name="logout" />
             Log out
