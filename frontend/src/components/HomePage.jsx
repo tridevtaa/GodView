@@ -1,6 +1,6 @@
 import { useFeeSnapshot } from "../data/useFeeSnapshot.js";
 import { useCallback, useEffect, useState } from "react";
-import { admissionFollowUpsDue, feeSessionSummary, heroUrl, listDatesheet, listUpiClaims, listHomework, resultKeys, staffInbox } from "../data/api.js";
+import { admissionFollowUpsDue, feeSessionSummary, heroUrl, listDatesheet, listUpiClaims, listHomework, logoUrl, resultKeys, staffInbox } from "../data/api.js";
 import { useAuth } from "./AuthGate.jsx";
 import { peek, swr } from "../data/cache.js";
 import { rupees, rupeesShort } from "../data/money.js";
@@ -729,10 +729,17 @@ function bolded(text) {
 }
 
 // The school's own film across the top (its poster first; the still alone
-// when motion is reduced), or Godview's.
+// when motion is reduced), or its logo until it has one.
 function HeroFilm({ school }) {
-  const video = school.hero_video_path ? heroUrl(school.hero_video_path) : "/hero/hero.mp4";
-  const poster = school.hero_poster_path ? heroUrl(school.hero_poster_path) : "/hero/hero.jpg";
+  if (!school.hero_video_path) {
+    return (
+      <div className="hc-film hc-film-logo">
+        {school.logo_path ? <img src={logoUrl(school.logo_path)} alt={school.name} /> : <strong>{school.name}</strong>}
+      </div>
+    );
+  }
+  const video = heroUrl(school.hero_video_path);
+  const poster = heroUrl(school.hero_poster_path);
   const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   return (
     <div className="hc-film" aria-hidden="true">

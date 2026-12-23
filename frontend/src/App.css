@@ -21604,6 +21604,30 @@ button.hc-card:hover .hc-value {
   object-fit: cover;
 }
 
+/* No film yet: the school's logo (or name), clear of the card over its foot */
+.hc-film-logo {
+  --foot: 0px;
+  display: grid;
+  place-items: center;
+  padding: 24px 24px calc(24px + var(--foot));
+}
+
+.app .hc-film.hc-film-logo img {
+  width: auto;
+  height: auto;
+  max-width: min(70%, 340px);
+  max-height: min(100%, 210px);
+  min-height: 0;
+  object-fit: contain;
+  object-position: center;
+}
+
+.hc-film-logo strong {
+  font-size: clamp(22px, 3vw, 34px);
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+
 .hc-lead .hc-main-tiles {
   margin-top: auto;
 }
@@ -21630,6 +21654,10 @@ button.hc-card:hover .hc-value {
   .hc-film {
     aspect-ratio: auto;
     height: clamp(220px, 46vw, 380px);
+  }
+
+  .hc-film-logo {
+    --foot: 80px;
   }
 
   .hc-film video,
@@ -21807,6 +21835,10 @@ button.hc-card:hover .hc-value {
     border-radius: 22px;
   }
 
+  .hc-film-logo {
+    --foot: 68px;
+  }
+
   .hc-lead .hc-main {
     margin: -64px 8px 0;
     padding: 18px;
@@ -21845,6 +21877,10 @@ button.hc-card:hover .hc-value {
     border-radius: 0;
     -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent);
     mask-image: linear-gradient(180deg, #000 72%, transparent);
+  }
+
+  .app.is-home .hc-film-logo {
+    padding-top: calc(env(safe-area-inset-top) + 56px);
   }
 
   .app.is-home .hc-film video,

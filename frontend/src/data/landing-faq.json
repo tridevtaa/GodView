@@ -39,6 +39,7 @@
       "q": "Is our data safe?",
       "icon": "lock",
       "a": "Yes. Your data stays in India, it's encrypted, and only the right people can see it.",
+      "clip": "safe.mp4",
       "links": [
         {
           "to": "in-india",
@@ -62,6 +63,7 @@
       "q": "How do we start?",
       "icon": "lightning",
       "a": "Import your students from Excel, set your fees, and invite your staff. That's it.",
+      "clip": "start.mp4",
       "links": [
         {
           "to": "import",
