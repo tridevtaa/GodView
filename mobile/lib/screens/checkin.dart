@@ -292,12 +292,7 @@ class _StaffTodayTileState extends State<StaffTodayTile> {
     final list = people;
     if (settings != null && !on) {
       final button = FilledButton(onPressed: _turnOn, style: FilledButton.styleFrom(visualDensity: VisualDensity.compact), child: const Text('Turn on'));
-      const text = FactText('Staff check-in is off');
-      return HomeTile(
-        child: SmallCard.of(context)
-            ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [text, const SizedBox(height: 10), button])
-            : Row(children: [const Expanded(child: text), const SizedBox(width: 12), button]),
-      );
+      return CardFrame(text: 'Staff check-in is off', child: Align(alignment: Alignment.centerLeft, child: button));
     }
     final late = (list ?? const <_Person>[]).where((p) => p.days.isNotEmpty && isLate(p.days.first['in_at'] as String?, settings?['checkin_late_after'] as String?)).length;
     return FactCard(

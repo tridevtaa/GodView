@@ -1,7 +1,7 @@
 import { useState } from "react";
 const AVATAR_TINTS = ["#dbeafe", "#fce7f3", "#dcfce7", "#fef3c7", "#ede9fe", "#e0f2fe"];
 
-function initials(name = "") {
+export function initials(name = "") {
   return name
     .split(" ")
     .filter(Boolean)

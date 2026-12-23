@@ -14,25 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('children are scoped to guardian links across schools', () {
-    expect(linkedChildIds([]), isEmpty);
-    expect(
-      linkedChildIds([
-        {
-          'children': [
-            {'id': 'a'},
-            {'id': 'b'},
-          ],
-        },
-        {
-          'children': [
-            {'id': 'b'},
-            {'id': 'c'},
-          ],
-        },
-      ]),
-      ['a', 'b', 'c'],
-    );
+  test('a phone number is masked', () {
     expect(maskedPhone('919876543210'), '+91  ••••• •3210');
     expect(maskedPhone('987'), isNot(contains('987')));
   });

@@ -11068,14 +11068,6 @@ button.achv-tag {
     font-size: 14px;
   }
 
-  .home-roomy .hw-value {
-    font-size: 34px;
-  }
-
-  .home-roomy .hw-label {
-    font-size: 14px;
-  }
-
   .home-roomy .home-events {
     gap: 18px;
     padding: 22px;
@@ -13211,22 +13203,6 @@ button.achv-tag {
   transform: scale(0.97);
 }
 
-/* Big enough to know the tile by its icon alone */
-.hw-value {
-  color: var(--text);
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
-.hw-label {
-  color: color-mix(in srgb, var(--c) 70%, #333);
-  font-size: 13px;
-  font-weight: 600;
-}
-
 /* Something waiting: a red count in the corner, with a soft pulse */
 
 /* Urgent: it needs this person now. Red, with one soft glow breathing
@@ -13253,10 +13229,6 @@ button.achv-tag {
   box-shadow: 0 3px 12px color-mix(in srgb, var(--c) 12%, transparent);
 }
 
-.hw-tile.is-urgent .hw-label {
-  font-weight: 700;
-}
-
 /* A tile's small picture of its data (TileVisuals.jsx), on the right.
    Only when the tile is wide enough to hold it beside the number. */
 .hw-tile {
@@ -13268,74 +13240,7 @@ button.achv-tag {
   grid-column: span 2;
 }
 
-/* Home's tiles, in the shape of the pages': the number and its label, then
-   the facts. Side by side with a thin line once the tile is wide enough, going
-   by the tile's own width. */
-.hw-split {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-}
-
-.hw-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-/* Words or a long amount, not a count */
-.hw-tile .hw-value.is-long {
-  font-size: 22px;
-  overflow-wrap: break-word;
-  white-space: normal;
-}
-
 /* A long word has to fit half a phone's tile whole */
-.hw-tile .hw-value.is-wordy {
-  font-size: 17px;
-  line-height: 1.25;
-}
-
-.hw-facts {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  min-width: 0;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.hw-facts .hw-sub {
-  margin: 0;
-  -webkit-line-clamp: 3;
-}
-
-@container (min-width: 280px) {
-  .hw-split:has(.hw-facts) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 32px;
-    align-items: center;
-  }
-
-  .hw-split:has(.hw-facts)::after {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 1px;
-    background: color-mix(in srgb, var(--c) 18%, transparent);
-    content: "";
-  }
-
-  .hw-tile .hw-value:not(.is-long) {
-    font-size: clamp(30px, 11cqw, 44px);
-  }
-}
 
 /* A short fact that always shows under the label ("18 inactive") */
 .sw-note {
@@ -13343,17 +13248,6 @@ button.achv-tag {
   color: var(--text-3);
   font-size: 12px;
   font-weight: 600;
-}
-
-.hw-sub {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  margin-top: 4px;
-  color: var(--text-2);
-  font-size: 12.5px;
-  line-height: 1.4;
 }
 
 /* Numbers line up across the row: they sit under the icon, and a label
@@ -13381,12 +13275,6 @@ button.achv-tag {
 }
 
 /* Phones: two tiles a row; a big one (or an odd one out) across both */
-@media (max-width: 760px) {
-
-  .hw-value {
-    font-size: 26px;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .hw-tile {
@@ -19769,41 +19657,6 @@ button.hc-card:active {
   transform: translateY(-1px) scale(0.995);
 }
 
-.hc-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.hc-value {
-  max-width: 100%;
-  margin-top: auto;
-  padding-top: 14px;
-  overflow: hidden;
-  font-size: 23px;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color 0.2s;
-}
-
-button.hc-card:hover .hc-value {
-  color: var(--brand);
-}
-
-.hc-sub {
-  margin-top: 5px;
-  color: var(--text-3);
-  font-size: 12px;
-}
-
 /* The focus cards: what's outstanding for this person. The first is wide
    with a bigger number; each has its app icon and a link. */
 
@@ -19815,40 +19668,10 @@ button.hc-card:hover .hc-value {
   object-fit: contain;
 }
 
-.hc-ring {
-  position: relative;
-  display: grid;
-  place-items: center;
-}
-
-.hc-ring svg {
-  display: block;
-}
-
-.hc-ring-track {
-  fill: none;
-  stroke: #eef0f8;
-}
-
-.hc-ring-fill {
-  fill: none;
-  stroke: url(#hc-ring-grad);
-  stroke-linecap: round;
-  animation: hc-ring-draw 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
 @keyframes hc-ring-draw {
   from {
     stroke-dasharray: 0 999;
   }
-}
-
-.hc-ring-num {
-  position: absolute;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
 }
 
 .hc-area {
@@ -20330,13 +20153,6 @@ button.hc-card:hover .hc-value {
 }
 
 @media (min-width: 1400px) {
-  .hc-value {
-    font-size: 27px;
-  }
-
-  .hc-label {
-    font-size: 13px;
-  }
 
   .hc-area {
     height: 84px;
@@ -20368,10 +20184,6 @@ button.hc-card:hover .hc-value {
   .hc-card {
     padding: 16px;
     border-radius: 22px;
-  }
-
-  .hc-value {
-    font-size: 20px;
   }
 
   .hc-checks {
@@ -22342,316 +22154,11 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
   }
 }
 
-/* Home's rings, as in the app: up to three, side by side in one card */
-.hc-rings {
-  display: grid;
-  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  gap: 8px;
-  padding: 18px 12px 16px;
-  border: 1px solid #fff;
-  border-radius: 24px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-.hc-ring-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  padding: 4px;
-  border: 0;
-  border-radius: 16px;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
-}
-
-.hc-ring-cell .hc-ring {
-  margin-bottom: 8px;
-}
-
-.hc-ring-cell .hc-ring-num {
-  font-size: 17px;
-}
-
-.hc-ring-cell strong {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.hc-ring-cell > span:last-child {
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--text-3);
-  font-size: 12.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Coming up's week, as in the app */
-.hc-week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  width: 100%;
-  margin: 6px 0 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-
-.hc-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 0 6px;
-  border-radius: 14px;
-  color: var(--text);
-}
-
-.hc-day.is-sun {
-  background: var(--surface-2, #f3f4f8);
-}
-
-.hc-day.is-today {
-  background: var(--brand);
-  color: #fff;
-}
-
-.hc-day em {
-  color: var(--text-3);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 600;
-}
-
-.hc-day.is-today em {
-  color: rgba(255, 255, 255, 0.85);
-}
-
-.hc-day strong {
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.hc-dots {
-  display: flex;
-  gap: 2px;
-  height: 6px;
-}
-
-.hc-dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--k, var(--k-other));
-}
-
-.hc-day.is-today .hc-dots i {
-  background: #fff;
-}
-
 /* A narrow Coming up (computers' bento): the week a little smaller */
-@container (max-width: 300px) {
-  .hc-week {
-    gap: 2px;
-  }
-
-  .hc-day {
-    padding: 6px 0 5px;
-    border-radius: 11px;
-  }
-
-  .hc-day em {
-    font-size: 9.5px;
-  }
-
-  .hc-day strong {
-    font-size: 14px;
-  }
-}
-
-/* Home's attendance today, as in the app: a half-moon gauge and how many
-   classes are in */
-.hc-att {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  margin: auto 0;
-  padding-top: 10px;
-  text-align: left;
-}
-
-.hc-att.is-loading {
-  min-height: 80px;
-}
-
-.hc-att-top {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.hc-att-text {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.hc-att-text > strong {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.4px;
-  line-height: 1.2;
-}
-
-.hc-att-in {
-  color: var(--text-3);
-  font-size: 13px;
-}
-
-.hc-att-in.is-left {
-  color: var(--warning);
-  font-weight: 600;
-}
-
-.hc-att-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  color: var(--text-2);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.hc-att-legend > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.hc-att-legend i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #b9bcd0;
-}
-
-.hc-att-legend .m-late i {
-  background: #f0b429;
-}
-
-.hc-att-legend .m-absent i {
-  background: #e5533d;
-}
 
 /* The gauge */
-.hc-gauge {
-  --g: var(--success);
-  --g-light: color-mix(in srgb, var(--success) 55%, #fff);
-  position: relative;
-  flex: none;
-  display: block;
-}
-
-.hc-gauge.t-mid {
-  --g: var(--warning);
-  --g-light: color-mix(in srgb, var(--warning) 55%, #fff);
-}
-
-.hc-gauge.t-low {
-  --g: var(--danger);
-  --g-light: color-mix(in srgb, var(--danger) 55%, #fff);
-}
-
-.hc-gauge svg {
-  display: block;
-  overflow: visible;
-}
-
-.hc-gauge path {
-  fill: none;
-  stroke-linecap: round;
-}
-
-.hc-gauge-track {
-  stroke: #eef0f6;
-}
-
-.hc-gauge-fill {
-  animation: hc-gauge-draw 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes hc-gauge-draw {
-  from {
-    stroke-dasharray: 0 999;
-  }
-}
-
-.hc-gauge-knob {
-  fill: #fff;
-  filter: drop-shadow(0 1px 3px color-mix(in srgb, var(--g) 45%, transparent));
-  animation: hc-gauge-pop 0.4s 0.9s both;
-}
-
-.hc-gauge-dot {
-  fill: var(--g);
-  animation: hc-gauge-pop 0.4s 0.9s both;
-}
-
-@keyframes hc-gauge-pop {
-  from {
-    opacity: 0;
-  }
-}
-
-.hc-gauge-label {
-  position: absolute;
-  inset: auto 26px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  line-height: 1;
-}
-
-.hc-gauge-label strong {
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -0.8px;
-}
-
-.hc-gauge-label em {
-  color: var(--text-3);
-  font-size: 11.5px;
-  font-style: normal;
-  font-weight: 600;
-}
 
 /* A narrow card (computers' bento): the gauge above the words */
-@container (max-width: 260px) {
-  .hc-att-top {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .hc-att-text {
-    align-items: center;
-  }
-
-  .hc-att-legend {
-    justify-content: center;
-  }
-}
 
 /* Customise Home: a row for each card */
 .hc-custom { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -22666,36 +22173,16 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .hc-custom-up .icon { transform: rotate(180deg); }
 
 /* Home's cards (FactCard.jsx): a figure, what it is, up to three lines */
-.hc-fact { justify-content: flex-start; width: 100%; height: 100%; }
-.hc-fact-head { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.hc-fact .hc-value { display: block; margin: 0; padding: 0; }
-.hc-fact.is-none { justify-content: center; }
-.hc-fact-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; align-self: stretch; }
-.hc-fact-words { min-width: 0; }
-.hc-fact-text { display: block; margin-top: 2px; color: var(--text-3); font-size: 13.5px; line-height: 1.4; }
-.hc-fact.is-none .hc-fact-text { margin-top: 0; color: var(--text-2); }
-.hc-fact-rows { display: block; align-self: stretch; margin-top: 10px; }
-.hc-fact-rows > * { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; width: 100%; padding: 5px 0; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; text-align: left; text-decoration: none; }
-.hc-fact-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hc-fact-rows b { flex: none; max-width: 65%; overflow: hidden; color: var(--text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.hc-fact-rows > a b { color: var(--brand); }
-.hc-fact-rows > button { cursor: pointer; }
-.hc-fact.has-pic, .hc-card:has(> .hc-empty) { overflow: hidden; }
-.hc-empty { display: flex; align-items: center; justify-content: space-between; gap: 14px; align-self: stretch; margin-block: auto; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.hc-fact.has-pic .hc-fact-text { color: var(--text); font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
-.hc-fact-words, .hc-fact.has-pic .hc-fact-rows { position: relative; z-index: 1; }
 .hc-pic { position: relative; flex: none; display: block; width: 62px; height: 62px; margin-right: 6px; }
 /* Its tint and scene, centred on it and cut off by the card */
 .hc-pic::before, .hc-pic::after { content: ""; position: absolute; left: 50%; top: 50%; width: 320px; height: 260px; translate: -50% -50%; pointer-events: none; }
 .hc-pic::before { opacity: .54; height: 700px; background: linear-gradient(100deg, transparent 10%, var(--tint) 85%); }
 .hc-pic::after { opacity: .55; background: var(--scene) center / 100% 100% no-repeat; }
 /* A narrow card: the scene keeps off the words */
-.hc-fact-top { container-type: inline-size; }
 @container (max-width: 270px) { .hc-pic::after { -webkit-mask: linear-gradient(90deg, transparent 30%, #000 48%); mask: linear-gradient(90deg, transparent 30%, #000 48%); } }
 .has-rows .hc-pic::after { display: none; }
 .hc-pic img { position: relative; z-index: 1; display: block; }
 .hc-pic .hc-pic-done { position: absolute; z-index: 1; right: -5px; bottom: -4px; padding: 2px; border-radius: 50%; background: #fff; box-sizing: content-box; }
-.hc-fact-rows > a:hover .hc-fact-label, .hc-fact-rows > button:hover .hc-fact-label, .hc-fact-head:hover .hc-fact-text { color: var(--brand); }
 
 /* The small charts (HomeArt.jsx); --t is the tone */
 .t-brand { --t: var(--brand); }
@@ -22703,37 +22190,8 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .t-good { --t: #22a06b; }
 .t-mid { --t: #f0a42b; }
 .t-low { --t: #e2574c; }
-.ha-ring { flex: none; }
-.ha-ring circle, .ha-ring path { fill: none; stroke-width: 6; stroke-linecap: round; }
-.ha-track { stroke: var(--surface-2); }
-.ha-fill { stroke: var(--t); }
-.ha-ring .ha-end { fill: var(--t); stroke: white; stroke-width: 1.35; }
-.ha-ring .ha-tick { stroke: var(--t); stroke-width: 3.5; stroke-linejoin: round; }
-.ha-split { display: flex; gap: 3px; align-self: stretch; height: 10px; margin-top: 14px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
-.ha-split:has(i) { background: none; }
-.ha-split i { flex: 1 1 6px; min-width: 6px; border-radius: 3px; background: var(--t); }
-.ha-steps { display: flex; gap: 4px; align-self: stretch; margin-top: 14px; }
-.ha-steps i { flex: 1; height: 8px; border-radius: 4px; background: var(--surface-2); }
-.ha-steps i.is-on { background: var(--brand); }
-.ha-bars { display: flex; align-items: flex-end; gap: 6px; align-self: stretch; margin-top: 12px; }
-.ha-bars > span { display: grid; flex: 1; justify-items: center; gap: 4px; color: var(--text-3); font-size: 11px; }
-.ha-bars i { width: min(100%, 20px); border-radius: 9px; background: rgb(var(--brand-rgb) / 0.32); }
-.ha-bars i.is-zero { background: var(--surface-2); }
-.ha-bars .is-on { color: var(--brand); font-weight: 600; }
-.ha-bars .is-on i:not(.is-zero) { background: var(--brand); }
-.ha-heat { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; align-self: stretch; margin-top: 12px; }
-.ha-heat i { height: 12px; border-radius: 4px; background: var(--brand); }
-.ha-heat i.is-zero { background: var(--surface-2); }
 .ha-line { flex: 0 0 100%; height: 5px; margin-top: 5px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .ha-line i { display: block; height: 100%; border-radius: 3px; background: var(--t); }
-.ha-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--t); }
-.hc-att-bar { display: block; flex: none; margin: 0; }
-.hw-tile .ha-ring, .hw-tile .ha-split, .hw-tile .ha-steps, .hw-tile .ha-bars { margin-top: 10px; }
-.hw-tile .ha-split, .hw-tile .ha-steps, .hw-tile .ha-bars { width: 100%; }
-.hw-tile .ha-ring { display: block; }
-.hw-tile .ha-track { stroke: rgb(255 255 255 / 0.75); }
-.hw-tile .ha-split, .hw-tile .ha-steps i:not(.is-on), .hw-tile .ha-bars i.is-zero { background: rgb(255 255 255 / 0.75); }
-.hw-tile .ha-split:has(i) { background: none; }
 
 /* Visitors, awards, homework handed in */
 .vis-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -22760,31 +22218,6 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .syll-done.is-on { background: #22a06b; color: #fff; }
 @media (max-width: 560px) { .vis-list li { flex-wrap: wrap; } .vis-main { flex-basis: 60%; } }
 /* Birthdays on Home: faces, not figures (BirthdayCard.jsx) */
-.hb .hc-fact-text { margin: 0; }
-.hb-body { width: 100%; }
-.hb-lead { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
-.hb-face { position: relative; flex: none; }
-.hb-photo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; color: var(--text-2); font-size: 14px; font-weight: 600; }
-.hb-face > img:last-child:not(.hb-photo) { position: absolute; right: -5px; bottom: -4px; box-sizing: content-box; padding: 3px; border-radius: 50%; background: var(--surface); }
-.hb-who { display: grid; min-width: 0; }
-.hb-who > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hb-who strong { font-size: 15px; font-weight: 600; }
-.hb-who span { color: var(--text-3); font-size: 13px; }
-.hb-soon { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 380px; margin-top: 18px; }
-.hb-soon > * { display: grid; justify-items: center; align-content: start; width: 44px; padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; font-size: 11.5px; line-height: 1.35; }
-.hb-soon .hb-photo { width: 36px; height: 36px; margin-bottom: 5px; font-size: 12px; }
-@container (min-width: 520px) {
-  .hb-body { display: flex; align-items: flex-start; gap: 44px; }
-  .hb-leads { min-width: 0; }
-  .hb-soon { flex: 1 0 240px; }
-  .hb-soon { margin-top: 12px; }
-}
-button.hb-lead, .hb-soon > button { cursor: pointer; }
-button.hb-lead:hover strong, .hb-soon > button:hover { color: var(--brand); }
-.hc-off { flex-wrap: wrap; }
-@media (max-width: 960px) {
-  .hc-slot.is-half :is(.hc-fact-rows, .hb-soon, .hb-lead ~ .hb-lead) { display: none; }
-}
 
 .statement-review { overflow-wrap: anywhere; scroll-margin-top: 100px; }
 .st-head { display: flex; align-items: center; gap: 16px; }

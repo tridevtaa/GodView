@@ -457,27 +457,6 @@ function ParentHome({ child, family, news, onGo }) {
   const paid = fees ? fees.payments.filter((p) => p.status === "success").reduce((t, p) => t + Number(p.amount), 0) : 0;
   const openTotal = open.reduce((t, d) => t + Number(d.balance), 0);
 
-  // Latest exam
-  const exam = useMemo(() => {
-    if (!results || !results.length) return null;
-    const m = new Map();
-    for (const row of results) m.set(row.exam, [...(m.get(row.exam) ?? []), row]);
-    const [name, rows] = [...m].sort(
-      (a, b) => Math.max(...b[1].map((x) => Date.parse(x.updated_at) || 0)) - Math.max(...a[1].map((x) => Date.parse(x.updated_at) || 0))
-    )[0];
-    const scored = rows.filter((x) => x.marks != null && Number(x.max_marks) > 0).map((x) => ({ ...x, pct: (Number(x.marks) / Number(x.max_marks)) * 100 }));
-    const got = scored.reduce((t, x) => t + Number(x.marks), 0);
-    const max = scored.reduce((t, x) => t + Number(x.max_marks), 0);
-    const sorted = [...scored].sort((a, b) => b.pct - a.pct);
-    return {
-      name,
-      // One decimal, as on the Results tab (59.5%, not 60%)
-      pct: max ? Math.round((got / max) * 1000) / 10 : null,
-      best: sorted[0],
-      low: sorted.length > 1 ? sorted[sorted.length - 1] : null,
-    };
-  }, [results]);
-
   // Homework
   const hw = homework || [];
   const hwToday = hw.filter((h) => h.due_date === now).length;
@@ -506,11 +485,8 @@ function ParentHome({ child, family, news, onGo }) {
   const nextExam = (exams || []).filter((d) => d.exam_date >= now).sort((a, b) => a.exam_date.localeCompare(b.exam_date))[0];
   const daysTo = nextExam ? Math.round((new Date(`${nextExam.exam_date}T12:00:00`) - new Date(`${now}T12:00:00`)) / 864e5) : null;
 
-  // Fees, the wide tile: what's due now (red when overdue, amber when due,
-  // green when all paid) and a ring of how much of the year is paid.
   const overdueTotal = overdue.reduce((t, d) => t + Number(d.balance), 0);
   const paidPct = paid + openTotal > 0 ? Math.round((paid / (paid + openTotal)) * 100) : null;
-  const feeTone = overdue.length ? "red" : dueTotal ? "amber" : "green";
 
   // The top card: what this parent should do next. Overdue fees first,
   // then homework due today or tomorrow, then fees due now. Whatever it
@@ -544,19 +520,8 @@ function ParentHome({ child, family, news, onGo }) {
   // latest update under the ones that need a look (arranged like staff Home).
   const lastResult = (results || []).reduce((t, r) => (!t || r.updated_at > t ? r.updated_at : t), null);
   const lastHomework = hw.reduce((t, h) => (!t || h.created_at > t.created_at ? h : t), null);
-  // A card's words as a tile (data/homeFacts.js)
-  const factTile = (key, icon, fact, to) => ({
-    key,
-    icon,
-    tone: "indigo",
-    label: fact?.text ?? "Loading",
-    value: fact ? fact.value ?? "–" : undefined,
-    // Several children's dues: one bar, a part for each
-    art: fact?.art ?? facts.split((fact?.rows ?? []).map((r, i) => [r.share ?? 0, ["brand", "mid", "good", "soft"][i % 4]])),
-    facts: fact?.rows.map((r) => `${r.label}: ${r.value}`),
-    wide: true,
-    onClick: go(to),
-  });
+  // One card: its name, what it says (undefined while loading), where it goes
+  const tile = (key, name, icon, fact, to, more) => ({ key, name, icon, fact, onClick: go(to), ...more });
   const upcoming = useUpcoming(child.school_id, false, 365);
   const onTomorrow = (upcoming ?? []).filter((it) => it.forParents !== false && it.start <= tomorrow && (it.end ?? it.start) >= tomorrow);
   const weekday = new Date(`${tomorrow}T12:00:00`).getDay();
@@ -571,130 +536,43 @@ function ParentHome({ child, family, news, onGo }) {
         })
       : null;
 
-  // Notices in each of the last six weeks
-  const weekAgo = (when) => Math.floor((Date.now() - new Date(when)) / 6048e5);
-  const noticeWeeks = facts.bars(Array.from({ length: 6 }, (_, i) => (notices ?? []).filter((x) => weekAgo(x.created_at) === 5 - i).length), null, 5);
-
+  const dayMonth = (d) => dateText(d, { day: "numeric", month: "short" });
+  const inDays = (d) => facts.inDays(d, now).text;
+  const lines = (list, label, value) => list.map((x) => ({ key: x.id, label: label(x), value: value(x) }));
+  const wide = { wide: true };
   const rawTiles = [
-    ![timetable, homework, exams].includes(false) && factTile("tomorrow", "calendar", nextDay, "calendar"),
-    requests !== false && factTile("requests", "plane", requests && facts.requestStatus(requests), "inbox"),
-    ids && allDues !== false && factTile("family-fees", "rupee", allDues && facts.familyFees(family, allDues, now, rupees), "fees"),
-    paidRows !== false && factTile("receipts", "file", paidRows && more.receipts(paidRows, rupees), "fees"),
-    bus !== false && factTile("bus", "bus", bus && more.childBus(bus), "inbox"),
-    factTile("holiday", "holiday", upcoming && more.nextHoliday(upcoming.filter((it) => it.kind === "holiday" && it.forParents !== false), now), "calendar"),
-    won !== false && factTile("awards", "trophy", won && more.awards(won.filter((r) => r.won_on >= (child.session?.starts_on ?? ""))), "results"),
-    child.school?.upi_id && upiClaims !== false && {
-      key: "upi-pending",
-      label: pendingUpiAmount > 0 ? "UPI verification" : "No UPI payment waiting",
-      icon: "rupee",
-      tone: "amber",
-      value: upiClaims === null ? undefined : pendingUpiAmount > 0 ? rupees(pendingUpiAmount) : "–",
+    ![timetable, homework, exams].includes(false) && tile("tomorrow", "Tomorrow at school", "calendar", nextDay ?? undefined, "calendar", wide),
+    requests !== false && tile("requests", "Requests", "plane", requests ? facts.requestStatus(requests) : undefined, "inbox", wide),
+    ids && allDues !== false && tile("family-fees", "Family fees", "rupee", allDues ? facts.familyFees(family, allDues, now, rupees) : undefined, "fees", wide),
+    paidRows !== false && tile("receipts", "Payments made", "file", paidRows ? more.receipts(paidRows, rupees) : undefined, "fees", wide),
+    bus !== false && tile("bus", "School bus", "bus", bus ? more.childBus(bus) : undefined, "inbox", wide),
+    tile("holiday", "Next holiday", "holiday", upcoming ? more.nextHoliday(upcoming.filter((it) => it.kind === "holiday" && it.forParents !== false), now) : undefined, "calendar", wide),
+    won !== false && tile("awards", "Awards", "trophy", won ? more.awards(won.filter((r) => r.won_on >= (child.session?.starts_on ?? ""))) : undefined, "results", { ...wide, shape: "tags" }),
+    child.school?.upi_id && upiClaims !== false &&
       // Paid, waiting for the school, confirmed
-      art: pendingUpiAmount > 0 ? facts.steps(3, 2) : facts.DONE,
-      sub: pendingUpiAmount > 0 ? "Awaiting school confirmation" : null,
-      onClick: go("fees"),
-    },
-
-    fees !== false && prio !== "fees" && {
-      key: "fees",
-      icon: "rupee",
-      tone: fees === null ? "indigo" : feeTone,
-      label: dueTotal ? "Fees Due" : "Fees",
+      tile("upi-pending", "UPI payments", "rupee", upiClaims === null ? undefined : pendingUpiAmount > 0 ? { value: rupees(pendingUpiAmount), text: "waiting for the school to confirm", rows: [], art: facts.steps(3, 2) } : facts.none("No UPI payments waiting"), "fees"),
+    fees !== false && prio !== "fees" &&
       // All paid only when nothing is left; later instalments may still be to come
-      value: fees === null ? undefined : dueTotal ? rupees(dueTotal) : openTotal ? "Nothing due now" : "All paid",
-      sub: next ? `Next: ${rupees(next.balance)} on ${dateText(next.due_date, { day: "numeric", month: "short" })}` : null,
-      art: paidPct === null ? facts.ring(0) : paidPct === 100 ? facts.DONE : facts.ring(paidPct / 100, "good"),
-      facts: [paidPct !== null && `${paidPct}% of the year paid`],
-      onClick: go("fees"),
-    },
-    results !== false && {
-      key: "results",
-      icon: "chart",
-      tone: "violet",
-      label: exam ? exam.name : "Results",
-      // Text, not a counting number: counting rounds to whole numbers.
-      value: results === null ? undefined : exam?.pct != null ? `${exam.pct}%` : "–",
-      art: facts.ring((exam?.pct ?? 0) / 100, facts.markTone((exam?.pct ?? 0) / 100)),
-      badge: news("results"),
-      sub: exam?.best && `Best in ${exam.best.subject}${exam.low ? `, most to work on in ${exam.low.subject}` : ""}`,
-      fresh: lastResult,
-      facts: [news("results") > 0 && plural(news("results"), "new result")],
-      onClick: go("results"),
-    },
-    homework !== false && prio !== "homework" && {
-      key: "homework",
-      icon: "book",
-      tone: "teal",
-      label: "Homework",
-      value: homework === null ? undefined : hwUpcoming,
-      art: facts.homeworkDue(hw, now).art,
-      badge: hwToday + hwTomorrow,
-      sub: lastHomework && `${lastHomework.subject || "Homework"}${lastHomework.due_date ? ` · due ${dateText(lastHomework.due_date, { weekday: "short", day: "numeric", month: "short" })}` : ""}`,
-      fresh: lastHomework?.created_at,
-      facts: [hwToday > 0 && `${hwToday} due today`, hwTomorrow > 0 && `${hwTomorrow} due tomorrow`],
-      onClick: go("homework"),
-    },
-    {
-      key: "inbox",
-      icon: "plane",
-      tone: "indigo",
-      label: unread ? "New messages" : "Messages",
-      value: unread,
-      art: unread ? facts.steps(1, 1) : facts.DONE,
-      hot: unread > 0,
-      sub: unread ? "From the school, waiting for you" : null,
-      onClick: go("inbox"),
-    },
-    attDays !== false && {
-      key: "attendance",
-      icon: "register",
-      tone: attPct === null ? "indigo" : attPct >= 90 ? "green" : attPct >= 75 ? "amber" : "red",
-      label: "Attendance",
-      value: attDays === null ? undefined : attPct === null ? "–" : `${attPct}%`,
-      art: facts.split([["present", "good"], ["late", "mid"], ["leave", "soft"], ["absent", "low"]].map(([k, tone]) => [marked.filter((d) => d.status === k).length, tone])),
-      sub: previousAttendance != null ? `Last month: ${previousAttendance}% present` : todayMark ? `Today: ${MARK_TEXT[todayMark.status]}` : attDays?.length ? "Today: not marked yet" : null,
-      facts: [attPct !== null && "This month"],
-      onClick: go("attendance"),
-    },
-    exams && !nextExam && { key: "exam", icon: "exam", tone: "pink", label: "No exams coming up", value: "–", art: facts.steps(7, 0), onClick: go("datesheet") },
-    nextExam && {
-      key: "exam",
-      icon: "exam",
-      tone: daysTo <= 2 ? "red" : daysTo <= 7 ? "amber" : "pink",
-      label: nextExam.exam_name,
-      value: nextExam.subject,
-      art: facts.steps(7, Math.max(0, 7 - daysTo)), // fills up over the last week
-      badge: news("datesheet"),
-      facts: [news("datesheet") > 0 && "New on the datesheet"],
-      sub: `${dateText(nextExam.exam_date, { weekday: "short", day: "numeric", month: "short" })}${nextExam.start_time ? ` · ${nextExam.start_time}` : ""} · ${daysTo === 0 ? "today" : daysTo === 1 ? "tomorrow" : `in ${daysTo} days`}`,
-      hot: daysTo <= 2,
-      onClick: go("datesheet"),
-    },
-    {
-      key: "syllabus",
-      icon: "academics",
-      tone: "teal",
-      label: "Syllabus",
-      value: syllabus === null ? undefined : syllabus.length ? syllabus[0].subject : "–",
-      art: facts.steps(5, Math.min(5, syllabus?.length ?? 0)),
-      sub: syllabus?.[0]?.body,
-      onClick: go("homework"),
-    },
-    {
-      key: "notices",
-      icon: "notice",
-      tone: "orange",
-      label: "Notices",
-      // Wide by default: the latest notice's title fits beside the count
-      wide: true,
-      value: notices === null ? undefined : notices.length,
-      art: noticeWeeks,
-      badge: news("notices"),
-      facts: [news("notices") > 0 && plural(news("notices"), "new notice")],
-      sub: latestNotice?.title,
-      fresh: latestNotice?.created_at,
-      onClick: go("notices"),
-    },
+      tile("fees", "Fees", "rupee", fees === null ? undefined : {
+        ...(dueTotal ? { value: rupees(dueTotal), text: "due now" } : { value: null, text: openTotal ? "Nothing due now" : "All paid" }),
+        rows: paidPct === null || paidPct === 100 ? [] : [{ key: "paid", label: "Paid", value: next ? `Next ${rupees(next.balance)} on ${dayMonth(next.due_date)}` : "", share: paidPct / 100 }],
+      }, "fees", { urgent: overdue.length > 0 }),
+    results !== false && tile("results", "Results", "chart", results === null ? undefined : facts.childMarks(results), "results", { badge: news("results"), fresh: lastResult }),
+    homework !== false && prio !== "homework" &&
+      tile("homework", "Homework", "book", homework === null ? undefined : hwUpcoming
+        ? { value: hwUpcoming, text: "to hand in", rows: lines(hw.filter((h) => h.due_date >= now).sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 3), (h) => h.subject || "Homework", (h) => inDays(h.due_date)) }
+        : facts.none("No homework to hand in"), "homework", { badge: hwToday + hwTomorrow, fresh: lastHomework?.created_at }),
+    tile("inbox", "Messages", "plane", unread ? { value: unread, text: "new from the school", rows: [] } : facts.none("No new messages"), "inbox", { hot: unread > 0 }),
+    attDays !== false && tile("attendance", "Attendance", "register", attDays === null ? undefined : attPct === null ? facts.none("No attendance marked yet") : attendanceFact(marked, attPct, previousAttendance), "attendance", { shape: "split" }),
+    exams !== false && tile("exam", "Next exam", "exam", exams === null ? undefined : !nextExam ? facts.none("No exams coming up") : {
+      value: inDays(nextExam.exam_date),
+      text: `${nextExam.subject}, ${nextExam.exam_name}`,
+      note: nextExam.start_time ? `From ${nextExam.start_time}` : null,
+      rows: [],
+      art: facts.steps(7, Math.max(1, 7 - daysTo)), // fills up over the last week
+    }, "datesheet", { badge: news("datesheet"), hot: Boolean(nextExam) && daysTo <= 2 }),
+    tile("syllabus", "Syllabus", "academics", syllabus === null ? undefined : syllabus.length ? { ...facts.none(`Latest in ${syllabus[0].subject}`), rows: lines(syllabus.slice(0, 3), (x) => x.subject, (x) => x.body ?? "") } : facts.none("No syllabus posted yet"), "homework"),
+    tile("notices", "Notices", "notice", notices === null ? undefined : latestNotice ? { ...facts.none(latestNotice.title), rows: lines(notices.slice(1, 3), (x) => x.title, (x) => dayMonth(x.created_at)) } : facts.none("No notices yet"), "notices", { ...wide, badge: news("notices"), fresh: latestNotice?.created_at }),
   ].filter(Boolean);
 
   // The thin banner up top: what needs doing, then what's new and coming
@@ -727,7 +605,7 @@ function ParentHome({ child, family, news, onGo }) {
   const auto = arrangeTiles(rawTiles.filter((t) => on.has(t.key) && !t.wide));
   const autoWide = new Set(auto.tiles.filter((t) => t.big).map((t) => t.key));
   const items = Object.fromEntries(
-    rawTiles.map(({ fresh, wide, ...t }) => [t.key, { kind: "tile", label: t.label, icon: t.icon, tone: t.tone, size: wide || autoWide.has(t.key) ? "wide" : "small", tile: t }])
+    rawTiles.map((t) => [t.key, { kind: "tile", label: t.name, icon: t.icon, tone: "indigo", size: t.wide || autoWide.has(t.key) ? "wide" : "small", tile: t }])
   );
   items.news = {
     kind: "section",
@@ -767,6 +645,19 @@ function ParentHome({ child, family, news, onGo }) {
       <EditableHome layout={layout} items={items} />
     </div>
   );
+}
+
+// This month's marks: the share present, and a bar by mark.
+function attendanceFact(marked, attPct, lastMonth) {
+  const count = (k) => marked.filter((d) => d.status === k).length;
+  const parts = [["present", "good"], ["late", "mid"], ["leave", "soft"], ["absent", "low"]].map(([k, tone]) => ({ key: k, label: MARK_TEXT[k], value: count(k), tone })).filter((r) => r.value);
+  return {
+    value: `${attPct}%`,
+    text: "present this month",
+    note: lastMonth != null ? `${lastMonth}% last month` : null,
+    rows: parts,
+    art: facts.split(parts.map((r) => [r.value, r.tone])),
+  };
 }
 
 // The child's class: teachers with photos, classmates by first name only.

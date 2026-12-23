@@ -45,6 +45,12 @@ class StepsArt extends Art {
   final int total, on;
 }
 
+// The school's buses: how many have nothing to fix.
+class BusesArt extends Art {
+  const BusesArt(this.ok, this.total);
+  final int ok, total;
+}
+
 // The month, a square a day: the more, the darker.
 class HeatArt extends Art {
   const HeatArt(this.values, this.lead);
@@ -75,7 +81,7 @@ typedef Money = String Function(num);
 
 // Fees due, by how long each student's oldest unpaid fee has waited.
 Fact feeAgeing(Iterable<({num due, String? since})> students, DateTime today, Money money) {
-  const labels = ['30 to 60 days', '60 to 90 days', 'Over 90 days'];
+  const labels = ['30-60 days', '60-90 days', '90+ days'];
   const tones = [Tone.soft, Tone.mid, Tone.low];
   final sums = <num>[0, 0, 0];
   final now = DateTime.utc(today.year, today.month, today.day);
@@ -86,14 +92,14 @@ Fact feeAgeing(Iterable<({num due, String? since})> students, DateTime today, Mo
   }
   final total = sums.fold<num>(0, (t, x) => t + x);
   if (total == 0) return const Fact.none('No fees waiting over 30 days', [], DoneArt());
-  return Fact(money(total), 'waiting over 30 days', [for (final (i, l) in labels.indexed) row(l, money(sums[i]), tone: tones[i])], SplitArt([for (final (i, t) in tones.indexed) (sums[i], t)]));
+  return Fact(money(total), 'over 30 days', [for (final (i, l) in labels.indexed) row(l, money(sums[i]), tone: tones[i])], SplitArt([for (final (i, t) in tones.indexed) (sums[i], t)]));
 }
 
 Fact funnel(List<DbRow> admissions) {
   if (admissions.isEmpty) return const Fact.none('No admission enquiries yet', [], SplitArt([]));
   int count(String stage) => admissions.where((a) => a['stage'] == stage).length;
-  return Fact('${admissions.length}', 'admission ${_s(admissions.length, 'enquiry', 'enquiries')}', [
-    row('Still enquiring', count('enquiry'), share: count('enquiry') / admissions.length),
+  return Fact('${admissions.length}', _s(admissions.length, 'enquiry', 'enquiries'), [
+    row('Enquired', count('enquiry'), share: count('enquiry') / admissions.length),
     row('Registered', count('registered'), share: count('registered') / admissions.length),
     row('Admitted', count('admitted'), share: count('admitted') / admissions.length),
   ]);
@@ -105,7 +111,7 @@ Fact callbacks(List<DbRow> admissions, String today) {
     ..sort((a, b) => '${a['follow_up']}'.compareTo('${b['follow_up']}'));
   if (due.isEmpty) return const Fact.none('No callbacks due', [], DoneArt());
   final open = admissions.where((a) => a['stage'] == 'enquiry' || a['stage'] == 'registered').length;
-  return Fact('${due.length}', '${_s(due.length, 'callback')} due of $open open', [
+  return Fact('${due.length}', 'due of $open open', [
     for (final a in due.take(3))
       if ('${a['parent_phone'] ?? ''}'.isEmpty) row('${a['name']}', '') else row('${a['name']}', 'Call', phone: '${a['parent_phone']}'),
   ], RingArt(due.length / open, Tone.mid));
@@ -119,7 +125,7 @@ Fact seatsLeft(List<DbRow> grades, Map<String, int> taken, String Function(Strin
   ]..sort((a, b) => a.$2.compareTo(b.$2));
   if (list.isEmpty) return const Fact.none('Class seats aren’t set yet');
   final open = list.fold(0, (t, g) => t + (g.$2 > 0 ? g.$2 : 0));
-  return Fact('$open', '${_s(open, 'seat')} open', [for (final g in list.take(3)) row(label(g.$1), g.$2 > 0 ? '${g.$2} left' : 'Full', share: 1 - g.$2 / g.$3, tone: g.$2 > 0 ? Tone.brand : Tone.low)]);
+  return Fact('$open', 'of ${list.fold<num>(0, (t, g) => t + g.$3)} seats', [for (final g in list.take(3)) row(label(g.$1), g.$2 > 0 ? '${g.$2} left' : 'Full', share: 1 - g.$2 / g.$3, tone: g.$2 > 0 ? Tone.brand : Tone.low)]);
 }
 
 // Students absent three days or more; one row a day.
@@ -131,7 +137,7 @@ Fact oftenAbsent(List<DbRow> absences, Map<String, String> names) {
   }
   final list = days.entries.where((e) => e.value >= 3).toList()..sort((a, b) => b.value.compareTo(a.value));
   if (list.isEmpty) return const Fact.none('No one often absent', [], DoneArt());
-  return Fact('${list.length}', 'often absent in 30 days', [for (final e in list.take(3)) row(names[e.key]!, '${e.value} days', student: e.key, share: e.value / list.first.value, tone: Tone.low)]);
+  return Fact('${list.length}', 'in the last 30 days', [for (final e in list.take(3)) row(names[e.key]!, '${e.value} days', student: e.key, share: e.value / list.first.value, tone: Tone.low)]);
 }
 
 // marks: student id -> today's mark
@@ -140,13 +146,13 @@ Fact absentToday(Map<String, String> marks, Map<String, String> names) {
   if (known.isEmpty) return const Fact.none('No absences marked yet');
   final out = known.where((m) => m.value == 'absent').toList();
   if (out.isEmpty) return const Fact.none('No one absent today', [], DoneArt());
-  return Fact('${out.length}', 'absent of ${known.length} marked today', [for (final m in out.take(3)) row(names[m.key]!, '', student: m.key)], RingArt(out.length / known.length, Tone.low));
+  return Fact('${out.length}', 'of ${known.length} marked', [for (final m in out.take(3)) row(names[m.key]!, '', student: m.key)], RingArt(out.length / known.length, Tone.low));
 }
 
 // Marks in the last 30 days and the 30 before; away: absent or on leave.
 Fact attendanceTrend({required int marked, required int away, int lastMarked = 0, int lastAway = 0}) {
   if (marked == 0) return const Fact.none('No attendance in the last 30 days');
-  return Fact(_pct(marked - away, marked), 'present in the last 30 days', [if (lastMarked > 0) row('30 days before', _pct(lastMarked - lastAway, lastMarked), share: 1 - lastAway / lastMarked, tone: Tone.soft)],
+  return Fact(_pct(marked - away, marked), 'present', [if (lastMarked > 0) row('30 days before', _pct(lastMarked - lastAway, lastMarked), share: 1 - lastAway / lastMarked, tone: Tone.soft)],
       RingArt(1 - away / marked, _markTone(1 - away / marked)));
 }
 
@@ -216,7 +222,7 @@ Fact needSupport(List<DbRow> results, Map<String, String> names) {
   final now = by(exams.first);
   final list = now.entries.where((e) => e.value < 0.4 || (last.containsKey(e.key) && last[e.key]! - e.value >= 0.15)).toList()..sort((a, b) => a.value.compareTo(b.value));
   if (list.isEmpty) return Fact.none('No one needs support after ${exams.first}', const [], const DoneArt());
-  return Fact('${list.length}', '${_s(list.length, 'student needs', 'students need')} support', [for (final e in list.take(3)) _mark(names[e.key]!, e.value, student: e.key)], RingArt(list.length / now.length, Tone.low));
+  return Fact('${list.length}', 'in ${exams.first}', [for (final e in list.take(3)) _mark(names[e.key]!, e.value, student: e.key)], RingArt(list.length / now.length, Tone.low));
 }
 
 // Each class's fees collected, the lowest first (fee_class_summary's rows).
@@ -233,7 +239,7 @@ Fact latestPayments(List<DbRow> rows, Money money) {
   if (rows.isEmpty) return const Fact.none('No payments yet', [], BarsArt([0, 0, 0, 0]));
   final amounts = [for (final r in rows) _n(r['amount'])], most = amounts.reduce((a, b) => a > b ? a : b);
   String name(DbRow r) => '${(r['student'] as Map?)?['name'] ?? 'a student'}';
-  return Fact(money(_n(rows.first['amount'])), 'from ${name(rows.first)}, the latest payment', [for (final r in rows.skip(1).take(3)) row(name(r), money(_n(r['amount'])), share: _n(r['amount']) / most, tone: Tone.soft)], BarsArt(amounts.reversed.toList(), null, amounts.length - 1));
+  return Fact(money(_n(rows.first['amount'])), 'from ${name(rows.first)}', [for (final r in rows.skip(1).take(3)) row(name(r), money(_n(r['amount'])), share: _n(r['amount']) / most, tone: Tone.soft)], BarsArt(amounts.reversed.toList(), null, amounts.length - 1));
 }
 
 // A child's next day. closed: why there's no school, if there isn't.
@@ -245,8 +251,8 @@ Fact tomorrow({String? closed, required int periods, List<String> homework = con
     if (events.isNotEmpty) row('At school', list(events)),
   ];
   if (closed != null) return Fact.none('No school tomorrow: $closed', rows, const StepsArt(6, 0));
-  if (periods > 0) return Fact('$periods', '${_s(periods, 'period')} tomorrow', rows, StepsArt(periods, periods));
-  return Fact.none(rows.isEmpty ? 'Nothing set for tomorrow' : 'Tomorrow at school', rows, const StepsArt(6, 0));
+  if (periods > 0) return Fact('$periods', _s(periods, 'period'), rows, StepsArt(periods, periods));
+  return Fact.none(rows.isEmpty ? 'Nothing set for tomorrow' : '${rows.length} ${_s(rows.length, 'thing')} to remember', rows, const StepsArt(6, 0));
 }
 
 const _answerTones = {'open': Tone.mid, 'approved': Tone.good, 'rejected': Tone.low, 'resolved': Tone.good};
@@ -266,7 +272,7 @@ Fact familyFees(List<({String id, String name})> children, List<DbRow> dues, Str
   final list = [for (final c in children) (c.name, due(c.id))];
   final total = list.fold<num>(0, (t, c) => t + c.$2);
   if (total == 0) return const Fact.none('No fees due for the family', [], DoneArt());
-  return Fact(money(total), 'due for the family', [for (final c in list) row(c.$1, money(c.$2), share: c.$2 / total)]);
+  return Fact(money(total), 'due now', [for (final c in list) row(c.$1, money(c.$2), share: c.$2 / total)]);
 }
 
 // Whose birthday is today, or whose is next, then the ones after them in the
@@ -297,7 +303,7 @@ Fact homeworkDue(List<({String? due, String label, String klass})> homework, Dat
   final art = BarsArt([for (final d in week) homework.where((h) => h.due == _iso(d)).length], _letters(week), 1);
   final list = homework.where((h) => h.due == _iso(week[1])).toList();
   if (list.isEmpty) return Fact.none('No homework due tomorrow', const [], art);
-  return Fact('${list.length}', 'homework due tomorrow', [for (final h in list.take(3)) row(h.label, h.klass)], art);
+  return Fact('${list.length}', 'to hand in', [for (final h in list.take(3)) row(h.label, h.klass)], art);
 }
 
 // Papers sat whose marks aren't all in.
@@ -321,7 +327,7 @@ Fact paidToday(List<(String, num)> methods, Money money) {
   if (methods.isEmpty) return const Fact.none('No payments today', [], SplitArt([]));
   const tones = [Tone.brand, Tone.good, Tone.mid, Tone.soft];
   Tone tone(int i) => tones[i > 3 ? 3 : i];
-  return Fact(money(methods.first.$2), 'by ${methods.first.$1} today', [for (final (i, m) in methods.indexed.skip(1).take(3)) row(m.$1, money(m.$2), tone: tone(i))],
+  return Fact(money(methods.first.$2), 'by ${methods.first.$1}', [for (final (i, m) in methods.indexed.skip(1).take(3)) row(m.$1, money(m.$2), tone: tone(i))],
       SplitArt([for (final (i, m) in methods.indexed) (m.$2, tone(i))]));
 }
 

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/home_facts.dart';
+import 'card_shapes.dart';
 import 'fact_card.dart';
 import '../data/format.dart';
 
@@ -378,100 +379,33 @@ class _AlertRow extends StatelessWidget {
   );
 }
 
-// ----------------------------------------------------------------- rings ---
+// -------------------------------------------------------------- progress ---
 
-// One ring: how much of something is done ([done] of [total]).
-class RingData {
-  const RingData({required this.label, required this.done, required this.total, required this.sub, this.onTap, this.center});
+// One of them: how much of something is done ([done] of [total]).
+class Goal {
+  const Goal({required this.label, required this.done, required this.total, required this.sub, this.onTap});
   final String label, sub;
   final num done, total;
-  final String? center; // in the middle instead of the percent
   final VoidCallback? onTap;
   double get share => total <= 0 ? 0 : (done / total).clamp(0, 1).toDouble();
 }
 
-// Up to three rings side by side, filling up as they come in. Null while
-// loading; empty shows nothing.
-class RingsCard extends StatelessWidget {
-  const RingsCard({super.key, required this.rings});
-  final List<RingData>? rings;
+// How far along the year's main things are. Null while loading.
+class ProgressCard extends StatelessWidget {
+  const ProgressCard({super.key, required this.goals});
+  final List<Goal>? goals;
 
   @override
   Widget build(BuildContext context) {
-    final list = rings;
-    if (list != null && list.isEmpty) return const FactCard(Fact.none('Nothing to track yet'));
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Tile(
-        padding: const EdgeInsets.fromLTRB(8, 18, 8, 16),
-        child: list == null
-            ? const SizedBox(
-                height: 132,
-                child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))),
-              )
-            : Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [for (final r in list.take(3)) Expanded(child: _RingCell(r))],
-              ),
-      ),
+    final list = goals?.take(3).toList();
+    if (list == null) return const FactCard(null);
+    if (list.isEmpty) return const FactCard(Fact.none('Nothing to track yet'));
+    final rows = [for (final g in list) row(g.label, g.sub, share: g.share)];
+    return CardFrame(
+      text: 'How far along things are',
+      child: cardShape('goals', Fact.none('', rows), CardFrame.hueOf(context), open: (r) => list[rows.indexOf(r)].onTap),
     );
   }
-}
-
-class _RingCell extends StatelessWidget {
-  const _RingCell(this.r);
-  final RingData r;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: r.onTap != null,
-    label: '${r.label}: ${r.sub}',
-    excludeSemantics: true,
-    child: InkWell(
-      onTap: r.onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Column(
-          children: [
-            Text(
-              r.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.text),
-            ),
-            const SizedBox(height: 8),
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: r.share),
-              duration: _still ? Duration.zero : const Duration(milliseconds: 1100),
-              curve: Curves.easeOutCubic,
-              builder: (context, v, _) => SizedBox(
-                width: 68,
-                height: 68,
-                child: CustomPaint(
-                  painter: _RingPainter(v, C.brand, accent.value.light),
-                  child: Center(
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(
-                      r.center ?? '${(v * 100).round()}%',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: C.text),
-                    )),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              r.sub,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, height: 1.25, color: C.text3),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _RingPainter extends CustomPainter {
@@ -645,55 +579,6 @@ class AgendaItem {
   final VoidCallback? onTap;
 }
 
-// The next seven days, today first, with a dot for each thing on a day.
-class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({required this.items});
-  final List<AgendaItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    String iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-    const letters = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return Row(children: [
-        for (var i = 0; i < 7; i++)
-          Builder(builder: (context) {
-            final d = DateTime(now.year, now.month, now.day + i);
-            final on = items.where((it) => it.date == iso(d)).map((it) => it.color).toList();
-            final today = i == 0;
-            return Expanded(
-              child: Container(
-                margin: const EdgeInsets.symmetric(horizontal: 2),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  color: today ? C.brand : (d.weekday == DateTime.sunday ? C.surface2 : Colors.transparent),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(children: [
-                  Text(letters[d.weekday - 1], style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: today ? const Color(0xD9FFFFFF) : C.text3)),
-                  const SizedBox(height: 3),
-                  Text('${d.day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: today ? Colors.white : C.text)),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: 6,
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      for (final c in on.take(3))
-                        Container(
-                          width: 5,
-                          height: 5,
-                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                          decoration: BoxDecoration(color: today ? Colors.white : c, shape: BoxShape.circle),
-                        ),
-                    ]),
-                  ),
-                ]),
-              ),
-            );
-          }),
-    ]);
-  }
-}
-
 // What's coming up next, in date order. Null while loading.
 class AgendaCard extends StatelessWidget {
   const AgendaCard({super.key, required this.items, this.onMore});
@@ -704,15 +589,14 @@ class AgendaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = items;
     if (list == null) return FactCard(null, onTap: onMore);
-    final today = localDay();
-    return HomeTile(
+    if (list.isEmpty) return FactCard(const Fact.none('Nothing coming up'), onTap: onMore);
+    final next = list.skip(1).take(3).toList();
+    final rows = [for (final it in next) row(it.title, dayMonth(it.date))];
+    return CardFrame(
+      value: daysAway(list.first.date, localDay()),
+      text: list.first.title,
       onTap: onMore,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _WeekStrip(items: list),
-        const SizedBox(height: 8),
-        if (list.isEmpty) const FactText('Nothing coming up'),
-        for (final it in list.take(3)) FactLine(row(it.title, daysAway(it.date, today)), onTap: it.onTap),
-      ]),
+      child: cardShape('leaf', Fact.none('', rows), CardFrame.hueOf(context), open: (r) => next[rows.indexOf(r)].onTap),
     );
   }
 }
@@ -732,7 +616,7 @@ class NoticesCard extends StatelessWidget {
           ? null
           : list.isEmpty
           ? const Fact.none('No notices yet', [], SplitArt([]))
-          : Fact.none('Latest notices', [for (final n in list.take(3)) row(n.title, noticeWhen(n.createdAt), tone: n.pinned ? Tone.mid : Tone.brand)], null),
+          : Fact.none(list.first.title, [for (final n in list.skip(1).take(2)) row(n.title, noticeWhen(n.createdAt), tone: n.pinned ? Tone.mid : Tone.brand)], null),
       failed: failed,
       onTap: onTap,
     );

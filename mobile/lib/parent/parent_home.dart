@@ -228,7 +228,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
           ? null
           : list.isEmpty
           ? const Fact.none('No periods today', [], StepsArt(6, 0))
-          : Fact('${list.length}', '${list.length == 1 ? 'period' : 'periods'} today', [for (final p in list.take(4)) row('${p.no}. ${p.subject}', p.sub)], StepsArt(list.length, list.length)),
+          : Fact('${list.length}', list.length == 1 ? 'lesson' : 'lessons', [for (final p in list.take(4)) row('${p.no}. ${p.subject}', p.sub)], StepsArt(list.length, list.length)),
       failed: failed.contains('timetable') ? 'today’s periods' : null,
       onTap: () => openDatesheet(context, st, 'timetable'),
     );
@@ -287,7 +287,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
   }
 
   // Fees paid this year and the latest exam's score.
-  List<RingData>? _rings() {
+  List<Goal>? _goals() {
     if ((dues == null && !feesFailed) || results == null) return null;
     final billed = (dues ?? const <Due>[]).fold<num>(0, (t, d) => t + d.amount - d.concession);
     final paid = (dues ?? const <Due>[]).fold<num>(0, (t, d) => t + d.paid);
@@ -308,8 +308,8 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
     }
     // (Attendance has its own card below.)
     return [
-      if (billed > 0) RingData(label: 'Fees paid', done: paid, total: billed, sub: '${rupees(paid)} of ${rupees(billed)}', onTap: () => ParentShell.goTo(context, 'fees')),
-      if (outOf > 0) RingData(label: 'Results', done: got, total: outOf, sub: latest!.key, onTap: () => ParentShell.goTo(context, 'results')),
+      if (billed > 0) Goal(label: 'Fees paid', done: paid, total: billed, sub: '${rupees(paid)} of ${rupees(billed)}', onTap: () => ParentShell.goTo(context, 'fees')),
+      if (outOf > 0) Goal(label: 'Results', done: got, total: outOf, sub: latest!.key, onTap: () => ParentShell.goTo(context, 'results')),
     ];
   }
 
@@ -351,7 +351,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
     final waiting = pending.fold<num>(0, (total, row) => total + (num.tryParse('${row['amount']}') ?? 0));
     void to(String tab) => ParentShell.goTo(context, tab);
     final cards = <HomeEntry>[
-      if (has(results, 'results')) (key: 'progress', label: 'Progress rings', card: RingsCard(rings: _rings())),
+      if (has(results, 'results')) (key: 'progress', label: 'Progress', card: ProgressCard(goals: _goals())),
       (
         key: 'tomorrow',
         label: 'Tomorrow at school',
@@ -408,7 +408,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
           onTap: () => openCalendar(context, st),
         ),
       ),
-      if (has(won, 'awards')) (key: 'awards', label: 'Awards', card: FactCard(won == null ? null : awards(won!), onTap: won == null ? null : () => Navigator.of(context).push(
+      if (has(won, 'awards')) (key: 'awards', label: 'Awards', card: FactCard(won == null ? null : awards(won!), shape: 'tags', onTap: won == null ? null : () => Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => Scaffold(
             appBar: AppBar(title: Text(child.first)),

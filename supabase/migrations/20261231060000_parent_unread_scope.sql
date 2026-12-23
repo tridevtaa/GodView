@@ -1,16 +1,25 @@
--- Use the same active family links as the parent app. Match by primary key
--- before checking parent permissions so badge refreshes scale with family size.
+-- The signed-in parent's children in every school, those who have left too:
+-- their parents still see records and pay what's due. The apps read these
+-- students by id, so finding a family doesn't check every student in a school.
+create function public.my_child_ids() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select distinct gs.student_id
+  from public.guardians g
+  join public.guardian_students gs on gs.guardian_id = g.id and not gs.removed
+  where g.phone = public.current_phone()
+$$;
+revoke execute on function public.my_child_ids() from public, anon;
+grant execute on function public.my_child_ids() to authenticated;
+
+-- Unread counts for the same children, matched by primary key before checking
+-- parent permissions, so badge refreshes scale with family size.
 create or replace function public.parent_unread()
 returns table (student_id uuid, section text, unread bigint, seen_at timestamptz)
 language sql stable security invoker set search_path = '' as $$
   with kids as materialized (
     select s.id, s.school_id
     from public.students s
-    where s.id = any (array(
-      select (kid ->> 'id')::uuid
-      from public.my_guardian_profile() g
-      cross join lateral jsonb_array_elements(g.children) as kid
-    ))
+    where s.id = any (array(select public.my_child_ids()))
     and public.is_parent_of(s.id)
   ),
   sections as (

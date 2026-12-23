@@ -1,4 +1,7 @@
-import HomeArt, { beside } from "./HomeArt.jsx";
+import { createContext, useContext } from "react";
+import "./cards.css";
+import CardShape from "./CardShapes.jsx";
+import LOOKS from "../data/cardLooks.json";
 import { emptyLook } from "../data/emptyPics.js";
 import { picUrl } from "../data/icons.js";
 
@@ -14,66 +17,50 @@ export const EmptyPic = ({ text, done }) => {
   );
 };
 
-const LOADING = { kind: "split", parts: [] };
-const FAILED = { kind: "ring", share: 0, tone: "brand" };
+// Which of Home's cards this is: { id, label, people }, for its name,
+// picture and colours, and the faces of the students on it.
+export const CardName = createContext(null);
+const PLAIN = ["tasks", "ash", "lines"];
+const lookOf = (name) => LOOKS[name?.id] ?? PLAIN;
 
-// One of Home's cards: a figure, what it is, a small chart, and up to three
-// lines (see data/homeFacts.js). The whole card opens its page, unless its
-// lines have somewhere of their own to go: a student, or a number to call.
-// fact: undefined while loading, null when it couldn't load. name: what it
-// is, to say so. children: a larger chart in place of the small one.
-export default function FactCard({ fact, name, onClick, onStudent, children }) {
-  // Nothing to show: a picture of what the card is about, not an empty chart
-  const pic = fact && fact.value === null && !children;
-  if (!fact) {
-    const what = name?.startsWith("UPI") ? name : name && name[0].toLowerCase() + name.slice(1);
-    fact = fact === null ? { value: null, text: `Couldn't load ${what ?? "this"}`, rows: [], art: FAILED } : { value: null, text: name ?? "Loading", rows: [], art: LOADING };
-  }
-  const { value, text } = fact;
-  const art = pic ? null : fact.art;
-  const own = fact.rows.some((r) => r.phone || (r.student && onStudent));
-  const head = (
-    <span className="hc-fact-top">
-      <span className="hc-fact-words">
-        {value !== null && <strong className="hc-value">{value}</strong>}
-        <span className="hc-fact-text">{text}</span>
-      </span>
-      {beside(art) && <HomeArt art={art} />}
-      {pic && <EmptyPic text={text} done={fact.art?.kind === "done"} />}
-    </span>
-  );
-  const chart = children || (!beside(art) && art && <HomeArt art={art} />);
-  const rows = fact.rows.length > 0 && (
-    <span className="hc-fact-rows">
-      {fact.rows.map((r) => {
-        const bar = r.share != null;
-        const look = bar ? "has-bar" : undefined;
-        const line = (
-          <>
-            <span className="hc-fact-label">
-              {r.tone && !bar && <i className={`ha-dot t-${r.tone}`} />}
-              {r.label}
-            </span>
-            <b>{r.value}</b>
-            {bar && (
-              <span className={`ha-line t-${r.tone ?? "brand"}`} aria-hidden="true">
-                <i style={{ width: `${Math.max(0, Math.min(1, r.share)) * 100}%` }} />
-              </span>
-            )}
-          </>
-        );
-        if (r.phone) return <a key={r.key} className={look} href={`tel:${r.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call ${r.label}`}>{line}</a>;
-        if (r.student && onStudent) return <button type="button" key={r.key} className={look} onClick={() => onStudent(r.student)}>{line}</button>;
-        return <span key={r.key} className={look}>{line}</span>;
-      })}
-    </span>
-  );
-  const look = `hc-card hc-fact${value === null ? " is-none" : ""}${pic ? " has-pic" : ""}${pic && fact.rows.length ? " has-rows" : ""}`;
-  if (!own) return <button type="button" className={look} onClick={onClick}>{head}{chart}{rows}</button>;
+// The frame every card on Home shares: its name, one figure (or a few words
+// when there's nothing to show), its picture, and what's drawn under them.
+// The whole card opens its page; anything on it with somewhere of its own to
+// go sits above that.
+export function CardFrame({ value = null, text, note, onClick, children }) {
+  const name = useContext(CardName);
+  const [scene, hue] = lookOf(name);
+  const Head = onClick ? "button" : "div";
   return (
-    <section className={look}>
-      <button type="button" className="hc-fact-head" onClick={onClick}>{head}{chart}</button>
-      {rows}
+    <section className={`hc-card hcx h-${hue}${children ? "" : " is-bare"}`}>
+      <img className="hcx-pic" src={`/cards/${scene}.webp`} alt="" width={150} height={115} loading="lazy" decoding="async" />
+      <Head className="hcx-head" {...(onClick && { type: "button", onClick })}>
+        {name && <span className="hcx-name">{name.label}</span>}
+        <span className={value === null ? "hcx-words" : "hcx-text"}>{value !== null && <strong>{value}</strong>} {text}</span>
+        {note && <span className="hcx-note">{note}</span>}
+      </Head>
+      {children && <div className="hcx-body">{children}</div>}
     </section>
   );
+}
+
+// One of Home's cards: a figure, what it is, and up to a few lines (see
+// data/homeFacts.js), drawn in the shape that suits the card.
+// fact: undefined while loading, null when it couldn't load. name: what it
+// is, to say so. onStudent: opens a student named on it. shape: in place of
+// the card's usual one. children: a larger chart in place of the fact's own.
+export default function FactCard({ fact, name, onClick, onStudent, shape, children }) {
+  const card = useContext(CardName);
+  if (!fact) {
+    const what = name?.startsWith("UPI") ? name : name && name[0].toLowerCase() + name.slice(1);
+    return <CardFrame text={fact === null ? `Couldn't load ${what ?? "this"}` : "Loading"} onClick={onClick} />;
+  }
+  const open = (r) => {
+    if (r.phone) return { href: `tel:${r.phone.replace(/[^\d+]/g, "")}` };
+    return r.onClick ? { onClick: r.onClick } : r.student && onStudent ? { onClick: () => onStudent(r.student) } : null;
+  };
+  // Nothing to show: no empty chart, only its lines if it has any
+  const quiet = fact.value === null && !fact.rows.length;
+  const drawn = quiet ? null : children || CardShape({ shape: shape ?? lookOf(card)[2], fact, open, people: card?.people });
+  return <CardFrame value={fact.value} text={fact.text} note={fact.note} onClick={onClick}>{drawn}</CardFrame>;
 }

@@ -42,7 +42,7 @@ Fact dueSoon(List<DbRow> dues, String today, Money money) {
 Fact cancelledPayments(List<DbRow> rows, Money money) {
   if (rows.isEmpty) return const Fact.none('No payments cancelled in 30 days', [], DoneArt());
   final most = rows.map((r) => _n(r['amount'])).reduce((a, b) => a > b ? a : b);
-  return Fact(money(_sum(rows, (r) => _n(r['amount']))), 'in ${rows.length} cancelled ${_s(rows.length, 'payment')}, last 30 days', [
+  return Fact(money(_sum(rows, (r) => _n(r['amount']))), 'in ${rows.length} ${_s(rows.length, 'payment')}, last 30 days', [
     for (final r in rows.take(3))
       row([(r['student'] as Map?)?['name'] ?? 'A student', if ('${r['cancel_reason'] ?? ''}'.isNotEmpty) r['cancel_reason']].join(': '), money(_n(r['amount'])), share: most == 0 ? 0 : _n(r['amount']) / most, tone: Tone.low),
   ]);
@@ -55,7 +55,7 @@ Fact transportDues(List<DbRow> dues, String today, Money money) {
   final rows = [if (later > 0) row('Due later', money(later), tone: Tone.soft)];
   if (due == 0) return Fact.none('No transport fees due', rows, later > 0 ? art : const DoneArt());
   final n = {for (final d in now) d['student_id']}.length;
-  return Fact(money(due), 'transport fees due from $n ${_s(n, 'student')}', rows, art);
+  return Fact(money(due), 'due from $n ${_s(n, 'student')}', rows, art);
 }
 
 // Concessions this session, by fee.
@@ -63,7 +63,7 @@ Fact concessions(List<DbRow> rows, Money money) {
   if (rows.isEmpty) return const Fact.none('No concessions this session');
   final list = _groups(rows, (r) => '${(r['head'] as Map?)?['name'] ?? 'Other'}', (r) => _n(r['concession']));
   final n = {for (final r in rows) r['student_id']}.length;
-  return Fact(money(_sum(rows, (r) => _n(r['concession']))), 'in concessions to $n ${_s(n, 'student')}', [for (final e in list.take(3)) row(e.key, money(e.value), share: e.value / list.first.value)]);
+  return Fact(money(_sum(rows, (r) => _n(r['concession']))), 'to $n ${_s(n, 'student')}', [for (final e in list.take(3)) row(e.key, money(e.value), share: e.value / list.first.value)]);
 }
 
 // The month so far, a square a day. daily: collected on each day of the month
@@ -87,7 +87,7 @@ Fact strength(List<({String joined, bool active})> students, String start) {
   final joined = students.where((p) => p.active && !_before(p.joined, start)).length, left = students.where((p) => !p.active).length;
   if (joined == 0 && left == 0) return const Fact.none('No one joined or left this session', [], SplitArt([]));
   final net = joined - left;
-  return Fact('${net > 0 ? '+' : ''}$net', 'students, net this session', [row('Joined', joined, tone: Tone.good), row('Left or inactive', left, tone: Tone.low)], SplitArt([(joined, Tone.good), (left, Tone.low)]));
+  return Fact('${net > 0 ? '+' : ''}$net', 'this session', [row('Joined', joined, tone: Tone.good), row('Left or inactive', left, tone: Tone.low)], SplitArt([(joined, Tone.good), (left, Tone.low)]));
 }
 
 // Late check-ins over the last seven days.
@@ -96,7 +96,7 @@ Fact punctual(List<({String day, String name, bool late})> days, String today) {
   final art = BarsArt([for (final w in week) late.where((d) => d.day == w).length], [for (final w in week) _letter(w)], 6);
   if (days.isEmpty) return Fact.none('No check-ins in 7 days', const [], art);
   if (late.isEmpty) return const Fact.none('No one late in 7 days', [], DoneArt());
-  return Fact('${late.length}', 'late ${_s(late.length, 'arrival')} in 7 days', [for (final e in _groups(late, (d) => d.name).take(3)) row(e.key, e.value)], art);
+  return Fact('${late.length}', 'in 7 days', [for (final e in _groups(late, (d) => d.name).take(3)) row(e.key, e.value)], art);
 }
 
 // What needs fixing with the buses. riders: route name -> students on it
@@ -106,14 +106,16 @@ Fact fleet(List<DbRow> buses, List<DbRow> routes, Map<String, int> riders, Strin
   if (running.isEmpty && routes.isEmpty) return const Fact.none('No buses added yet');
   final soon = _plus(today, 30);
   num on(DbRow b) => _sum(routes.where((r) => r['bus_id'] == b['id']), (r) => riders['${r['name']}'] ?? 0);
+  bool full(DbRow b) => _n(b['seats']) > 0 && on(b) > _n(b['seats']);
+  bool ending(DbRow b) => _papers.any((k) => b[k] != null && !_after(b[k], soon));
   final list = [
     ('Routes with no bus', routes.where((r) => !running.any((b) => b['id'] == r['bus_id'])).length, Tone.low),
-    ('Over capacity', running.where((b) => _n(b['seats']) > 0 && on(b) > _n(b['seats'])).length, Tone.mid),
-    ('Papers ending in 30 days', running.where((b) => _papers.any((k) => b[k] != null && !_after(b[k], soon))).length, Tone.brand),
+    ('Over capacity', running.where(full).length, Tone.mid),
+    ('Papers ending in 30 days', running.where(ending).length, Tone.brand),
   ].where((x) => x.$2 > 0).toList();
   if (list.isEmpty) return const Fact.none('Buses and routes are in order', [], DoneArt());
   final total = _sum(list, (x) => x.$2);
-  return Fact('$total', '${_s(total, 'thing')} to fix in transport', [for (final (l, n, t) in list) row(l, n, tone: t)], SplitArt([for (final (_, n, t) in list) (n, t)]));
+  return Fact('$total', 'to fix', [for (final (l, n, t) in list) row(l, n, tone: t)], BusesArt(running.where((b) => !full(b) && !ending(b)).length, running.length));
 }
 
 // A child's bus. r: child_bus
@@ -145,7 +147,7 @@ Fact certificates(List<DbRow> rows, String today, Map<String, String> names, Str
   final list = rows.where((c) => !_before(c['issued_on'], _plus(today, -30))).toList();
   if (list.isEmpty) return const Fact.none('No certificates in 30 days', [], SplitArt([]));
   final gone = list.where((c) => c['cancelled_at'] != null).length, n = list.length - gone;
-  return Fact('$n', '${_s(n, 'certificate')} issued in 30 days', [
+  return Fact('$n', 'issued in 30 days', [
     for (final c in list.take(3)) row(names['${c['student_id']}'] ?? 'Former student', c['cancelled_at'] != null ? 'Cancelled' : kind('${c['kind']}'), tone: c['cancelled_at'] != null ? Tone.low : Tone.good),
   ], SplitArt([(n, Tone.good), (gone, Tone.low)]));
 }
@@ -165,7 +167,7 @@ Fact admissionTests(List<DbRow> admissions, String today) {
     ..sort((a, b) => '${a['test_on']}'.compareTo('${b['test_on']}'));
   final art = BarsArt([for (final d in week) list.where((a) => a['test_on'] == d).length], [for (final d in week) _letter(d)], 0);
   if (list.isEmpty) return Fact.none('No admission tests coming up', const [], art);
-  return Fact('${list.length}', 'admission ${_s(list.length, 'test')} coming up', [for (final a in list.take(3)) row('${a['name']}', _when('${a['test_on']}', today))], art);
+  return Fact('${list.length}', 'coming up', [for (final a in list.take(3)) row('${a['name']}', _when('${a['test_on']}', today))], art);
 }
 
 // Today's visitors, and anyone still here from before.
@@ -182,7 +184,7 @@ Fact teaching({required (int, int) homework, required (int, int) attendance, req
   if (homework.$2 == 0) return const Fact.none('No classes yet');
   FactRow line(String label, (int, int) x) => row(label, '${x.$1}/${x.$2}', share: x.$1 / x.$2, tone: _markTone(x.$1 / x.$2));
   final share = homework.$1 / homework.$2;
-  return Fact('${homework.$1} of ${homework.$2}', 'classes given homework this week', [if (attendance.$2 > 0) line('Attendance marked today', attendance), if (marks.$2 > 0) line('Marks entered', marks)], RingArt(share, _markTone(share)));
+  return Fact('${homework.$1} of ${homework.$2}', 'classes given homework this week', [if (attendance.$2 > 0) line('Attendance', attendance), if (marks.$2 > 0) line('Marks entered', marks)], RingArt(share, _markTone(share)));
 }
 
 // The exams ahead.
@@ -216,7 +218,7 @@ Fact improvement(List<DbRow> results, Map<String, String> names) {
     if (now.isNotEmpty) {
       final a = _shares(now, (_) => '').first.$2, b = _shares(sat(exams[1]).where((r) => kept.contains(keyOf(r))), (_) => '').first.$2;
       final diff = (a * 100).round() - (b * 100).round();
-      return Fact('${diff > 0 ? '+' : ''}$diff%', 'since the last exam', [_mark(exams[0], a), row(exams[1], _pct(b, 1), share: b, tone: Tone.soft)]);
+      return Fact('${diff > 0 ? '+' : ''}$diff%', 'in ${exams[0]}', [_mark(exams[0], a), row(exams[1], _pct(b, 1), share: b, tone: Tone.soft)]);
     }
   }
   return const Fact.none('No two exams to compare yet');
@@ -226,7 +228,7 @@ Fact improvement(List<DbRow> results, Map<String, String> names) {
 Fact weekPeriods(List<int> days, int weekday) {
   final art = BarsArt([for (var d = 1; d <= 6; d++) days.where((x) => x == d).length], const ['M', 'T', 'W', 'T', 'F', 'S'], weekday <= 6 ? weekday - 1 : null);
   if (days.isEmpty) return Fact.none('No periods on your timetable', const [], art);
-  return Fact('${days.length}', '${_s(days.length, 'period')} a week', const [], art);
+  return Fact('${days.length}', 'on your timetable', const [], art);
 }
 
 // Homework due in the last seven days and who has handed it in.
@@ -234,7 +236,7 @@ Fact handedIn(List<({String label, String klass, int done, int late, int total})
   final total = _sum(list, (h) => h.total);
   if (total == 0) return const Fact.none('No homework due this week', [], SplitArt([]));
   final done = _sum(list, (h) => h.done), late = _sum(list, (h) => h.late);
-  return Fact('${done + late} of $total', 'handed in, due this week', [
+  return Fact('${done + late} of $total', 'this week', [
     for (final h in list.where((h) => h.total > 0).take(3)) row('${h.label} · ${h.klass}', '${h.done + h.late}/${h.total}', share: (h.done + h.late) / h.total, tone: Tone.good),
   ], SplitArt([(done, Tone.good), (late, Tone.mid), (total - done - late, Tone.soft)]));
 }
@@ -245,7 +247,7 @@ Fact syllabusDone(List<DbRow> rows, String Function(String, String?) label) {
   if (units == 0) return const Fact.none('No syllabus posted yet');
   final share = _sum(rows, (r) => _n(r['done'])) / units;
   final list = [for (final r in rows) ('${r['subject']} · ${label('${r['class']}', r['section'] as String?)}', _n(r['done']), _n(r['units']))]..sort((a, b) => (a.$2 / a.$3).compareTo(b.$2 / b.$3));
-  return Fact(_pct(share, 1), 'of the syllabus done', [for (final (l, d, u) in list.take(3)) row(l, '$d/$u', share: d / u)], RingArt(share, Tone.good));
+  return Fact(_pct(share, 1), 'of all units', [for (final (l, d, u) in list.take(3)) row(l, '$d/$u', share: d / u)], RingArt(share, Tone.good));
 }
 
 // Awards, newest first. names: for staff, whose they are
@@ -254,7 +256,7 @@ Fact awards(List<DbRow> rows, [Map<String, String>? names]) {
   final list = names == null ? rows : rows.where((r) => names.containsKey(r['student_id'])).toList();
   if (list.isEmpty) return const Fact.none('No awards yet', [], StepsArt(5, 0));
   Tone tone(Object? k) => _awardTone[k] ?? Tone.low;
-  return Fact('${list.length}', '${_s(list.length, 'award')} this session', [
+  return Fact('${list.length}', 'this session', [
     for (final r in list.take(3))
       row(names == null ? '${r['title']}' : '${names[r['student_id']]}: ${r['title']}', dayMonth('${r['won_on']}'), student: names == null ? null : '${r['student_id']}', tone: tone(r['category'])),
   ], SplitArt([for (final e in _groups(list, (r) => '${r['category']}')) (e.value, tone(e.key))]));

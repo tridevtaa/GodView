@@ -204,7 +204,7 @@ class StaffDetails {
       out[key] = (
         key: key,
         label: label,
-        card: FactCard(needs == null || loaded == null ? null : say(), failed: broke ? what : null, onTap: onTap, onStudent: opens ? (id) => openStudentId(context, app, id) : null),
+        card: FactCard(needs == null || loaded == null ? null : say(), failed: broke ? what : null, onTap: onTap, onStudent: opens ? (id) => openStudentId(context, app, id) : null, who: studentWho(app)),
       );
     }
 
@@ -234,7 +234,7 @@ class StaffDetails {
       ];
       return Fact(
         rupees(claims!.fold<num>(0, (total, r) => total + ((r['amount'] as num?) ?? 0))),
-        'in ${claims!.length} UPI ${claims!.length == 1 ? 'payment' : 'payments'} to confirm',
+        'in ${claims!.length} ${claims!.length == 1 ? 'payment' : 'payments'}',
         [for (final (label, tone, n) in ages) if (n > 0) row(label, n, tone: tone)],
         SplitArt([for (final (_, tone, n) in ages) (n, tone)]),
       );
@@ -321,7 +321,7 @@ class StaffDetails {
         'Parent phone': students.where((s) => s.parentPhone == null).length,
         'Photo': students.where((s) => s.photoPath == null && s.photoUrl == null).length,
       };
-      return missing(gaps, students.length, 'missing in student records', 'Student records are complete');
+      return missing(gaps, students.length, 'details missing', 'Student records are complete');
     }, to('students'));
     return out;
   }

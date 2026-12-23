@@ -20,7 +20,7 @@ export function dueSoon(dues, today, money) {
   const by = ends.map((end, i) => sum(list.filter((d) => d.due_date <= end && (!i || d.due_date > ends[i - 1])), (d) => d.balance));
   const art = bars(by, ["Wk 1", "Wk 2", "Wk 3", "Wk 4"], 0);
   if (!list.length) return none("No fees due in the next 30 days", art);
-  return { value: money(sum(list, (d) => d.balance)), text: "due in the next 30 days", art, rows: [{ key: "week", label: "Next 7 days", value: money(by[0]) }] };
+  return { value: money(sum(list, (d) => d.balance)), text: "in the next 30 days", art, rows: [{ key: "week", label: "Next 7 days", value: money(by[0]) }] };
 }
 
 // Payments cancelled in the last 30 days, and why.
@@ -29,7 +29,7 @@ export function cancelledPayments(rows, money) {
   const most = Math.max(...rows.map((r) => Number(r.amount)));
   return {
     value: money(sum(rows, (r) => r.amount)),
-    text: `in ${rows.length} cancelled ${s(rows.length, "payment")}, last 30 days`,
+    text: `in ${rows.length} ${s(rows.length, "payment")}, last 30 days`,
     rows: rows.slice(0, 3).map((r) => ({ key: r.id, label: [r.student?.name ?? "A student", r.cancel_reason].filter(Boolean).join(": "), value: money(r.amount), share: Number(r.amount) / most, tone: "low" })),
   };
 }
@@ -42,7 +42,7 @@ export function transportDues(dues, today, money) {
   const rows = later > 0 ? [{ key: "later", label: "Due later", value: money(later), tone: "soft" }] : [];
   if (!due) return { ...none("No transport fees due", later ? art : DONE), rows };
   const n = new Set(now.map((d) => d.student_id)).size;
-  return { value: money(due), text: `transport fees due from ${n} ${s(n, "student")}`, art, rows };
+  return { value: money(due), text: `due from ${n} ${s(n, "student")}`, art, rows };
 }
 
 // Concessions this session, by fee. rows: [{ student_id, concession, head }]
@@ -50,7 +50,7 @@ export function concessions(rows, money) {
   if (!rows.length) return none("No concessions this session");
   const list = groupSum(rows, (r) => r.head?.name ?? "Other", (r) => r.concession);
   const n = new Set(rows.map((r) => r.student_id)).size;
-  return { value: money(sum(rows, (r) => r.concession)), text: `in concessions to ${n} ${s(n, "student")}`, rows: list.slice(0, 3).map(([name, t]) => ({ key: name, label: name, value: money(t), share: t / list[0][1] })) };
+  return { value: money(sum(rows, (r) => r.concession)), text: `to ${n} ${s(n, "student")}`, rows: list.slice(0, 3).map(([name, t]) => ({ key: name, label: name, value: money(t), share: t / list[0][1] })) };
 }
 
 // The month so far, a square a day. daily: collected on each day of the month
@@ -83,7 +83,7 @@ export function strength(students, start) {
   const left = students.filter((p) => !p.active).length;
   if (!joined && !left) return none("No one joined or left this session", split([]));
   const net = joined - left;
-  return { value: `${net > 0 ? "+" : ""}${net}`, text: "students, net this session", art: split([[joined, "good"], [left, "low"]]), rows: [{ key: "in", label: "Joined", value: joined, tone: "good" }, { key: "out", label: "Left or inactive", value: left, tone: "low" }] };
+  return { value: `${net > 0 ? "+" : ""}${net}`, text: "this session", art: split([[joined, "good"], [left, "low"]]), rows: [{ key: "in", label: "Joined", value: joined, tone: "good" }, { key: "out", label: "Left or inactive", value: left, tone: "low" }] };
 }
 
 // Late check-ins over the last seven days. days: [{ day, name, late }]
@@ -93,7 +93,7 @@ export function punctual(days, today) {
   const art = bars(week.map((w) => late.filter((d) => d.day === w).length), week.map(weekday), 6);
   if (!days.length) return none("No check-ins in 7 days", art);
   if (!late.length) return none("No one late in 7 days", DONE);
-  return { value: late.length, text: `late ${s(late.length, "arrival")} in 7 days`, art, rows: groupSum(late, (d) => d.name).slice(0, 3).map(([name, n]) => ({ key: name, label: name, value: n })) };
+  return { value: late.length, text: "in 7 days", art, rows: groupSum(late, (d) => d.name).slice(0, 3).map(([name, n]) => ({ key: name, label: name, value: n })) };
 }
 
 // What needs fixing with the buses. riders: route name -> students on it
@@ -103,14 +103,16 @@ export function fleet(buses, routes, riders, today) {
   if (!running.length && !routes.length) return none("No buses added yet");
   const soon = daysBefore(today, -30);
   const on = (b) => sum(routes.filter((r) => r.bus_id === b.id), (r) => riders.get(r.name) ?? 0);
+  const full = (b) => b.seats && on(b) > b.seats;
+  const ending = (b) => PAPERS.some((k) => b[k] && b[k] <= soon);
   const list = [
     ["bus", "Routes with no bus", routes.filter((r) => !running.some((b) => b.id === r.bus_id)).length, "low"],
-    ["full", "Over capacity", running.filter((b) => b.seats && on(b) > b.seats).length, "mid"],
-    ["papers", "Papers ending in 30 days", running.filter((b) => PAPERS.some((k) => b[k] && b[k] <= soon)).length, "brand"],
+    ["full", "Over capacity", running.filter(full).length, "mid"],
+    ["papers", "Papers ending in 30 days", running.filter(ending).length, "brand"],
   ].filter((x) => x[2]);
   if (!list.length) return none("Buses and routes are in order", DONE);
   const total = sum(list, (x) => x[2]);
-  return { value: total, text: `${s(total, "thing")} to fix in transport`, art: split(list.map((x) => [x[2], x[3]])), rows: list.map(([key, label, value, tone]) => ({ key, label, value, tone })) };
+  return { value: total, text: "to fix", art: { kind: "buses", ok: running.filter((b) => !full(b) && !ending(b)).length, total: running.length }, rows: list.map(([key, label, value, tone]) => ({ key, label, value, tone })) };
 }
 
 // A child's bus. row: child_bus
@@ -146,7 +148,7 @@ export function certificates(rows, today, names, kind) {
   const n = list.length - gone;
   return {
     value: n,
-    text: `${s(n, "certificate")} issued in 30 days`,
+    text: "issued in 30 days",
     art: split([[n, "good"], [gone, "low"]]),
     rows: list.slice(0, 3).map((c) => ({ key: c.id, label: names.get(c.student_id) ?? "Former student", value: c.cancelled_at ? "Cancelled" : kind(c.kind), tone: c.cancelled_at ? "low" : "good" })),
   };
@@ -166,7 +168,7 @@ export function admissionTests(admissions, today) {
   const list = admissions.filter((a) => a.stage === "registered" && !a.test_result && a.test_on >= today).sort((a, b) => a.test_on.localeCompare(b.test_on));
   const art = bars(week.map((d) => list.filter((a) => a.test_on === d).length), week.map(weekday), 0);
   if (!list.length) return none("No admission tests coming up", art);
-  return { value: list.length, text: `admission ${s(list.length, "test")} coming up`, art, rows: list.slice(0, 3).map((a) => ({ key: a.id, label: a.name, value: inDays(a.test_on, today).text })) };
+  return { value: list.length, text: "coming up", art, rows: list.slice(0, 3).map((a) => ({ key: a.id, label: a.name, value: inDays(a.test_on, today).text })) };
 }
 
 // today's visitors, and anyone still here from before.
@@ -183,7 +185,7 @@ export function onCampus(visitors) {
 export function teaching({ homework, attendance, marks }) {
   if (!homework[1]) return none("No classes yet");
   const line = (key, label, [n, of]) => of > 0 && { key, label, value: `${n}/${of}`, share: n / of, tone: markTone(n / of) };
-  return { value: `${homework[0]} of ${homework[1]}`, text: "classes given homework this week", art: ring(homework[0] / homework[1], markTone(homework[0] / homework[1])), rows: [line("att", "Attendance marked today", attendance), line("marks", "Marks entered", marks)].filter(Boolean) };
+  return { value: `${homework[0]} of ${homework[1]}`, text: "classes given homework this week", art: ring(homework[0] / homework[1], markTone(homework[0] / homework[1])), rows: [line("att", "Attendance", attendance), line("marks", "Marks entered", marks)].filter(Boolean) };
 }
 
 // The exams ahead. sheet: [{ id, exam_name, subject, exam_date, klass }]
@@ -221,7 +223,7 @@ export function improvement(results, names) {
   const a = shares(now, () => "x")[0].share;
   const b = shares(all.filter((r) => r.exam === before && kept.has(keyOf(r))), () => "x")[0].share;
   const diff = Math.round(a * 100) - Math.round(b * 100);
-  return { value: `${diff > 0 ? "+" : ""}${diff}%`, text: "since the last exam", rows: [[latest, a, markTone(a)], [before, b, "soft"]].map(([name, share, tone]) => ({ key: name, label: name, value: pct(share, 1), share, tone })) };
+  return { value: `${diff > 0 ? "+" : ""}${diff}%`, text: `in ${latest}`, rows: [[latest, a, markTone(a)], [before, b, "soft"]].map(([name, share, tone]) => ({ key: name, label: name, value: pct(share, 1), share, tone })) };
 }
 
 // A teacher's week, a bar a day. slots: their own [{ day_of_week }]
@@ -229,7 +231,7 @@ export function weekPeriods(slots, dow) {
   const by = [1, 2, 3, 4, 5, 6].map((d) => slots.filter((r) => Number(r.day_of_week) === d).length);
   const art = bars(by, ["M", "T", "W", "T", "F", "S"], dow >= 1 && dow <= 6 ? dow - 1 : null);
   if (!slots.length) return none("No periods on your timetable", art);
-  return { value: slots.length, text: `${s(slots.length, "period")} a week`, art, rows: [] };
+  return { value: slots.length, text: "on your timetable", art, rows: [] };
 }
 
 // Homework due in the last seven days and who has handed it in.
@@ -241,7 +243,7 @@ export function handedIn(list) {
   const late = sum(list, (h) => h.late);
   return {
     value: `${done + late} of ${total}`,
-    text: "handed in, due this week",
+    text: "this week",
     art: split([[done, "good"], [late, "mid"], [total - done - late, "soft"]]),
     rows: list.filter((h) => h.total).slice(0, 3).map((h) => ({ key: h.id, label: `${h.label} · ${h.klass}`, value: `${h.done + h.late}/${h.total}`, share: (h.done + h.late) / h.total, tone: "good" })),
   };
@@ -253,7 +255,7 @@ export function syllabusDone(rows, label) {
   if (!units) return none("No syllabus posted yet");
   const share = sum(rows, (r) => r.done) / units;
   const list = rows.map((r) => ({ key: `${r.class}|${r.section ?? ""}|${r.subject}`, label: `${r.subject} · ${label(r.class, r.section)}`, done: Number(r.done), units: Number(r.units) })).sort((a, b) => a.done / a.units - b.done / b.units);
-  return { value: pct(share, 1), text: "of the syllabus done", art: ring(share, "good"), rows: list.slice(0, 3).map((r) => ({ key: r.key, label: r.label, value: `${r.done}/${r.units}`, share: r.done / r.units })) };
+  return { value: pct(share, 1), text: "of all units", art: ring(share, "good"), rows: list.slice(0, 3).map((r) => ({ key: r.key, label: r.label, value: `${r.done}/${r.units}`, share: r.done / r.units })) };
 }
 
 // Awards, newest first. names: for staff, whose they are
@@ -264,7 +266,7 @@ export function awards(rows, names = null) {
   const kinds = groupSum(list, (r) => r.category);
   return {
     value: list.length,
-    text: `${s(list.length, "award")} this session`,
+    text: "this session",
     art: split(kinds.map(([k, n]) => [n, AWARD_TONE[k] ?? "low"])),
     rows: list.slice(0, 3).map((r) => ({ key: r.id, label: names ? `${names.get(r.student_id)}: ${r.title}` : r.title, value: dayMonth(r.won_on), student: names ? r.student_id : undefined, tone: AWARD_TONE[r.category] ?? "low" })),
   };

@@ -62,17 +62,11 @@ class Child {
   String? get schoolPhone => (school['phone'] as String?)?.trim().isEmpty ?? true ? null : (school['phone'] as String).trim();
 }
 
-List<String> linkedChildIds(List<DbRow> profile) => {
-  for (final row in profile)
-    for (final child in row['children'] as List)
-      child['id'] as String,
-}.toList();
-
 Future<List<Child>> _parentFamily() async {
   // Scope both reads to this session's linked children. Asking PostgREST for
   // the entire student list used to evaluate access for every pupil.
-  final profile = await db.rpc('my_guardian_profile').select('children');
-  final ids = linkedChildIds(profile);
+  // Those who have left are among them: their parents still see records and dues.
+  final ids = List<String>.from(await db.rpc('my_child_ids') as List);
   if (ids.isEmpty) return [];
   final kids = await db
       .from('students')

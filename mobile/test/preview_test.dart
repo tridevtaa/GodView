@@ -415,7 +415,7 @@ void main() {
     await t.drag(find.text('Collected today'), const Offset(0, -500));
     await t.pump(const Duration(seconds: 2));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-bottom.png'));
-    await tapMid(t, find.text('in the last 7 days'), tap: false);
+    await tapMid(t, find.textContaining('in 7 days').first, tap: false);
     await t.pump(const Duration(seconds: 2));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-fees.png'));
     await tapMid(t, find.text('Customise Home'));
@@ -504,7 +504,7 @@ void main() {
       ..classTeacherOf = [{'class': '4', 'section': 'A'}]
       ..inboxCount = 1;
     await shot(t, AppScope(state: app, child: const Shell()), 'home-teacher');
-    await t.scrollUntilVisible(find.text('Latest notices'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
+    await t.scrollUntilVisible(find.text('Notices'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
     await t.drag(find.byType(RefreshIndicator).first, const Offset(0, -260));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-teacher-bottom.png'));
@@ -870,9 +870,9 @@ void main() {
       Fact.none('No holidays coming up'), Fact.none('No one absent today', [], DoneArt()), Fact.none('No awards yet'), Fact.none('No periods today'),
     ];
     await shot(t, Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [
-      for (final f in none) FactCard(f, onTap: () {}),
-      const Row(children: [Expanded(child: SmallCard(child: FactCard(Fact.none('No notices yet')))), SizedBox(width: 12), Expanded(child: SmallCard(child: FactCard(Fact.none('No approvals waiting', [], DoneArt()))))]),
-      const Row(children: [Expanded(child: SmallCard(child: FactCard(Fact.none('No birthdays in the next 7 days')))), SizedBox(width: 12), Expanded(child: SmallCard(child: FactCard(Fact.none('Class seats aren’t set yet'))))]),
+      for (final (i, f) in none.indexed) CardName(const ['birthdays', 'payments', 'funnel', 'followups', 'marks', 'hw', 'fleet', 'visitors', 'holiday', 'absent-today', 'awards', 'periods'][i], const ['Birthdays', 'Payments today', 'Admissions', 'Callbacks', 'Results pending', 'Homework due tomorrow', 'Transport health', 'Visitors', 'Next holiday', 'Absent today', 'Awards', 'Today’s periods'][i], child: FactCard(f, onTap: () {})),
+      const Row(children: [Expanded(child: SmallCard(child: CardName('notices', 'Notices', child: FactCard(Fact.none('No notices yet'))))), SizedBox(width: 12), Expanded(child: SmallCard(child: CardName('approvals', 'Pending approvals', child: FactCard(Fact.none('No approvals waiting', [], DoneArt())))))]),
+      const Row(children: [Expanded(child: SmallCard(child: CardName('birthdays', 'Birthdays', child: FactCard(Fact.none('No birthdays in the next 7 days'))))), SizedBox(width: 12), Expanded(child: SmallCard(child: CardName('seats', 'Seats open', child: FactCard(Fact.none('Class seats aren’t set yet')))))]),
     ])), 'empty-cards', size: const Size(390, 1840));
     for (final (i, words) in const ['No conversations yet. Parents and staff write to each other here.', 'No homework yet. Homework from the teachers shows up here as soon as it’s given.', 'Import your students first; results are kept per session.'].indexed) {
       await shot(t, Scaffold(appBar: AppBar(title: const Text('Messages')), body: ListView(children: [EmptyNote(words)])), 'empty-screen-$i');
@@ -899,12 +899,12 @@ void main() {
         body: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
-            BirthdaysTile(app: today),
-            BirthdaysTile(app: born([0, 0, 0, 0, 2])),
-            BirthdaysTile(app: born([2, 4])),
-            BirthdaysTile(app: born([])),
-            staff,
-            SmallCard(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: BirthdaysTile(app: today)), const SizedBox(width: 12), Expanded(child: StaffTodayTile(app: today))])),
+            CardName('birthdays', 'Birthdays', child: BirthdaysTile(app: today)),
+            CardName('birthdays', 'Birthdays', child: BirthdaysTile(app: born([0, 0, 0, 0, 2]))),
+            CardName('birthdays', 'Birthdays', child: BirthdaysTile(app: born([2, 4]))),
+            CardName('birthdays', 'Birthdays', child: BirthdaysTile(app: born([]))),
+            CardName('staff', 'Staff today', child: staff),
+            SmallCard(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: CardName('birthdays', 'Birthdays', child: BirthdaysTile(app: today))), const SizedBox(width: 12), Expanded(child: CardName('staff', 'Staff today', child: StaffTodayTile(app: today)))])),
           ]),
         ),
       ),

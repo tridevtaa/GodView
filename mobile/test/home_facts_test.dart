@@ -10,7 +10,7 @@ void main() {
   test('Fees by how long they have waited', () {
     final x = feeAgeing(const [(due: 100, since: '2026-12-10'), (due: 200, since: '2026-11-10'), (due: 300, since: '2026-10-01'), (due: 400, since: '2026-06-01'), (due: 9, since: null)], DateTime(2026, 12, 22), money);
     expect(x.value, '₹900');
-    expect(lines(x), ['30 to 60 days|₹200', '60 to 90 days|₹300', 'Over 90 days|₹400']);
+    expect(lines(x), ['30-60 days|₹200', '60-90 days|₹300', '90+ days|₹400']);
     expect(feeAgeing(const [], DateTime(2026, 12, 22), money).value, isNull);
   });
 
@@ -21,7 +21,7 @@ void main() {
       {'id': 3, 'stage': 'enquiry', 'name': 'Z', 'follow_up': '2026-12-23'},
       {'id': 4, 'stage': 'lost', 'name': 'L', 'follow_up': '2026-12-01'},
     ];
-    expect(lines(funnel(rows)), ['Still enquiring|2', 'Registered|1', 'Admitted|0']);
+    expect(lines(funnel(rows)), ['Enquired|2', 'Registered|1', 'Admitted|0']);
     final due = callbacks(rows, '2026-12-22');
     expect(due.value, '2');
     expect([for (final r in due.rows) (r.label, r.phone)], [('Y', null), ('X', '98')]);
@@ -53,7 +53,7 @@ void main() {
   test('Class fees and latest payments', () {
     final x = classFees([{'class': '4', 'billed': 100, 'collected': 90}, {'class': '5', 'billed': 100, 'collected': 20}, {'class': '6', 'billed': 0, 'collected': 0}], (c) => 'Grade $c');
     expect('${x.value} ${x.text}', '20% collected in Grade 5, the lowest class');
-    expect(latestPayments([{'id': 1, 'amount': 5, 'student': {'name': 'Asha'}}], money).text, 'from Asha, the latest payment');
+    expect(latestPayments([{'id': 1, 'amount': 5, 'student': {'name': 'Asha'}}], money).text, 'from Asha');
   });
 
   test('Parent cards', () {
@@ -90,6 +90,6 @@ void main() {
     expect((gone.art as RingArt).share, 0.5);
     expect(lines(paidToday([('UPI', 300), ('Cash', 100)], money)), ['Cash|₹100']);
     expect((staffIn(2, 4).art as RingArt).tone, Tone.mid);
-    expect(absentToday({'a': 'absent', 'b': 'present'}, names).text, 'absent of 2 marked today');
+    expect(absentToday({'a': 'absent', 'b': 'present'}, names).text, 'of 2 marked');
   });
 }
