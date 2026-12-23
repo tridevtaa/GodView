@@ -152,7 +152,7 @@ export function AttendanceMock() {
         <div className="lpm-att-head">
           <div>
             <strong>Grade 3 · A</strong>
-            <span>Monday, 19 Oct</span>
+            <span>Monday, 21 Dec</span>
           </div>
           <span className="lpm-pill">38 of 40 present</span>
         </div>
@@ -191,10 +191,10 @@ export function AttendanceMock() {
 }
 
 const PARENT_TILES = [
-  ["rupee", "Fees", "All paid", "t-green"],
+  ["rupee", "Fees", "Pay by UPI", "t-green"],
   ["chart", "Results", "Term 1 · 86%", "t-violet"],
   ["book", "Homework", "2 for tomorrow", "t-amber"],
-  ["exam", "Datesheet", "Maths, 3 Nov", "t-pink"],
+  ["exam", "Datesheet", "Maths, 13 Jan", "t-pink"],
 ];
 
 export function ParentMock() {
@@ -235,7 +235,7 @@ export function ParentMock() {
           <Icon name="notice" size={14} />
         </span>
         <div>
-          <strong>Annual day on 14 Nov</strong>
+          <strong>Annual day on 6 Feb</strong>
           <span>New notice from school</span>
         </div>
       </div>
@@ -268,7 +268,7 @@ function Letterhead() {
 // Stages as in the app: [stage, count, applicants as name, class, note].
 const PIPELINE = [
   ["Enquiry", 24, [["Riya Malik", "Nursery", "Visit on Sat"], ["Ayan Rao", "Grade 1", "Call back"]]],
-  ["Registered", 9, [["Sana Gill", "KG 1", "Test 12 Nov"]]],
+  ["Registered", 9, [["Sana Gill", "KG 1", "Test 9 Jan"]]],
   ["Admitted", 31, [["Dev Saini", "Grade 2", "Starts 1 Apr"]]],
 ];
 
@@ -327,7 +327,7 @@ export function CertificateMock() {
         <Letterhead />
         <div className="lpm-cert-meta">
           <span>No. BF-000124</span>
-          <span>2 November 2026</span>
+          <span>18 December 2026</span>
         </div>
         <strong className="lpm-paper-title">Bona fide certificate</strong>
         <p className="lpm-cert-text">
@@ -349,35 +349,150 @@ export function CertificateMock() {
   );
 }
 
-export function LetterMock() {
+// A fee payment as a parent makes it (UpiPay.jsx), and the office's side.
+export function UpiMock() {
   return (
-    <div className="lpm lpm-letter">
-      <div className="lpm-paper">
-        <Letterhead />
-        <strong className="lpm-paper-title">Winter school timings</strong>
-        <span className="lpm-letter-date">Date: 6 November 2026</span>
-        <p>Dear Parents,</p>
-        <p>From Monday, 16 November:</p>
-        <ul>
-          {["Classes I to V: 8:30 AM to 1:30 PM", "Classes VI to XII: 8:30 AM to 2:30 PM", "Buses leave 30 minutes later"].map(
-            (t, i) => (
-              <li key={t} style={{ "--i": i }}>
-                {t}
-              </li>
-            )
-          )}
-        </ul>
-        <div className="lpm-sign">
-          <span>Mrs. Anita Rao, Principal</span>
-        </div>
+    <div className="lpm lpm-upi">
+      <div className="lpm-phone">
+        <strong className="lpm-upi-title">Pay fees by UPI</strong>
+        {[
+          ["Amount", rupees(7200), "Copy amount"],
+          ["UPI ID", "foxhigh@bank", "Copy UPI ID"],
+        ].map(([label, value, action], i) => (
+          <div key={label} className="lpm-upi-row" style={{ "--i": i }}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+            <em>
+              <Icon name="copy" size={13} /> {action}
+            </em>
+          </div>
+        ))}
+        <span className="lpm-upi-paid">
+          <Icon name="check" size={15} /> I’ve paid
+        </span>
       </div>
-      <div className="lpm-float lpm-letter-float">
-        <span className="lpm-float-icon">
-          <Icon name="notice" size={14} />
+      <div className="lpm-float lpm-upi-float">
+        <span className="lpm-float-icon lpm-ok">
+          <Icon name="rupee" size={14} />
         </span>
         <div>
-          <strong>On the noticeboard</strong>
-          <span>Sent to parents and staff</span>
+          <strong>Ishita’s fee, {rupees(7200)}</strong>
+          <span>UTR ending 8812</span>
+        </div>
+        <b className="lpm-btn">Confirm</b>
+      </div>
+    </div>
+  );
+}
+
+// Two rings with a figure inside: [label, percent, note].
+function Rings({ rings }) {
+  return (
+    <div className="lpm-rings">
+      {rings.map(([label, pct, note]) => (
+        <div key={label}>
+          <strong>{label}</strong>
+          <span className="lpm-donut" style={{ "--p": pct }}>
+            <b>{pct}%</b>
+          </span>
+          <em>{note}</em>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// The phone app's Home: the school's film, the main card in its colour.
+export function AppMock() {
+  return (
+    <div className="lpm lpm-app-home">
+      <div className="lpm-phone">
+        <div className="lpm-film">
+          <img src="/landing/school.jpg" alt="" loading="lazy" />
+          <span>
+            <Crest /> Fox High School
+          </span>
+        </div>
+        <div className="lpm-main">
+          <span className="lpm-main-top">
+            Good morning, Asha <em>Mon, 21 Dec</em>
+          </span>
+          <span>Collected today</span>
+          <strong>{rupees(48200)}</strong>
+          <div>
+            {[
+              ["Due now", "₹4.8 L"],
+              ["Overdue", "12"],
+              ["Students", "638"],
+            ].map(([label, value]) => (
+              <span key={label}>
+                {label}
+                <b>{value}</b>
+              </span>
+            ))}
+          </div>
+        </div>
+        <Rings rings={[["Fees", 78, "₹1.4 Cr collected"], ["Results", 92, "Half yearly entered"]]} />
+        <div className="lpm-ptabs">
+          {["home", "scholar", "rupee", "plane", "grid"].map((n, i) => (
+            <Icon key={n} name={n} size={18} className={i === 0 ? "is-on" : ""} />
+          ))}
+        </div>
+      </div>
+      <div className="lpm-float lpm-widget">
+        <span className="lpm-donut" style={{ "--p": 96 }}>
+          <b>96%</b>
+        </span>
+        <div>
+          <strong>Present today</strong>
+          <span>On your home screen</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Staff in today: [initials, name, designation, time, late, tint].
+const STAFF_IN = [
+  ["NK", "Neha Kapoor", "Class teacher, 3 A", "7:52 am", false, "#dbeafe"],
+  ["RS", "Ritu Saini", "Maths", "7:58 am", false, "#fce7f3"],
+  ["VT", "Vivek Tyagi", "Science", "8:24 am", true, "#fef3c7"],
+  ["PG", "Pooja Gill", "Accountant", "8:01 am", false, "#dcfce7"],
+];
+
+export function CheckinMock() {
+  return (
+    <div className="lpm lpm-att lpm-checkin">
+      <div className="lpm-card">
+        <div className="lpm-att-head">
+          <div>
+            <strong>Staff today</strong>
+            <span>Monday, 21 Dec</span>
+          </div>
+          <span className="lpm-pill">38 of 42 in</span>
+        </div>
+        <ol className="lpm-register">
+          {STAFF_IN.map(([ini, name, job, at, late, tint], i) => (
+            <li key={name} style={{ "--i": i }}>
+              <span className="lpm-ini" style={{ background: tint }}>
+                {ini}
+              </span>
+              <span className="lpm-reg-name">
+                {name}
+                <small>{job}</small>
+              </span>
+              <span className={`lpm-in${late ? " is-late" : ""}`}>{late ? `Late · ${at}` : at}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div className="lpm-float lpm-checkin-float">
+        <span className="lpm-float-icon lpm-ok">
+          <Icon name="pin" size={14} />
+        </span>
+        <div>
+          <strong>You’re at school</strong>
+          <span>Checked in at 7:52 am</span>
         </div>
       </div>
     </div>
@@ -437,21 +552,7 @@ function CountUp({ to, delay = 900, ms = 1600 }) {
   return rupees(n);
 }
 
-const HOME_TABS = ["Home", "Students", "Fees", "Academics", "Planner", "Staff", "Transport"];
-const HOME_QUICK = [
-  ["scholar", "Add student", "#eef0ff", "#4c5af0"],
-  ["newAdmission", "New enquiry", "#e0f2fe", "#0369a1"],
-  ["rupee", "Collect fee", "#fef3c7", "#b45309"],
-  ["notice", "Post notice", "#ffedd5", "#c2410c"],
-  ["users", "Message parents", "#ede9fe", "#6d28d9"],
-  ["calendar", "Add to calendar", "#f3e8ff", "#7e22ce"],
-];
-const HOME_TILES = [
-  ["pink", "96%", "Present today", "612 of 638 students"],
-  ["blue", "24", "Enquiries", "5 to call back today"],
-  ["amber", "2", "Notices", "Winter school timings"],
-  ["violet", "28 Nov", "Annual day", "In 19 days"],
-];
+const HOME_TABS = ["Home", "Students", "Office", "Fees", "Academics", "Planner", "Staff", "Transport"];
 
 // The staff Home screen, drawn at 1120px wide and scaled by the page.
 export function HomeMock() {
@@ -479,59 +580,51 @@ export function HomeMock() {
         </span>
       </div>
       <div className="lph-body">
-        <span className="lph-date">Monday, 9 November</span>
-        <strong className="lph-hello">Good morning, Asha</strong>
-        <div className="lph-card">
-          <svg className="lph-chart" viewBox="0 0 460 190" aria-hidden="true">
-            <text x="0" y="24">₹10 L</text>
-            <text x="8" y="92">₹5 L</text>
-            <path className="lph-grid" d="M44 20H430M44 88H430" />
-            <path className="lph-axis" d="M44 156H430" />
-            <path className="lph-last" d="M48 154 C 140 140, 240 104, 420 34" />
-            <text className="lph-tag" x="428" y="38">Oct</text>
-            <path className="lph-area" d="M48 154 C 80 140, 110 126, 150 112 L150 156 L48 156 Z" />
-            <path className="lph-now" d="M48 154 C 80 140, 110 126, 150 112" />
-            <circle className="lph-pt" cx="150" cy="112" r="5" />
-            <text className="lph-tag lph-tag-now" x="162" y="108">Nov so far</text>
-            <text x="44" y="182">1 Nov</text>
-            <text x="214" y="182">15 Nov</text>
-            <text x="388" y="182">30 Nov</text>
-          </svg>
-          <div className="lph-figs">
-            <div>
-              <span>Fees pending</span>
-              <strong>₹4.8 L</strong>
-              <em className="lph-red">12 students overdue</em>
-            </div>
-            <div>
-              <span>Collected this month</span>
-              <strong>
-                <CountUp to={642000} />
-              </strong>
-              <em className="lph-green">↑ {rupees(120500)} more than this time last month</em>
-            </div>
-            <span className="lph-view">
-              View fees <Icon name="arrowRight" size={14} />
-            </span>
+        <div className="lph-film">
+          <img src="/landing/school.jpg" alt="" />
+        </div>
+        <div className="lph-main">
+          <span className="lph-main-top">
+            Good morning, Asha <em>Mon, 21 Dec</em>
+          </span>
+          <span>Collected today</span>
+          <strong>
+            <CountUp to={48200} />
+          </strong>
+          <div className="lph-main-tiles">
+            {[
+              ["Due now", "₹4.8 L"],
+              ["Overdue", "12"],
+              ["Students", "638"],
+            ].map(([label, value]) => (
+              <span key={label}>
+                {label}
+                <b>{value}</b>
+              </span>
+            ))}
           </div>
         </div>
-        <div className="lph-quick">
-          {HOME_QUICK.map(([icon, label, bg, fg], i) => (
-            <span key={label} style={{ "--i": i }}>
-              <i style={{ background: bg, color: fg }}>
-                <Icon name={icon} size={15} />
-              </i>
-              {label}
-            </span>
-          ))}
+        <div className="lph-card">
+          <Rings rings={[["Fees", 78, "₹1.4 Cr collected"], ["Results", 92, "Half yearly entered"]]} />
         </div>
-        <div className="lph-tiles">
-          {HOME_TILES.map(([tone, big, label, note], i) => (
-            <div key={label} className={`lph-tile lph-${tone}`} style={{ "--i": i }}>
-              <strong>{big}</strong>
-              <span>{label}</span>
-              <em>{note}</em>
-            </div>
+        <div className="lph-card lph-day">
+          <strong>Attendance</strong>
+          <b>96%</b>
+          <span>612 of 638 students present</span>
+          <span className="lpm-meter">
+            <i style={{ "--w": "96%" }} />
+          </span>
+        </div>
+        <div className="lph-card lph-day">
+          <strong>Coming up</strong>
+          {[
+            ["25 Dec", "Winter break"],
+            ["9 Jan", "Parent-teacher meeting"],
+            ["6 Feb", "Annual day"],
+          ].map(([d, t]) => (
+            <span key={d} className="lph-date">
+              <em>{d}</em> {t}
+            </span>
           ))}
         </div>
       </div>

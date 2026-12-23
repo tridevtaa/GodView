@@ -5,14 +5,16 @@ import { LogoMark } from "./Logo.jsx";
 import Icon from "./Icon.jsx";
 import {
   AdmissionsMock,
+  AppMock,
   AttendanceMock,
   CertificateMock,
+  CheckinMock,
   FeeMock,
   GoddessMock,
   HomeMock,
-  LetterMock,
   MapMock,
   ParentMock,
+  UpiMock,
 } from "./LandingMocks.jsx";
 import { parentLoginLive } from "../pwa/install.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
@@ -30,34 +32,34 @@ import "./landing.css";
 // every other picture is a drawn product preview (LandingMocks.jsx).
 
 const MARQUEE = [
-  "Admissions", "Certificates", "Letterhead notices", "Attendance", "Parent app", "Homework",
-  "Datesheet and syllabus", "Timetable", "Calendar", "Noticeboard", "Fee structure", "Printed receipts",
-  "Fee reports", "Bulk messages", "Student map", "Buses and routes", "Exam results", "Student documents",
-  "Excel import", "Goddess AI assistant", "Owner · Admin · Principal · Teacher", "Data in India",
+  "Android app", "Fees by UPI", "Printed receipts", "Fee reports", "Attendance", "Staff check-in",
+  "Parent app", "Homework", "Exam results", "Datesheet and syllabus", "Timetable", "Calendar",
+  "Admissions", "Visitor register", "Certificates", "Letterhead notices", "Bulk messages", "Student map",
+  "Buses and routes", "Student documents", "Home screen widgets", "Excel import", "Goddess AI assistant", "Data in India",
 ];
 
 // What's new: pinned on computers, the picture changing as each one scrolls past.
 const NEW = [
   {
-    mock: AdmissionsMock,
-    kicker: "Admissions",
-    title: "From first enquiry to first day.",
-    body: "Note every enquiry, register with a fee and a printed receipt, then admit in one step. Their details and documents carry over, so nothing is typed twice.",
-    points: ["An optional test or interview step", "Seats per class, with a warning when full", "Registration fee kept apart or counted towards fees"],
+    mock: AppMock,
+    kicker: "Android app",
+    title: "A new app, in your school’s colours.",
+    body: "Open it and the day is there: what came in, who is present, what needs you. Staff and parents use the same app, and each sees their own Home.",
+    points: ["Your school’s name, logo and colour", "Choose and arrange the cards on Home", "Widgets for your phone’s home screen"],
   },
   {
-    mock: CertificateMock,
-    kicker: "Certificates",
-    title: "Certificates in a few clicks.",
-    body: "Bona fide, leaving (SLC), no dues, character, fee paid and date of birth, filled in from the student’s record and printed on your letterhead.",
-    points: ["Serial numbers kept in a register", "No dues refused while fees are due", "A second SLC is marked duplicate"],
+    mock: UpiMock,
+    kicker: "Fees by UPI",
+    title: "Fees, straight to your bank.",
+    body: "Parents pay your school’s own UPI ID from any UPI app and send the payment’s reference number. Your office checks it and confirms, and the receipt is made.",
+    points: ["No payment gateway in between", "Parents see when it’s confirmed", "Nothing is marked paid until your office confirms"],
   },
   {
-    mock: LetterMock,
-    kicker: "Letters",
-    title: "Notices on your letterhead.",
-    body: "Write a notice and Godview sets it as a letter with your school’s name and logo, a greeting and a signature. Families see the letter itself, next to news and achievements.",
-    points: ["For parents, staff or both", "Ready to print", "Owners and admins only"],
+    mock: CheckinMock,
+    kicker: "Staff check-in",
+    title: "Know who’s in, without a register.",
+    body: "Staff check in and out on their phone, and only when they are at school. You see who is in, who is late and who hasn’t come yet.",
+    points: ["You set the distance and the late time", "Their exact location is never saved", "Off until the owner turns it on"],
   },
   {
     mock: GoddessMock,
@@ -73,8 +75,8 @@ const BENEFITS = [
   ["upload", "Bring your data in minutes", "Import the student export and the pending dues list from your current system. Classes, parents, photos and balances come across in one go."],
   ["book", "Homework and syllabus", "Teachers set homework for a class or a few students, and keep the syllabus covered for each subject. Parents see both.", "homework"],
   ["exam", "Exams and results", "Set the datesheet for each class, then enter marks or upload a sheet. Totals and percentages are worked out for you.", "results"],
-  ["calendar", "Calendar and notices", "Holidays, exams, events and meetings on one calendar, and a noticeboard with pictures for news and achievements."],
-  ["bell", "On every phone", "Add Godview to the home screen like an app. Notifications bring messages, absences, homework and fee reminders."],
+  ["calendar", "Calendar and notices", "Holidays, exams and meetings on one calendar. Notices go out with pictures, or as a letter on your letterhead."],
+  ["bell", "On every phone", "An Android app on Google Play, and on iPhone, Godview added to the home screen. Notifications bring messages, absences and homework."],
 ];
 
 const SPOTLIGHTS = [
@@ -92,15 +94,31 @@ const SPOTLIGHTS = [
     kicker: "Parent app",
     title: "Parents in the loop, without the calls.",
     body: "Parents log in with the mobile number the school has on record. Each child has their own home with attendance, fees, results, homework, the datesheet and a chat with the class teacher.",
-    points: ["One conversation per child with the school", "Notices and the school calendar", "Nothing new for parents to download"],
+    points: ["All their children under one login", "One conversation per child with the school", "In the Android app or on the web"],
   },
   {
     id: "fees",
     mock: FeeMock,
     kicker: "Fees",
     title: "Set your fees once. Dues follow.",
-    body: "Add a fee, choose how often it falls due (monthly, bi-annually, one time or your own months) and fill in an amount for each grade, split by stream for 11th and 12th. One click creates every student’s dues.",
-    points: ["Collected today and the last 7 days at a glance", "Print one-page receipts", "Reminders to parents before and after the due date"],
+    body: "Add a fee, choose when it falls due and fill in an amount for each grade, split by stream for 11th and 12th. One click creates every student’s dues, and new admissions get theirs straight away.",
+    points: ["Concessions and payment plans for each student", "Receipts with a school copy and a parent copy", "Start a new session by raising last year’s fees"],
+  },
+  {
+    id: "admissions",
+    mock: AdmissionsMock,
+    kicker: "Front desk",
+    title: "From first enquiry to first day.",
+    body: "Note every enquiry, register with a fee and a printed receipt, then admit in one step. Their details and documents carry over, so nothing is typed twice.",
+    points: ["Seats per class, with a warning when full", "An optional test or interview step", "A register of the day’s visitors"],
+  },
+  {
+    id: "certificates",
+    mock: CertificateMock,
+    kicker: "Certificates",
+    title: "Certificates in a few clicks.",
+    body: "Bona fide, leaving (SLC), no dues, character, fee paid and date of birth, filled in from the student’s record and printed on your letterhead.",
+    points: ["Serial numbers kept in a register", "No dues refused while fees are due", "A second SLC is marked duplicate"],
   },
   {
     id: "map",
@@ -108,22 +126,26 @@ const SPOTLIGHTS = [
     kicker: "Student map and transport",
     title: "See where your students come from.",
     body: "Every student is placed by their village, with rings at 5, 10 and 15 km around the school. Set up bus routes with their stops in order and see how many children board at each one.",
-    points: ["Click a village to see exactly who lives there", "Buses with their drivers and papers", "Only owners and admins can see it"],
+    points: ["Click a village to see exactly who lives there", "Transport fees set by bus stop", "Buses with their drivers and papers"],
   },
 ];
 
 const ROLES = [
-  ["Owner", "Sets the fee structure, approves staff, assigns classes, edits the school profile and approves exports."],
-  ["Admin", "Runs the office: admissions, students, fees and receipts, certificates, bus routes and the calendar."],
-  ["Principal", "Sees the whole school, from attendance to results, and answers parents’ messages. Looks, never edits."],
-  ["Teacher", "Sees only their classes, without parents’ phone numbers. Takes attendance, sets homework and marks, and messages parents."],
+  ["Owner", "Sees everything, sets the fees and decides what everyone else can open."],
+  ["Admin", "Runs the office: students, fees, admissions, certificates and buses."],
+  ["Principal", "Sees the whole school, posts notices and answers parents."],
+  ["Academic head", "Checks every class’s results."],
+  ["Accountant", "Collects fees, prints receipts and runs the reports."],
+  ["Receptionist", "Handles enquiries, admissions, visitors and certificates."],
+  ["Teacher", "Works with their own classes only, without parents’ phone numbers."],
+  ["Parent", "Sees their own children, and no one else’s."],
 ];
 
 const JOURNEY = [
   ["upload", "Import your students", "Upload the Excel export from your current system.", "import"],
   ["file", "Set your fees", "Add each fee once; dues are created for every student."],
   ["plus", "Invite your staff", "Share your join code; approve each request and pick their classes.", "invite"],
-  ["check", "Bring parents in", "Parents log in with their mobile number. Your school is in their pocket."],
+  ["check", "Bring parents in", "They get the app and log in with their mobile number."],
 ];
 
 const NEXT = [
@@ -136,8 +158,9 @@ const NEXT = [
 const TRUST = [
   ["Data stored in India (Mumbai)", "in-india"],
   ["Encrypted in transit and at rest", "encrypted"],
-  ["Only the last 4 digits of Aadhaar are kept"],
-  ["Home locations seen only by owners and admins"],
+  ["Two-step login for owners"],
+  ["Documents and home locations seen only by staff you allow"],
+  ["Every fee payment and cancellation kept in a log"],
   ["Each school’s data is walled off from every other"],
 ];
 
@@ -394,6 +417,8 @@ const loadVoiceList = () =>
 const THINK_MS = 700;
 
 const SALES_SAY = "Leave your details and our team will call you back.";
+const SALES_CLIP = "sales.mp4"; // her saying it
+const THANKS_CLIP = "sales-thanks.mp4"; // once the form is sent
 const tenDigits = (v) => v.replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10}$)/, "");
 
 
@@ -472,8 +497,7 @@ function GoddessHero({ error, scene }) {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // She says the line (silently: there's no recording of it) while the
-  // form shows.
+  // She says a line silently: there's no recording of it, or it can't play.
   function talkFor(text) {
     const n = seq.current;
     setPhase("talk");
@@ -505,7 +529,8 @@ function GoddessHero({ error, scene }) {
     setAsked(null);
     setReply("");
     setSales({ step: "form" });
-    talkFor(SALES_SAY);
+    setPhase("think");
+    playFilm(SALES_CLIP, seq.current, null, () => talkFor(SALES_SAY));
   }
 
 
@@ -524,7 +549,7 @@ function GoddessHero({ error, scene }) {
     }
     hush();
     setSales({ step: "sent", phone });
-    talkFor("Thank you. We'll call you soon.");
+    playFilm(THANKS_CLIP, seq.current, null, () => talkFor("Thank you. We'll call you soon."));
   }
 
   function ask(item) {
@@ -535,11 +560,16 @@ function GoddessHero({ error, scene }) {
     setAsked(item);
     setReply("");
     setPhase("think");
+    if (!item.clip) return speak(item, n);
+    playFilm(item.clip, n, () => setReply(item.a), () => speak(item, n));
+  }
+
+  // A filmed line, sound and all: started inside the tap, which is what
+  // lets phones play it with sound. Shown once it is moving; if it can't
+  // play, otherwise() takes over.
+  function playFilm(clip, n, onStart, otherwise) {
     const v = film.current;
-    if (!item.clip || !v) return speak(item, n);
-    // Her filmed answer, sound and all: started inside the tap, which is
-    // what lets phones play it with sound. Shown once it is moving; if it
-    // can't play, the recorded voice answers instead.
+    if (!v) return otherwise();
     const end = () => {
       if (n !== seq.current) return;
       clearTimeout(timer.current);
@@ -550,19 +580,19 @@ function GoddessHero({ error, scene }) {
       if (n !== seq.current) return;
       v.onplaying = v.onended = v.onerror = null;
       v.pause();
-      speak(item, n);
+      otherwise();
     };
     v.onplaying = () => {
       if (n !== seq.current) return;
       setFilmOn(true);
-      setReply(item.a);
+      onStart?.();
       setPhase("talk");
       clearTimeout(timer.current);
       timer.current = setTimeout(end, ((Number.isFinite(v.duration) ? v.duration : 10) + 2) * 1000);
     };
     v.onended = end;
     v.onerror = fail;
-    if (!v.src.endsWith(VOICE + item.clip)) v.src = VOICE + item.clip;
+    if (!v.src.endsWith(VOICE + clip)) v.src = VOICE + clip;
     v.muted = false;
     try {
       v.currentTime = 0;
@@ -966,7 +996,7 @@ export default function Landing({ onLogin, onParentLogin, error, busy }) {
         {/* -------------------------------------------------- what's new */}
         <section id="new" className="lp-section lp-new lp-band-cool">
           <div className="lp-wrap">
-            <Head kicker="What’s new" title="The whole office, now in Godview." />
+            <Head kicker="What’s new" title="A new app, and fees by UPI." />
             <div className="lp-new-body">
               <div className="lp-new-steps" ref={steps}>
                 {NEW.map((f, i) => (
@@ -1062,7 +1092,7 @@ export default function Landing({ onLogin, onParentLogin, error, busy }) {
             <Head
               kicker="Roles"
               title="The right access for every person."
-              sub="Access rules are enforced by the database itself, not just hidden buttons."
+              sub="Owners set Off, View or Edit for each area, by role or by person. The database enforces it, not just hidden buttons."
             />
             <div className="lp-roles">
               {ROLES.map(([role, text], i) => (
