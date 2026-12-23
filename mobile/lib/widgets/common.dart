@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../data/empty_pics.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
@@ -145,7 +146,7 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-        child: Text(text.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.8, color: C.text3)),
+        child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: -0.1, color: C.text2)),
       );
 }
 
@@ -214,14 +215,99 @@ class Pill extends StatelessWidget {
   );
 }
 
-// Gentle text for an empty or not-yet-set-up screen.
+// An empty or not-yet-set-up screen: a picture of what will be here, the
+// first sentence large, and the rest below it.
 class EmptyNote extends StatelessWidget {
   const EmptyNote(this.text, {super.key});
   final String text;
 
   @override
+  Widget build(BuildContext context) {
+    final cut = text.indexOf(RegExp(r'[.;] '));
+    final title = cut < 0 ? text.replaceFirst(RegExp(r'\.$'), '') : text.substring(0, cut);
+    var more = cut < 0 ? '' : text.substring(cut + 2);
+    if (more.isNotEmpty) more = more[0].toUpperCase() + more.substring(1);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 44, 28, 36),
+      child: Column(children: [
+        RingedPic(emptyPic(title), size: 104),
+        const SizedBox(height: 26),
+        Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: C.text)),
+        if (more.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: Text(more, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, height: 1.45, color: C.text3)),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+// What a step of a form is about, at its top: large words, and a picture.
+class FormLead extends StatelessWidget {
+  const FormLead(this.title, this.pic, {super.key});
+  final String title, pic;
+
+  @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Text(text, style: const TextStyle(color: C.text3, height: 1.4)),
+    padding: const EdgeInsets.only(top: 8, bottom: 26, right: 14),
+    child: Row(children: [
+      Expanded(
+        child: Semantics(header: true, child: Text(title, style: const TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.9, color: C.text))),
+      ),
+      const SizedBox(width: 20),
+      RingedPic(pic, size: 64),
+    ]),
   );
+}
+
+// A 3D icon with the sign-up badge's fine rings spreading out behind it.
+// done: nothing left to do, so it wears a green tick.
+class RingedPic extends StatelessWidget {
+  const RingedPic(this.name, {super.key, this.size = 58, this.done = false});
+  final String name;
+  final double size;
+  final bool done;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(
+      painter: _PicRings(C.brand),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Pic(name, size: size),
+        if (done)
+          Positioned(
+            right: -5,
+            bottom: -4,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+              child: Pic('check-mark', size: size * 0.36),
+            ),
+          ),
+      ]),
+    ),
+  );
+}
+
+class _PicRings extends CustomPainter {
+  const _PicRings(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = size.width > 80 ? 4 : 9; // fewer round a large one, clear of the words
+    for (var i = 0; i < n; i++) {
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = color.withValues(alpha: 0.2 * (1 - i / n));
+      canvas.drawCircle(size.center(Offset.zero), size.width * (0.62 + i * 0.12), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PicRings old) => old.color != color;
 }

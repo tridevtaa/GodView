@@ -276,12 +276,17 @@ class _EditProfileState extends State<_EditProfile> {
         if (!popped && !busy && step > 0) setState(() => step--);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(['Your details', 'ID and emergency', widget.app.role == 'teacher' ? 'Teaching' : 'Qualification'][step])),
+        appBar: AppBar(title: const Text('Edit profile')),
         body: ListView(padding: const EdgeInsets.all(20), children: [
           if (steps > 1) ...[
             ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: (step + 1) / steps, minHeight: 4, color: C.brand, backgroundColor: C.brandSoft)),
             const SizedBox(height: 22),
           ],
+          switch (step) {
+            0 => const FormLead('Your details', 'pencil'),
+            1 => const FormLead('ID and emergency', 'id-card'),
+            _ => FormLead(widget.app.role == 'teacher' ? 'What you teach' : 'Qualification', widget.app.role == 'teacher' ? 'teacher' : 'certificate'),
+          },
           if (step == 0) ...[
             _field('name', 'Full name'),
             _field('designation', 'Job title', max: 80),

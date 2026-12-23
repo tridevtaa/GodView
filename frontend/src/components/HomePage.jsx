@@ -13,7 +13,7 @@ import { NotifyPrompt } from "./Notify.jsx";
 import { classText } from "./PersonCard.jsx";
 import { useHomeDetails } from "./HomeDetails.jsx";
 import { DONE, bars, homeworkDue, missing, none, papersPending, ring, split } from "../data/homeFacts.js";
-import FactCard from "./FactCard.jsx";
+import FactCard, { EmptyPic } from "./FactCard.jsx";
 import CustomiseHome from "./CustomiseHome.jsx";
 import { useHomeLayout } from "./HomeWidgets.jsx";
 import { fillRows } from "../data/homeOrder.js";
@@ -604,6 +604,7 @@ function AttendanceToday({ today }) {
   ].filter((p) => p[1] > 0);
   const done = rows.filter((r) => Number(r.unmarked) === 0).length;
   const all = done === rows.length;
+  if (!marked && !rows.length) return <div className="hc-empty">Attendance not marked yet<EmptyPic name="attendance" /></div>;
   return (
     <div className="hc-att">
       <div className="hc-att-top">

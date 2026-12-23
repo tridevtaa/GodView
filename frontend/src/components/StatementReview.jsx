@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { confirmUpiClaim, statementRecords } from "../data/api.js";
 import { readStatement, reconcile } from "../data/statement.js";
 import { rupees } from "../data/money.js";
+import { picUrl } from "../data/icons.js";
 import { useAuth } from "./AuthGate.jsx";
+import { EmptyPic } from "./FactCard.jsx";
 
 const filters = { review: "Needs review", matched: "Matched", recorded: "Already recorded" };
 
@@ -88,40 +90,47 @@ export default function StatementReview({ school, students, onChanged, onActive 
   }
 
   return <section className="upi-claims statement-review" id="upi-statement">
-    <h2>Match bank statement</h2>
-    <p className="upi-hint">{school.name} · Compare bank credits with parents’ UPI claims. Only reference numbers are sent for lookup. The file stays in this browser. Closing the review clears the file.</p>
-    <div className="statement-tools">
-      <label>Choose CSV or Excel
-        <input type="file" accept=".csv,.xlsx,.xls" disabled={busy} onChange={upload} />
-      </label>
-      {data && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={clear}>Close review</button>}
+    <div className="st-head">
+      <img src={picUrl("magnifier")} alt="" width={44} height={44} />
+      <span>
+        <h2>Match bank statement</h2>
+        <span className="upi-hint">{data ? data.name : "Finds parents’ UPI payments in your bank’s CSV or Excel. Only reference numbers leave this computer."}</span>
+      </span>
+      {data ? (
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={clear}>Close</button>
+      ) : (
+        <label className="btn btn-secondary st-file">
+          {busy ? "Checking…" : "Choose file"}
+          <input type="file" accept=".csv,.xlsx,.xls" disabled={busy} onChange={upload} aria-label="Choose a bank statement, CSV or Excel" />
+        </label>
+      )}
     </div>
-    {busy && <p role="status">Checking payments…</p>}
+    {busy && <p className="sr-only" role="status">Checking payments</p>}
     {error && <p className="notice notice-error" role="alert">{error}</p>}
     {data && <>
-      <p className="upi-hint">{data.name} · Check the statement period, including days without transactions. Dates are read day first or as YYYY-MM-DD.</p>
       <div className="statement-tools">
         <label>From<input type="date" className="input" value={from} onChange={e => setFrom(e.target.value)} /></label>
         <label>To<input type="date" className="input" value={to} onChange={e => setTo(e.target.value)} /></label>
         <label>Find payment<input className="input" type="search" value={search} placeholder="Student, note or UTR" onChange={e => setSearch(e.target.value)} /></label>
       </div>
       {!valid ? <p role="alert">Select a valid date range.</p> : <>
-        <p className="upi-hint">Matches require the same UTR, amount and date. Banks may omit the student note. Verify the credit and student before issuing a receipt.</p>
-        <div className="statement-tools">
+        <p className="upi-hint">Check that the dates cover the whole statement. A match has the same UTR, amount and date; check the student before issuing a receipt.</p>
+        <div className="hw-filter" role="group" aria-label="Show">
           {Object.entries(filters).map(([key, label]) => <button key={key} type="button" aria-pressed={filter === key}
-            className={"btn btn-sm " + (filter === key ? "btn-primary" : "btn-secondary")}
+            className={filter === key ? "is-on" : ""}
             onClick={() => { setFilter(key); setLimit(30); }}>
-            {label} · {results.filter(r => r.kind === key).length}
+            {label} <span>{results.filter(r => r.kind === key).length}</span>
           </button>)}
         </div>
-        {!visible.length && <p className="upi-hint">No payments in this view.</p>}
+        {!visible.length && <div className="st-none">{search ? "No payment matches" : { review: "Nothing to review", matched: "No new matches", recorded: "None recorded yet" }[filter]}<EmptyPic name="rupee" done={filter === "review" && !search} /></div>}
         {visible.slice(0, limit).map(r => {
           const student = r.record?.student;
-          return <article key={r.row ?? r.claim.id}>
+          return <article key={r.row ?? r.claim.id} className="st-row">
             <strong>{student?.name || "Unassigned transaction"} {student?.admission_no && " · " + student.admission_no}</strong>
+            <strong>{r.row ? (r.amount == null ? "Check amount" : rupees(r.amount / 100)) : r.record ? rupees(r.record.amount) : ""}</strong>
             {r.issues.length > 0 && <strong className="statement-issue">{r.issues.join(" · ")}</strong>}
             <div>UTR {r.utrs.join(", ") || "unavailable"} · {r.notes.join(", ") || "No student note"}</div>
-            {r.row && <div>Bank row {r.row} · {r.date || "Unknown date"} · {r.amount == null ? "Check amount" : rupees(r.amount / 100)}</div>}
+            {r.row && <div>Bank row {r.row} · {r.date || "Unknown date"}</div>}
             {r.record && <div>{r.claim ? "Claim" : "Receipt"} · {r.record.paid_on} · {rupees(r.record.amount)}</div>}
             {r.suggestion && r.suggestion.id !== r.record?.student_id && <div>Note points to {r.suggestion.name} · {r.suggestion.admission_no}</div>}
             {r.kind === "matched" && <button type="button" disabled={busy} className="btn btn-primary btn-sm" onClick={() => confirm(r.claim)}>Confirm and issue receipt</button>}

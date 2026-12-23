@@ -195,12 +195,17 @@ class _TwoStepState extends State<TwoStep> {
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: C.border),
                 ),
-                child: QrImageView(
-                  data: uri!,
-                  size: 176,
-                  padding: EdgeInsets.zero,
-                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: C.text),
-                  dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: C.text),
+                // The fixed box matters: the page measures its content first, which the
+                // code can't answer for itself, and the whole screen failed to draw.
+                child: SizedBox.square(
+                  dimension: 176,
+                  child: QrImageView(
+                    data: uri!,
+                    size: 176,
+                    padding: EdgeInsets.zero,
+                    eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: C.text),
+                    dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: C.text),
+                  ),
                 ),
               ),
             ),

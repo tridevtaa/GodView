@@ -157,23 +157,6 @@ class _FeesScreenState extends State<FeesScreen> {
                         child: ErrorNote(error, onRetry: () => _load(app)),
                       ),
                     ),
-                  if (app.collectsFees && (app.role == 'owner' || app.role == 'admin'))
-                    SliverToBoxAdapter(
-                      child: ListTile(
-                        leading: const Icon(Icons.account_balance_outlined),
-                        title: const Text('Match bank statement'),
-                        subtitle: const Text('Upload CSV or Excel in GodView on the web'),
-                        trailing: const Icon(Icons.open_in_new),
-                        onTap: () async {
-                          try {
-                            if (await launchUrl(Uri.https('godview.in', '/').replace(fragment: 'upi-statement'), mode: LaunchMode.externalApplication)) return;
-                          } on PlatformException {
-                            // Offer the same path when the browser is unavailable.
-                          }
-                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Open Fees on godview.in to match a statement.')));
-                        },
-                      ),
-                    ),
                   if (app.collectsFees)
                     SliverToBoxAdapter(
                       child: UpiClaims(
@@ -230,6 +213,35 @@ class _FeesScreenState extends State<FeesScreen> {
                       ),
                     ),
                   ),
+                  if (app.collectsFees && (app.role == 'owner' || app.role == 'admin'))
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                        child: Tile(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                          onTap: () async {
+                            try {
+                              if (await launchUrl(Uri.https('godview.in', '/').replace(fragment: 'upi-statement'), mode: LaunchMode.externalApplication)) return;
+                            } on PlatformException {
+                              // Offer the same path when the browser is unavailable.
+                            }
+                            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Open Fees on godview.in to match a statement.')));
+                          },
+                          child: const Row(children: [
+                            Pic('magnifier', size: 38),
+                            SizedBox(width: 14),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('Match bank statement', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                                SizedBox(height: 2),
+                                Text('Opens godview.in', style: TextStyle(fontSize: 13, color: C.text3)),
+                              ]),
+                            ),
+                            Icon(Icons.open_in_new_rounded, size: 20, color: C.text3),
+                          ]),
+                        ),
+                      ),
+                    ),
                   SliverPersistentHeader(
                     pinned: true,
                     delegate: PinnedChips(

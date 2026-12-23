@@ -18,8 +18,10 @@ import './pwa/compactBars.js'
 import './pwa/slideTabs.js'
 import { reloadForNewRelease } from './pwa/release.js'
 import { installHaptics } from './pwa/haptics.js'
+import { installDatePicker } from './pwa/datePicker.js'
 
 installHaptics()
+installDatePicker()
 
 // Tidy the address after an update (pwa/update.js adds ?release= to skip caches).
 if (new URLSearchParams(window.location.search).has('release')) {

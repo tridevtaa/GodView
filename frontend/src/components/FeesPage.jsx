@@ -380,10 +380,6 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
 
       {error && <p className="notice notice-error">{error}</p>}
 
-      {confirmsUpi && (isOwner || role === "admin") && (
-        <StatementReview key={school.id} onActive={setReviewingStatement} school={school} students={students}
-          onChanged={() => { load(); onChanged?.(); }} />
-      )}
       {confirmsUpi && !reviewingStatement && (
         <UpiClaims
           school={school}
@@ -393,6 +389,10 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
             onChanged?.();
           }}
         />
+      )}
+      {confirmsUpi && (isOwner || role === "admin") && (
+        <StatementReview key={school.id} onActive={setReviewingStatement} school={school} students={students}
+          onChanged={() => { load(); onChanged?.(); }} />
       )}
 
       {notSetUp && (
