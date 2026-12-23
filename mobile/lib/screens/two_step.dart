@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api.dart';
 import '../theme.dart';
+import '../widgets/access_panel.dart';
 
 // Two-step login for this session: 'ok', 'code' (they've set it up; this
 // session still needs the code) or 'setup' (an owner or Godview admin who
@@ -86,6 +87,7 @@ class TwoStep extends StatefulWidget {
 }
 
 class _TwoStepState extends State<TwoStep> {
+  final focus = FocusNode();
   final code = TextEditingController();
   String? factorId, secret, uri;
   bool busy = false;
@@ -107,6 +109,7 @@ class _TwoStepState extends State<TwoStep> {
 
   @override
   void dispose() {
+    focus.dispose();
     code.dispose();
     super.dispose();
   }
@@ -130,7 +133,10 @@ class _TwoStepState extends State<TwoStep> {
     }
   }
 
+  bool get ready => !busy && code.text.length == 6 && (!setup || factorId != null);
+
   Future<void> _verify() async {
+    if (!ready) return;
     setState(() {
       busy = true;
       error = '';
@@ -144,10 +150,11 @@ class _TwoStepState extends State<TwoStep> {
       if (id == null) throw 'none';
       await db.auth.mfa.challengeAndVerify(factorId: id, code: code.text);
       await rememberDevice();
-      widget.onDone();
+      if (mounted) widget.onDone();
     } catch (_) {
       if (!mounted) return;
       code.clear();
+      focus.requestFocus();
       setState(() {
         busy = false;
         error = 'That code didn’t work. Use the newest code in the app and try again.';
@@ -158,72 +165,156 @@ class _TwoStepState extends State<TwoStep> {
   @override
   Widget build(BuildContext context) {
     final key = (secret ?? '').replaceAllMapped(RegExp(r'.{4}'), (m) => '${m[0]} ').trim();
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(28, 56, 28, 28), children: [
-          Text(setup ? 'Protect your account' : 'Two-step login', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.4)),
-          const SizedBox(height: 8),
-          Text(
-            setup
-                ? 'Owners sign in with a second step: a code from an authenticator app, like Google Authenticator. Add Godview to the app, then type the code it shows.'
-                : 'Type the 6-digit code from your authenticator app. You only need it once on this phone.',
-            style: const TextStyle(color: C.text3, height: 1.4),
-          ),
-          if (setup) ...[
-            const SizedBox(height: 22),
-            if (uri == null && error.isEmpty) const Text('Getting ready…', style: TextStyle(color: C.text3)),
-            if (uri != null) ...[
-              // Scan with the authenticator on another phone or tablet, or
-              // add it straight to the one on this phone.
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.border)),
-                  child: QrImageView(data: uri!, size: 176, padding: EdgeInsets.zero, eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: C.text), dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: C.text)),
+    return AccessPanel(
+      compact: setup,
+      icon: Icons.lock_outline_rounded,
+      title: setup ? 'Protect your account' : 'Two-step login',
+      detail: setup
+          ? 'Add Godview to your authenticator app, then enter the 6-digit code.'
+          : 'Enter the 6-digit code from your authenticator app.',
+      children: [
+        if (setup) ...[
+          const SizedBox(height: 22),
+          if (uri == null && error.isEmpty) const Text('Getting ready…', style: TextStyle(color: C.text3)),
+          if (uri == null && error.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                setState(() => error = '');
+                _enroll();
+              },
+              child: const Text('Try setup again'),
+            ),
+          if (uri != null) ...[
+            // Scan with the authenticator on another phone or tablet, or
+            // add it straight to the one on this phone.
+            Center(
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: C.border),
+                ),
+                child: QrImageView(
+                  data: uri!,
+                  size: 176,
+                  padding: EdgeInsets.zero,
+                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: C.text),
+                  dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: C.text),
                 ),
               ),
-              const SizedBox(height: 14),
-              OutlinedButton(
-                onPressed: () => launchUrl(Uri.parse(uri!), mode: LaunchMode.externalApplication),
-                child: const Text('Open the authenticator app'),
-              ),
-              const SizedBox(height: 14),
-              const Text('Or enter this key in the app. Added Godview before? Use this new one.', style: TextStyle(fontSize: 13, color: C.text3)),
-              const SizedBox(height: 4),
-              Row(children: [
-                Expanded(child: SelectableText(key, style: const TextStyle(fontFamily: 'Menlo', fontSize: 13, letterSpacing: 0.5))),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: () => launchUrl(Uri.parse(uri!), mode: LaunchMode.externalApplication),
+              child: const Text('Open the authenticator app'),
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'Or enter this key in the app. Added Godview before? Use this new one.',
+              style: TextStyle(fontSize: 13, color: C.text3),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: SelectableText(key, style: const TextStyle(fontFamily: 'Menlo', fontSize: 13, letterSpacing: 0.5)),
+                ),
                 IconButton(
                   tooltip: 'Copy the key',
                   onPressed: () => Clipboard.setData(ClipboardData(text: secret!)),
                   icon: const Icon(Icons.copy_rounded, size: 18),
                 ),
-              ]),
-            ],
+              ],
+            ),
           ],
-          const SizedBox(height: 22),
-          TextField(
-            controller: code,
-            autofocus: !setup,
-            keyboardType: TextInputType.number,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            textAlign: TextAlign.center,
-            maxLength: 6,
-            style: const TextStyle(fontSize: 22, letterSpacing: 6),
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: const InputDecoration(hintText: '123456', counterText: ''),
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => code.text.length == 6 && !busy ? _verify() : null,
+        ],
+        const SizedBox(height: 28),
+        Semantics(
+          label: '6-digit authenticator code',
+          child: ListenableBuilder(
+            listenable: Listenable.merge([focus, code]),
+            builder: (context, _) {
+              final selection = code.selection;
+              final caret = (selection.isValid ? selection.extentOffset : code.text.length).clamp(0, 5);
+              final digits = code.text;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  ExcludeSemantics(
+                    child: Row(
+                      children: [
+                        for (int i = 0; i < 6; i++)
+                          Expanded(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 130),
+                              height: 62,
+                              alignment: Alignment.center,
+                              margin: const EdgeInsets.symmetric(horizontal: 3),
+                              decoration: BoxDecoration(
+                                color: selection.isValid && selection.start <= i && i < selection.end
+                                    ? C.border
+                                    : i < digits.length || focus.hasFocus && i == caret
+                                    ? Colors.white
+                                    : const Color(0xFFF6F6F7),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: error.isNotEmpty
+                                      ? C.danger
+                                      : focus.hasFocus && i == caret
+                                      ? accessInk
+                                      : C.border,
+                                  width: focus.hasFocus && i == caret ? 1.8 : 1,
+                                ),
+                              ),
+                              child: i < digits.length
+                                  ? Text(digits[i], style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w600))
+                                  : Container(
+                                      width: focus.hasFocus && i == caret ? 2 : 7,
+                                      height: focus.hasFocus && i == caret ? 25 : 7,
+                                      decoration: BoxDecoration(
+                                        color: focus.hasFocus && i == caret ? accessInk : const Color(0xFFCFD0D5),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  // A single native field keeps selection, paste and autofill intact.
+                  Positioned.fill(
+                    child: LayoutBuilder(
+                      builder: (context, box) => TextField(
+                        focusNode: focus,
+                        readOnly: busy,
+                        enabled: !setup || factorId != null,
+                        controller: code,
+                        autofocus: !setup,
+                        keyboardType: TextInputType.number,
+                        autofillHints: const [AutofillHints.oneTimeCode],
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                        style: TextStyle(color: Colors.transparent, fontSize: 16, letterSpacing: box.maxWidth / 6 - 10),
+                        showCursor: false,
+                        decoration: null,
+                        textAlignVertical: TextAlignVertical.center,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => setState(() => error = ''),
+                        onSubmitted: (_) => _verify(),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
-          if (error.isNotEmpty) ...[const SizedBox(height: 12), Text(error, style: const TextStyle(color: C.danger, fontSize: 13))],
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: code.text.length == 6 && !busy && (!setup || factorId != null) ? _verify : null,
-            child: Text(busy ? 'Checking…' : setup ? 'Finish setup' : 'Continue'),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: widget.onSignOut, child: const Text('Sign out')),
-        ]),
-      ),
+        ),
+        if (error.isNotEmpty) ...[const SizedBox(height: 12), Text(error, style: const TextStyle(color: C.danger, fontSize: 13))],
+        const SizedBox(height: 18),
+        AccessButton(setup ? 'Finish setup' : 'Verify and sign in', onPressed: ready ? _verify : null, busy: busy),
+        const SizedBox(height: 8),
+        TextButton(onPressed: busy ? null : widget.onSignOut, child: const Text('Sign out')),
+      ],
     );
   }
 }

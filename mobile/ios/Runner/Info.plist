@@ -49,7 +49,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Godview turns what you say to Goddess into text, so she can answer.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Godview uses your photos for notices and students’ papers.</string>
+	<string>Choose a profile photo for your staff request or attach images to notices and student records.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

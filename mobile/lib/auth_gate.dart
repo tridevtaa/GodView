@@ -14,6 +14,7 @@ import 'parent/parent_state.dart';
 import 'push.dart' as push;
 import 'screens/shell.dart';
 import 'screens/two_step.dart';
+import 'screens/staff_signup.dart';
 import 'theme.dart';
 import 'widgets/logo_splash.dart';
 
@@ -59,6 +60,7 @@ class _AuthGateState extends State<AuthGate> {
   }
 
   Future<void> resolve(Session? session) async {
+    if (!mounted) return;
     final u = session?.user;
     if (u == null) {
       current = null;
@@ -72,6 +74,7 @@ class _AuthGateState extends State<AuthGate> {
     // Not when a screen without them shows (welcome, or couldn't check).
     if (current == u.id && status != _Status.signedOut && status != _Status.stuck) return;
     current = u.id;
+    bool stale() => !mounted || current != u.id || db.auth.currentUser?.id != u.id;
     // Parents sign in with a phone number and no email.
     if ((u.email ?? '').isEmpty) {
       return setState(() {
@@ -83,6 +86,7 @@ class _AuthGateState extends State<AuthGate> {
     try {
       // Two-step login: their code, or (owners, Godview admins) set it up.
       final step = await twoStepState().timeout(const Duration(seconds: 10));
+      if (stale()) return;
       if (step != 'ok') {
         return setState(() {
           twoStepMode = step;
@@ -92,8 +96,10 @@ class _AuthGateState extends State<AuthGate> {
       // One quiet retry before asking the person to try again.
       Future<List<Membership>> load() => listMemberships(u.email!).timeout(const Duration(seconds: 10));
       final list = await load().catchError((_) => load());
+      if (stale()) return;
       if (list.isEmpty) return setState(() => status = _Status.denied);
       final chosen = await AppState.chosenSchool();
+      if (stale()) return;
       final m = list.firstWhere((m) => m.school.id == chosen, orElse: () => list.first);
       final state = AppState(user: u, memberships: list, membership: m);
       setState(() {
@@ -102,6 +108,7 @@ class _AuthGateState extends State<AuthGate> {
       });
       state.load();
     } catch (_) {
+      if (stale()) return;
       current = null;
       setState(() => status = _Status.stuck);
     }
@@ -158,10 +165,14 @@ class _AuthGateState extends State<AuthGate> {
       case _Status.checking:
         return const LogoSplash(intro: false, text: 'Checking access…');
       case _Status.denied:
-        return _Message(
-          title: 'No access yet',
-          text: 'This Google account isn’t part of a school on Godview. Ask your school to add you, or send a join request at godview.in.',
-          action: OutlinedButton(onPressed: signOut, child: const Text('Use another account')),
+        return StaffSignup(
+          key: ValueKey(current),
+          user: db.auth.currentUser!,
+          onSignOut: signOut,
+          onRefresh: () {
+            current = null;
+            resolve(db.auth.currentSession);
+          },
         );
       case _Status.parent:
         return ParentScope(state: parent!, child: const ParentShell());
@@ -263,7 +274,7 @@ class _GlassButton extends StatelessWidget {
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               _GoogleG(size: 20),
               SizedBox(width: 12),
-              Text('Staff sign in with Google', style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w600)),
+              Flexible(child: Text('Staff sign in or sign up', textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w600))),
             ]),
           ),
         ),

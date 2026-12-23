@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../supabase.js";
 import { rememberDevice } from "../data/api.js";
 import { LogoMark } from "./Logo.jsx";
+import { ArrowRight, LockSimple } from "@phosphor-icons/react";
 
 // Two-step login, after Google sign-in. "code": they've set it up, so a
 // 6-digit code from their authenticator app. "setup": owners and Godview
@@ -10,8 +11,11 @@ import { LogoMark } from "./Logo.jsx";
 // two-step (aal2), which the database needs once it's set up. The device is
 // remembered, so it isn't asked for the code again.
 export default function TwoStep({ mode, onDone, onSignOut }) {
+  const input = useRef(null);
+  const [attempt, retry] = useState(0);
   const [factor, setFactor] = useState(null); // { id, qr, secret, uri } while setting up
   const [code, setCode] = useState("");
+  const [caret, setCaret] = useState(0);
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,6 +27,7 @@ export default function TwoStep({ mode, onDone, onSignOut }) {
       try {
         // An earlier setup left unfinished would block a new one.
         const { data: list } = await supabase.auth.mfa.listFactors();
+        if (!live) return;
         for (const f of list?.all ?? []) {
           if (f.factor_type === "totp" && f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
         }
@@ -36,10 +41,11 @@ export default function TwoStep({ mode, onDone, onSignOut }) {
     return () => {
       live = false;
     };
-  }, [mode]);
+  }, [mode, attempt]);
 
   async function verify(e) {
     e.preventDefault();
+    if (busy || code.length !== 6 || (setup && !factor)) return;
     setBusy(true);
     setError("");
     try {
@@ -56,23 +62,27 @@ export default function TwoStep({ mode, onDone, onSignOut }) {
     } catch {
       setError("That code didn’t work. Use the newest code in the app and try again.");
       setCode("");
+      setCaret(0);
       setBusy(false);
+      input.current?.focus();
     }
   }
 
   const setup = mode === "setup";
   return (
-    <main data-clarity-mask="True" className="auth-screen">
+    <main data-clarity-mask="True" className="auth-screen verify-screen">
       <div className="auth-card two-step">
-        <div className="auth-brand">
-          <LogoMark size={44} />
-        </div>
-        <h1>{setup ? "Protect your account" : "Two-step login"}</h1>
-        <p className="muted">
-          {setup
-            ? "Owners sign in with a second step: a code from an authenticator app, like Google Authenticator. Add Godview to the app, then type the code it shows."
-            : "Type the 6-digit code from your authenticator app."}
-        </p>
+        <header className="verify-heading">
+          <div className="verify-brand"><LogoMark size={24} />Godview</div>
+          {!setup && (
+            <div className="verify-art" aria-hidden="true">
+              <div><LockSimple size={28} weight="fill" />••••••</div>
+              <img src="/icons/godview/key.webp" alt="" />
+            </div>
+          )}
+          <h1>{setup ? "Protect your account" : "Two-step login"}</h1>
+          <p>{setup ? "Scan this QR code with your authenticator app, then enter the 6-digit code." : "Enter the 6-digit code from your authenticator app."}</p>
+        </header>
         {setup &&
           (factor ? (
             <div className="two-step-qr">
@@ -85,30 +95,45 @@ export default function TwoStep({ mode, onDone, onSignOut }) {
               </p>
             </div>
           ) : (
-            !error && <p className="muted">Getting ready…</p>
+            error ? <button className="link-btn" onClick={() => { setError(""); retry(n => n + 1); }}>Try setup again</button> : <p className="muted">Getting ready…</p>
           ))}
         <form onSubmit={verify} className="two-step-form">
-          <input
-            className="input two-step-code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123456"
-            maxLength={6}
-            value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-            autoFocus={!setup}
-            aria-label="6-digit code"
-          />
-          <label className="two-step-remember">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
-            Remember this device
+          <label className="verify-code">
+            <span className="verify-slots" aria-hidden="true">
+              {Array.from({ length: 6 }, (_, i) => (
+                <span key={i} className={i === caret ? "is-current" : ""}>{code[i]}</span>
+              ))}
+            </span>
+            <input
+              ref={input}
+              aria-label="6-digit authenticator code"
+              onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={code}
+              disabled={setup && !factor}
+              readOnly={busy}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                setCode(digits);
+                setCaret(Math.min(digits.length, e.target.selectionStart));
+                setError("");
+              }}
+              autoFocus={!setup}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "verify-error" : undefined}
+            />
           </label>
-          {error && <p className="field-error">{error}</p>}
+          {error && <p id="verify-error" role="alert" className="field-error">{error}</p>}
+          <label className="two-step-remember">
+            <span>Remember this device<small>Only on a device you trust</small></span>
+            <input type="checkbox" disabled={busy} checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          </label>
           <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6 || (setup && !factor)}>
-            {busy ? "Checking…" : setup ? "Finish setup" : "Continue"}
+            {busy ? "Checking…" : setup ? "Finish setup" : "Verify and sign in"} <ArrowRight size={21} aria-hidden="true" />
           </button>
         </form>
-        <button type="button" className="link-btn" onClick={onSignOut}>
+        <button type="button" className="link-btn" disabled={busy} onClick={onSignOut}>
           Sign out
         </button>
       </div>

@@ -297,7 +297,7 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
   }
 
   void _share(String code) => SharePlus.instance.share(
-    ShareParams(text: 'Join ${app.school.name} on Godview: open godview.in, sign in with Google and enter the code $code', sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1)),
+    ShareParams(text: 'Join ${app.school.name} on Godview: open the Godview app or godview.in, sign in with Google and enter $code to request access.', sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1)),
   );
 }
 

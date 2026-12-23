@@ -270,3 +270,14 @@ class _EyePainter extends CustomPainter {
   @override
   bool shouldRepaint(_EyePainter o) => o.trace != trace || o.fill != fill || o.open != open || o.look != look || o.blink != blink;
 }
+
+// The same mark as the splash, at rest for sign-in screens.
+class GodviewMark extends StatelessWidget {
+  const GodviewMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(28, 25),
+    painter: _EyePainter(trace: 0, fill: 1, open: 1, look: 0, blink: 0),
+  );
+}
