@@ -60,7 +60,7 @@ Future<List<DbRow>> Function(String studentId) loadUpiClaims = (studentId) async
       .order('created_at', ascending: false),
 );
 
-Future<void> claimUpiPayment(String studentId, num amount, String utr, String paidOn) =>
+Future<void> Function(String studentId, num amount, String utr, String paidOn) claimUpiPayment = (studentId, amount, utr, paidOn) =>
     db.rpc('claim_upi_payment', params: {'p_student': studentId, 'p_amount': amount, 'p_utr': utr, 'p_paid_on': paidOn});
 
 // On Fees, under the coloured card: payments the school is checking, and
@@ -203,6 +203,20 @@ class _PaySheet extends StatefulWidget {
 class _PaySheetState extends State<_PaySheet> {
   String? copied, error, saved;
   final utr = TextEditingController();
+  // What they really paid, if not all of it: plain while typing, ₹1,500 after
+  late final paidText = TextEditingController(text: _money(widget.due));
+  final paidFocus = FocusNode();
+  num get paid => num.tryParse(paidText.text.replaceAll(RegExp(r'[₹,\s]'), '')) ?? 0;
+
+  @override
+  void initState() {
+    super.initState();
+    paidFocus.addListener(() {
+      final v = paid;
+      paidText.text = v == 0 ? '' : (paidFocus.hasFocus ? v.toStringAsFixed(v % 1 == 0 ? 0 : 2) : _money(v));
+    });
+  }
+
   late bool entering = widget.enterUtr;
   bool busy = false;
   late String paidOn = localDay();
@@ -230,6 +244,8 @@ class _PaySheetState extends State<_PaySheet> {
   void dispose() {
     reset?.cancel();
     utr.dispose();
+    paidText.dispose();
+    paidFocus.dispose();
     super.dispose();
   }
 
@@ -436,7 +452,7 @@ class _PaySheetState extends State<_PaySheet> {
       error = null;
     });
     try {
-      await claimUpiPayment(widget.child.id, widget.due, utr.text.trim(), paidOn);
+      await claimUpiPayment(widget.child.id, paid, utr.text.trim(), paidOn);
       if (mounted) Navigator.pop(context, true);
     } on PostgrestException catch (e) {
       if (!mounted) return;
@@ -444,6 +460,7 @@ class _PaySheetState extends State<_PaySheet> {
         busy = false;
         error = switch (e.message) {
           'utr' => 'The UTR is the 12-digit number on the payment in your UPI app.',
+          'amount' => 'Check the amount you paid.',
           'utr-used' => 'That UTR has already been sent to the school.',
           'too-many' => 'The school hasn’t checked your last few payments yet. Try again once they have.',
           'date' => 'Pick the day you paid, in the last 30 days.',
@@ -477,17 +494,55 @@ class _PaySheetState extends State<_PaySheet> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Column(
         children: [
-          Text(
-            _money(widget.due),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 34, height: 1.15, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: -0.7),
+          Semantics(
+            label: 'Amount you paid, in rupees',
+            child: TextField(
+              controller: paidText,
+              focusNode: paidFocus,
+              enabled: !busy,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [
+                TextInputFormatter.withFunction((old, now) => RegExp(r'^\d{0,7}(\.\d{0,2})?$').hasMatch(now.text) ? now : old),
+              ],
+              onChanged: (_) => setState(() => error = null),
+              textAlign: TextAlign.center,
+              cursorColor: Colors.white,
+              style: const TextStyle(fontSize: 32, height: 1.15, fontWeight: FontWeight.bold, color: Colors.white, letterSpacing: -0.7),
+              decoration: InputDecoration(
+                hintText: '₹0',
+                hintStyle: const TextStyle(color: Colors.white60, fontSize: 32, fontWeight: FontWeight.bold),
+                filled: true,
+                fillColor: Colors.white.withValues(alpha: 0.13),
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                prefixIcon: const SizedBox(width: 48), // keeps the amount centred
+                suffixIcon: const Icon(Icons.edit_rounded, size: 20, color: Colors.white),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: Colors.white30),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: Colors.white, width: 2),
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 10),
           Text(
             widget.child.name,
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
           ),
+          if (paid > 0 && paid != widget.due)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                paid < widget.due ? '${_money(widget.due - paid)} will still be due' : '${_money(paid - widget.due)} more than what’s due',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: Colors.white),
+              ),
+            ),
         ],
       ),
     ),
@@ -567,7 +622,7 @@ class _PaySheetState extends State<_PaySheet> {
     const SizedBox(height: 12),
     FilledButton.icon(
       style: _actionStyle(),
-      onPressed: busy || utr.text.length != 12 ? null : _send,
+      onPressed: busy || utr.text.length != 12 || paid <= 0 || paid > 1000000 ? null : _send,
       icon: const Icon(Icons.send_rounded, size: 20),
       label: Text(busy ? 'Sending…' : 'Send to school'),
     ),

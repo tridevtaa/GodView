@@ -228,10 +228,10 @@ class EmptyNote extends StatelessWidget {
     var more = cut < 0 ? '' : text.substring(cut + 2);
     if (more.isNotEmpty) more = more[0].toUpperCase() + more.substring(1);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 44, 28, 36),
+      padding: const EdgeInsets.fromLTRB(28, 64, 28, 36),
       child: Column(children: [
-        RingedPic(emptyPic(title), size: 104),
-        const SizedBox(height: 26),
+        ScenePic(emptyLook(title), size: 104),
+        const SizedBox(height: 62),
         Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: C.text)),
         if (more.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -258,56 +258,81 @@ class FormLead extends StatelessWidget {
         child: Semantics(header: true, child: Text(title, style: const TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.9, color: C.text))),
       ),
       const SizedBox(width: 20),
-      RingedPic(pic, size: 64),
+      ScenePic(lookOf(pic), size: 64),
     ]),
   );
 }
 
-// A 3D icon with the sign-up badge's fine rings spreading out behind it.
-// done: nothing left to do, so it wears a green tick.
-class RingedPic extends StatelessWidget {
-  const RingedPic(this.name, {super.key, this.size = 58, this.done = false});
+// The scene behind a picture (EmptyLook), as large as it was drawn: its middle
+// is the picture's middle, and its left side fades out for words.
+class SceneArt extends StatelessWidget {
+  const SceneArt(this.look, {super.key, this.scale = 1});
+  final EmptyLook look;
+  final double scale;
+  static const size = Size(320, 260);
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Image.asset('assets/scenes/${look.$3}.webp', width: size.width * scale, height: size.height * scale, fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+  );
+}
+
+// A 3D icon. done: nothing left to do, so it wears a green tick.
+class DonePic extends StatelessWidget {
+  const DonePic(this.name, {super.key, this.size = 62, this.done = false});
   final String name;
   final double size;
   final bool done;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      painter: _PicRings(C.brand),
-      child: Stack(clipBehavior: Clip.none, children: [
-        Pic(name, size: size),
-        if (done)
-          Positioned(
-            right: -5,
-            bottom: -4,
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-              child: Pic('check-mark', size: size * 0.36),
-            ),
+    child: Stack(clipBehavior: Clip.none, children: [
+      Pic(name, size: size),
+      if (done)
+        Positioned(
+          right: -5,
+          bottom: -4,
+          child: Container(
+            padding: const EdgeInsets.all(2),
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+            child: Pic('check-mark', size: size * 0.36),
           ),
-      ]),
-    ),
+        ),
+    ]),
   );
 }
 
-class _PicRings extends CustomPainter {
-  const _PicRings(this.color);
-  final Color color;
+// A picture on the page itself: its scene in a soft round pool of its tint.
+class ScenePic extends StatelessWidget {
+  const ScenePic(this.look, {super.key, required this.size});
+  final EmptyLook look;
+  final double size;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final n = size.width > 80 ? 4 : 9; // fewer round a large one, clear of the words
-    for (var i = 0; i < n; i++) {
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = color.withValues(alpha: 0.2 * (1 - i / n));
-      canvas.drawCircle(size.center(Offset.zero), size.width * (0.62 + i * 0.12), paint);
-    }
+  Widget build(BuildContext context) {
+    final pool = size * 1.95;
+    return SizedBox.square(
+      dimension: size,
+      child: OverflowBox(
+        maxWidth: pool,
+        maxHeight: pool,
+        child: SizedBox.square(
+          dimension: pool,
+          child: Stack(alignment: Alignment.center, children: [
+            ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (box) => const RadialGradient(colors: [Colors.white, Colors.white, Color(0x00FFFFFF)], stops: [0, 0.55, 1]).createShader(box),
+              child: ClipOval(
+                child: ColoredBox(
+                  color: look.$4,
+                  child: OverflowBox(maxWidth: double.infinity, maxHeight: double.infinity, child: SceneArt(look, scale: size / 74)),
+                ),
+              ),
+            ),
+            Pic(look.$2, size: size),
+          ]),
+        ),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_PicRings old) => old.color != color;
 }

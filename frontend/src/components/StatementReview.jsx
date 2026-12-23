@@ -122,7 +122,7 @@ export default function StatementReview({ school, students, onChanged, onActive 
             {label} <span>{results.filter(r => r.kind === key).length}</span>
           </button>)}
         </div>
-        {!visible.length && <div className="st-none">{search ? "No payment matches" : { review: "Nothing to review", matched: "No new matches", recorded: "None recorded yet" }[filter]}<EmptyPic name="rupee" done={filter === "review" && !search} /></div>}
+        {!visible.length && <div className="st-none">{search ? "No payment matches" : { review: "Nothing to review", matched: "No new matches", recorded: "None recorded yet" }[filter]}<EmptyPic text={search ? "matches" : "payment"} done={filter === "review" && !search} /></div>}
         {visible.slice(0, limit).map(r => {
           const student = r.record?.student;
           return <article key={r.row ?? r.claim.id} className="st-row">

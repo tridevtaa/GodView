@@ -495,7 +495,7 @@ function MonthReport({ session, month, groups, onOpenStudent }) {
             </ul>
           ) : (
             <div className="mr-none">
-              <EmptyPic name="attendance" done={rows.length > 0} />
+              <EmptyPic text="attendance" done={rows.length > 0} />
               <strong>{!rows.length ? `Nothing marked in ${name} yet` : view === "often" ? "No one missed 3 days" : "No one missed a day"}</strong>
             </div>
           )}

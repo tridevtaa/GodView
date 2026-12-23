@@ -47,5 +47,26 @@ void main() {
     await t.tap(find.text('I’ve already paid · Enter UTR'));
     await t.pumpAndSettle();
     expect(find.text('Send to school'), findsOneWidget);
+    // They paid part of it
+    final send = claimUpiPayment;
+    addTearDown(() => claimUpiPayment = send);
+    num? sent;
+    claimUpiPayment = (_, amount, _, _) async => sent = amount;
+    final amount = find.byType(TextField).first;
+    await t.tap(amount);
+    await t.pumpAndSettle();
+    await t.enterText(amount, '100.5');
+    await t.enterText(find.byType(TextField).last, '512345678901');
+    await t.pumpAndSettle();
+    expect(find.text('₹49.50 will still be due'), findsOneWidget);
+    await t.enterText(amount, '');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send to school'));
+    expect(sent, isNull);
+    await t.enterText(amount, '100.5');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send to school'));
+    await t.pumpAndSettle();
+    expect(sent, 100.5);
   });
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle, Copy, QrCode } from "@phosphor-icons/react";
+import { CheckCircle, Copy, PencilSimple, QrCode } from "@phosphor-icons/react";
 import qrcode from "qrcode-generator";
 import { claimUpiPayment, parentUpiClaims } from "../data/api.js";
 import { rupees } from "../data/money.js";
@@ -33,12 +33,15 @@ function qrPng(link) {
 function PayDetails({ child, amount, startAtUtr, onDismiss, onSent }) {
   const [entering, setEntering] = useState(startAtUtr);
   const [utr, setUtr] = useState("");
+  const [paidText, setPaidText] = useState(String(amount)); // what they really paid, if not all of it
+  const [typing, setTyping] = useState(false);
+  const paid = Number(paidText);
   const [paidOn, setPaidOn] = useState(today);
   const [busy, setBusy] = useState(false);
   const earliest = new Date();
   earliest.setDate(earliest.getDate() - 30);
   const minDay = localDay(earliest);
-  const ready = utr.length === 12 && paidOn >= minDay && paidOn <= today() && !busy;
+  const ready = paid > 0 && paid <= 1000000 && utr.length === 12 && paidOn >= minDay && paidOn <= today() && !busy;
   const dialog = useRef(null);
   const [copied, setCopied] = useState("");
   const [error, setError] = useState("");
@@ -107,13 +110,15 @@ function PayDetails({ child, amount, startAtUtr, onDismiss, onSent }) {
     setBusy(true);
     setError("");
     try {
-      await claimUpiPayment(child.id, amount, utr, paidOn);
+      await claimUpiPayment(child.id, paid, utr, paidOn);
       onSent();
     } catch (err) {
       const m = err?.message ?? "";
       setError(
         m === "utr"
           ? "The UTR is the 12-digit number on the payment in your UPI app."
+          : m === "amount"
+            ? "Check the amount you paid."
           : m === "utr-used"
             ? "That UTR has already been sent to the school."
             : m === "too-many"
@@ -144,8 +149,15 @@ function PayDetails({ child, amount, startAtUtr, onDismiss, onSent }) {
       </div>
       {entering ? <form className="upi-reference" onSubmit={send}>
         <div className="upi-detail upi-summary">
-          <strong>{rupees(amount)}</strong>
+          <label className="upi-paid">
+            <input inputMode="decimal" autoComplete="off" required disabled={busy} aria-label="Amount you paid, in rupees"
+              value={typing ? paidText : paidText && rupees(paid)} placeholder="₹0"
+              onFocus={() => setTyping(true)} onBlur={() => setTyping(false)}
+              onChange={e => { const v = e.target.value.replace(/[₹,\s]/g, ""); if (/^\d{0,7}(\.\d{0,2})?$/.test(v)) setPaidText(v); setError(""); }} />
+            <PencilSimple size={20} aria-hidden="true" />
+          </label>
           <span>{child.name}</span>
+          {paid > 0 && paid !== amount && <small>{paid < amount ? `${rupees(amount - paid)} will still be due` : `${rupees(paid - amount)} more than what’s due`}</small>}
         </div>
         <label className="upi-detail upi-entry">
           <span>UPI reference (UTR)</span>

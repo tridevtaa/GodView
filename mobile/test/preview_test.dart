@@ -760,6 +760,9 @@ void main() {
     await t.tap(find.text('I’ve paid'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-utr.png'));
+    await t.enterText(find.byType(TextField).first, '1500');
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/upi-part.png'));
     await t.pumpWidget(const SizedBox());
     final app = sample('owner');
     await shot(t, AppScope(state: app, child: const Shell()), 'upi-pre2');
@@ -850,7 +853,8 @@ void main() {
     await shot(t, Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [
       for (final f in none) FactCard(f, onTap: () {}),
       const Row(children: [Expanded(child: SmallCard(child: FactCard(Fact.none('No notices yet')))), SizedBox(width: 12), Expanded(child: SmallCard(child: FactCard(Fact.none('No approvals waiting', [], DoneArt()))))]),
-    ])), 'empty-cards', size: const Size(390, 1640));
+      const Row(children: [Expanded(child: SmallCard(child: FactCard(Fact.none('No birthdays in the next 7 days')))), SizedBox(width: 12), Expanded(child: SmallCard(child: FactCard(Fact.none('Class seats aren’t set yet'))))]),
+    ])), 'empty-cards', size: const Size(390, 1840));
     for (final (i, words) in const ['No conversations yet. Parents and staff write to each other here.', 'No homework yet. Homework from the teachers shows up here as soon as it’s given.', 'Import your students first; results are kept per session.'].indexed) {
       await shot(t, Scaffold(appBar: AppBar(title: const Text('Messages')), body: ListView(children: [EmptyNote(words)])), 'empty-screen-$i');
     }
