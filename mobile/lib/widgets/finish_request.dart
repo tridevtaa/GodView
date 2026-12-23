@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/models.dart';
 import '../data/signup_api.dart';
 import '../theme.dart';
+import 'access_panel.dart' show AccessButton;
+import 'class_picker.dart';
 import 'date_field.dart';
 
 const _documents = {'id_proof': 'Aadhaar or PAN', 'address_proof': 'Address proof', 'education_cert': 'Education certificate'};
@@ -15,6 +17,75 @@ int documentsLeft(DbRow r) => [
   r['address_proof_path'] != null && r['address_proof_type'] != null,
   r['education_cert_path'] != null,
 ].where((x) => !x).length;
+
+// Teachers are asked for their classes first, where the school has any.
+bool asksClasses(DbRow r) => r['needs_kyc'] == true && (r['school_classes'] as List? ?? const []).isNotEmpty;
+bool classesDone(DbRow r) => !asksClasses(r) || r['no_classes'] == true || (r['requested_classes'] as List? ?? const []).isNotEmpty;
+
+// Everything for their staff record is filled in.
+bool detailsDone(DbRow r) => ['dob', 'joining_date', 'qualification', 'emergency_name', 'emergency_phone'].every((k) => '${r[k] ?? ''}'.trim().isNotEmpty);
+
+// Nothing left for them to do but wait. Documents are optional except for teachers.
+bool requestComplete(DbRow r) => classesDone(r) && (r['needs_kyc'] != true || documentsLeft(r) == 0) && detailsDone(r);
+
+// The first thing after a teacher asks to join: the classes they have. The
+// owner approves them along with the person.
+class RequestClasses extends StatefulWidget {
+  const RequestClasses({super.key, required this.api, required this.request, required this.onSaved});
+  final SignupApi api;
+  final DbRow request;
+  final ValueChanged<DbRow> onSaved;
+
+  @override
+  State<RequestClasses> createState() => _RequestClassesState();
+}
+
+class _RequestClassesState extends State<RequestClasses> {
+  late final grades = [for (final (i, g) in (widget.request['school_classes'] as List).indexed) Grade('${g['code']}', '${g['label']}', i, [for (final s in g['sections'] as List? ?? const []) '$s'])];
+  late Set<ClassKey> picked = {for (final c in _asked) _key(c)};
+  late ClassKey? inCharge = _asked.where((c) => c['in_charge'] == true).map(_key).firstOrNull;
+  bool busy = false;
+  String error = '';
+
+  List<Map> get _asked => [...(widget.request['requested_classes'] as List? ?? const [])];
+  ClassKey _key(Map c) => ('${c['class']}', '${c['section'] ?? ''}');
+
+  Future<void> _save(DbRow details) async {
+    setState(() {
+      busy = true;
+      error = '';
+    });
+    try {
+      await widget.api.update('${widget.request['id']}', details);
+      if (mounted) widget.onSaved(details);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = 'Couldn’t save. Check your internet and try again.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const SizedBox(height: 22),
+    ClassPicker(
+      grades: grades,
+      picked: picked,
+      inCharge: inCharge,
+      onChanged: (p, c) => setState(() {
+        picked = p;
+        inCharge = c;
+      }),
+    ),
+    if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error, textAlign: TextAlign.center, style: const TextStyle(color: C.danger))),
+    const SizedBox(height: 20),
+    AccessButton('Next', busy: busy, onPressed: picked.isEmpty ? null : () => _save({'requested_classes': classRows(picked, inCharge)})),
+    TextButton(onPressed: busy ? null : () => _save({'requested_classes': <DbRow>[], 'no_classes': true}), child: const Text('I don’t have a class')),
+  ]);
+}
 
 // While a request to join waits: the KYC documents, saved as they're picked.
 // Teachers can't be approved without them.
@@ -154,12 +225,14 @@ class _RequestDetailsState extends State<RequestDetails> {
     super.dispose();
   }
 
+  DbRow get details => {'dob': dob, 'joining_date': joined, for (final f in fields.entries) f.key: f.value.text.trim()};
+
   Future<void> _save() async {
     setState(() {
       busy = true;
       error = '';
     });
-    final details = <String, dynamic>{'dob': dob, 'joining_date': joined, for (final f in fields.entries) f.key: f.value.text.trim()};
+    final details = this.details;
     try {
       await widget.api.update('${widget.request['id']}', details);
       if (mounted) widget.onSaved(details);
@@ -175,7 +248,7 @@ class _RequestDetailsState extends State<RequestDetails> {
 
   Widget _text(String key, String label, {TextInputType? keyboard}) => Padding(
     padding: const EdgeInsets.only(top: 14),
-    child: TextField(controller: fields[key], keyboardType: keyboard, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: label)),
+    child: TextField(controller: fields[key], onChanged: (_) => setState(() {}), keyboardType: keyboard, textCapitalization: TextCapitalization.words, decoration: InputDecoration(labelText: label)),
   );
 
   @override
@@ -191,7 +264,7 @@ class _RequestDetailsState extends State<RequestDetails> {
       _text('emergency_phone', 'Their phone', keyboard: TextInputType.phone),
       if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error, style: const TextStyle(color: C.danger))),
       const SizedBox(height: 20),
-      FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save')),
+      FilledButton(onPressed: busy || !detailsDone(details) ? null : _save, child: Text(busy ? 'Saving…' : 'Finish')),
     ]);
   }
 }

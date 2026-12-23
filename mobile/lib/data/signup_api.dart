@@ -21,6 +21,15 @@ class SignupApi {
 
   Future<List<DbRow>> requests() async => List<DbRow>.from(await db.rpc('my_access_requests').timeout(const Duration(seconds: 12)));
 
+  // Their own photo on the request (private: a link for an hour).
+  Future<String?> photo(String userId) async {
+    try {
+      return await db.storage.from('photos').createSignedUrl('requests/$userId.jpg', 3600);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<DbRow>> lookup(String code) async =>
       List<DbRow>.from(await db.rpc('lookup_join_code', params: {'code': code}).timeout(const Duration(seconds: 12)));
 

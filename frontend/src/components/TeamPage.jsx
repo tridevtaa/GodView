@@ -143,7 +143,7 @@ export default function TeamPage({ view = "access", school, session, me, isOwner
             <AccessRequestRow
               key={r.id}
               request={r}
-              onApprove={act((role) => approveAccessRequest(r.id, role))}
+              onApprove={act((role, picked) => approveAccessRequest(r.id, role, picked))}
               onReject={act(() => rejectAccessRequest(r.id, me))}
             />
           ))}
@@ -330,6 +330,11 @@ const ADDRESS_PROOF_LABEL = { aadhaar: "Aadhaar card", pan: "PAN card", dl: "Dri
 function AccessRequestRow({ request, onApprove, onReject }) {
   // Starts from what they picked at signup (Admin, Principal, Teacher…)
   const [role, setRole] = useState(() => roleFor(request.designation));
+  // The classes they asked for: approved along with them, once checked here
+  const asked = request.requested_classes ?? [];
+  const classKey = (c) => `${c.class}|${c.section ?? ""}`;
+  const [dropped, setDropped] = useState([]); // keys of the ones the owner unticked
+  const teaches = role === "teacher" && asked.length > 0;
   const [showDocs, setShowDocs] = useState(false);
   const [opening, setOpening] = useState(""); // which document is being opened
   const facts = [
@@ -369,6 +374,21 @@ function AccessRequestRow({ request, onApprove, onReject }) {
         {facts.length > 0 && <div className="row-sub">{facts.join(" · ")}</div>}
         {request.message && <div className="row-sub">“{request.message}”</div>}
         {waitingForDocs && <div className="row-sub request-waiting">Waiting for their documents ({docs.length} of 3). They can add them by signing in.</div>}
+        {teaches && (
+          <div className="request-classes chips" role="group" aria-label="Classes they asked for">
+            {asked.map((c) => {
+              const k = classKey(c);
+              const on = !dropped.includes(k);
+              return (
+                <button type="button" key={k} className={`chip-toggle${on ? " on" : ""}`} aria-pressed={on} onClick={() => setDropped(on ? [...dropped, k] : dropped.filter((x) => x !== k))}>
+                  {gradeLabel(c.class)}
+                  {c.section ? ` · ${c.section}` : ""}
+                  {c.in_charge ? " · class teacher" : ""}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {docs.length > 0 && (
           <div className="request-classes">
             <button type="button" className="link-btn" onClick={() => setShowDocs((v) => !v)}>
@@ -399,7 +419,7 @@ function AccessRequestRow({ request, onApprove, onReject }) {
         <button className="btn btn-secondary btn-sm" onClick={onReject}>
           Reject
         </button>
-        <button className="btn btn-primary btn-sm" disabled={waitingForDocs} title={waitingForDocs ? "Teachers need their documents first" : undefined} onClick={() => onApprove(role)}>
+        <button className="btn btn-primary btn-sm" disabled={waitingForDocs} title={waitingForDocs ? "Teachers need their documents first" : undefined} onClick={() => onApprove(role, teaches ? asked.filter((c) => !dropped.includes(classKey(c))) : undefined)}>
           Approve
         </button>
       </div>

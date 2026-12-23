@@ -170,7 +170,7 @@ class _SavedAccountsState extends State<SavedAccounts> {
 
 // Where there's no account page (waiting for approval): the same rows, and
 // Sign out.
-void showAccounts(BuildContext context, VoidCallback onSignOut) => showModalBottomSheet<void>(
+void showAccounts(BuildContext context, VoidCallback onSignOut, {VoidCallback? onEdit}) => showModalBottomSheet<void>(
   context: context,
   useRootNavigator: true,
   showDragHandle: true,
@@ -181,6 +181,15 @@ void showAccounts(BuildContext context, VoidCallback onSignOut) => showModalBott
       children: [
         const AccountRows(),
         const Divider(),
+        if (onEdit != null)
+          ListTile(
+            leading: const SizedBox(width: 36, child: Icon(Icons.edit_outlined)),
+            title: const Text('Change my details'),
+            onTap: () {
+              Navigator.pop(sheet);
+              onEdit();
+            },
+          ),
         ListTile(
           leading: const SizedBox(width: 36, child: Icon(Icons.logout_rounded)),
           title: const Text('Sign out'),

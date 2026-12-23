@@ -587,6 +587,25 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/kyc-details.png'));
   });
 
+  testWidgets('waiting for approval: classes first', skip: !preview, (t) async {
+    await shot(t, StaffSignup(user: sample('teacher').user, api: _WaitingApi(classes: true), onSignOut: () {}, onRefresh: () {}), 'kyc-classes-pre');
+    await t.tap(find.text('A').first);
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/kyc-classes.png'));
+  });
+
+  testWidgets('waiting for approval: only the school and their badge', skip: !preview, (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final api = _WaitingApi(done: true);
+    await shot(t, StaffSignup(user: sample('teacher').user, api: api, onSignOut: () {}, onRefresh: () {}), 'waiting');
+    api.status = 'approved';
+    await t.pump(const Duration(seconds: 21));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/waiting-day.png'));
+    await t.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('app colour (owner)', skip: !preview, (t) async {
     api.setThemeColor = (_, _) async {};
     final app = sample('owner');
@@ -1181,10 +1200,15 @@ void main() {
 }
 
 class _WaitingApi extends SignupApi {
+  _WaitingApi({this.done = false, this.classes = false});
+  final bool done, classes;
+  String status = 'pending';
+  @override
+  Future<String?> photo(String userId) async => null;
   @override
   bool isCurrent(String userId) => true;
   @override
   Future<List<DbRow>> requests() async => [
-    {'id': 'r1', 'status': 'pending', 'school_name': 'Demo Public School', 'designation': 'Teacher', 'needs_kyc': true, 'id_proof_path': 'x', 'address_proof_path': 'y'},
+    {'id': 'r1', 'status': status, 'name': 'Neha Gill', if (classes) 'school_classes': [for (final (c, s) in [('Nursery', ['A']), ('KG 1', ['A']), ('1', ['A', 'B']), ('2', ['A', 'B']), ('3', ['A', 'B', 'C'])]) {'code': c, 'label': int.tryParse(c) == null ? c : 'Grade $c', 'sections': s}], if (done) ...{'address_proof_type': 'dl', 'education_cert_path': 'z', 'dob': '1992-04-03', 'joining_date': '2026-04-01', 'qualification': 'B.Ed.', 'emergency_name': 'Sunita', 'emergency_phone': '98111'}, 'school_name': 'Demo Public School', 'designation': 'Teacher', 'needs_kyc': true, 'id_proof_path': 'x', 'address_proof_path': 'y'},
   ];
 }

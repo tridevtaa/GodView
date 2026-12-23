@@ -27,7 +27,7 @@ void main() {
       ],
       exceptions: {'ravi@example.com': {'transport': 2}},
     );
-    approveAccess = (id, role) async => calls.add('approve $id $role');
+    approveAccess = (id, role, classes) async => calls.add('approve $id $role${classes == null ? '' : ' ${classes.map((c) => c['class']).join(',')}'}');
     decideRequest = (table, id, decided, me) async => calls.add('$table $id $decided $me');
     setStaffRole = (_, email, role) async => calls.add('role $email $role');
     removeStaffAccess = (_, email) async => calls.add('remove $email');
@@ -64,6 +64,19 @@ void main() {
     await t.tap(find.text('Reject').last);
     await t.pumpAndSettle();
     expect(calls, ['access_requests r1 rejected owner@example.com']);
+  });
+
+  testWidgets('A teacher and their classes are approved together', (t) async {
+    loadAccess = (_, _) async => AccessData(members: [], requests: [
+      {'id': 'r2', 'name': 'Asha', 'email': 'asha@example.com', 'designation': 'Teacher', 'id_proof_path': 'a', 'address_proof_path': 'b', 'address_proof_type': 'dl', 'education_cert_path': 'c', 'requested_classes': [{'class': '4', 'section': 'A', 'in_charge': true}, {'class': '5', 'section': '', 'in_charge': false}]},
+    ]);
+    await open(t);
+    expect(find.textContaining('class teacher'), findsOneWidget);
+    await t.tap(find.text('Grade 5'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Approve'));
+    await t.pumpAndSettle();
+    expect(calls, ['approve r2 teacher 4']);
   });
 
   testWidgets('A person: role, levels and removing access', (t) async {

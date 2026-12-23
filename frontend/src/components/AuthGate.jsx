@@ -9,6 +9,8 @@ import ParentSignIn from "./ParentSignIn.jsx";
 import TwoStep from "./TwoStep.jsx";
 import ChooseAccount from "./ChooseAccount.jsx";
 import FinishRequest from "./FinishRequest.jsx";
+import WaitingScreen from "./WaitingScreen.jsx";
+import { requestComplete } from "../data/joinRequest.js";
 import { StepBar } from "./Steps.jsx";
 import Icon from "./Icon.jsx";
 import { isStandalone, parentLoginLive } from "../pwa/install.js";
@@ -328,6 +330,7 @@ function JoinStatus({ requests: loaded = [], user, onSchool }) {
   const [requests, setRequests] = useState(loaded);
   const latest = requests[0];
   const [joining, setJoining] = useState(!latest || latest.status === "approved");
+  const [editing, setEditing] = useState(false); // back from the waiting screen
 
   useEffect(() => {
     if (!joining && latest) onSchool(latest);
@@ -348,8 +351,11 @@ function JoinStatus({ requests: loaded = [], user, onSchool }) {
     onSchool(null);
     setJoining(true);
   };
+  if (latest.status === "pending" && requestComplete(latest) && !editing) {
+    return <WaitingScreen request={latest} user={user} onAnswer={(rows) => (rows.length ? setRequests(rows) : window.location.reload())} onEdit={() => setEditing(true)} onSwitch={() => switchAccount()} onSignOut={logOut} />;
+  }
   if (latest.status === "pending") {
-    return <FinishRequest request={latest} onChange={(d) => setRequests([{ ...latest, ...d }, ...requests.slice(1)])} onEdit={again} onSwitch={() => switchAccount()} onSignOut={logOut} />;
+    return <FinishRequest request={latest} onChange={(d) => setRequests((all) => [{ ...all[0], ...d }, ...all.slice(1)])} onDone={() => setEditing(false)} onEdit={again} onSwitch={() => switchAccount()} onSignOut={logOut} />;
   }
   return (
     <div className="request-form">

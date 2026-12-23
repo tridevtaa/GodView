@@ -7,9 +7,10 @@
 // push-service URL — see the native_push migration).
 // A cancelled payment ({ cancel }: its payment-log row) comes from a trigger
 // in the database; cancel_push() tells each owner (see its migration).
+// So does a request to join ({ access }: its id); access_push() tells owners.
 // The everyday ones ({ slot }: attendance reminders, morning to-do…) come
 // from pg_cron; daily_push() decides those (see its migration).
-// Who may ask: the daily slots and cancels carry the database's secret
+// Who may ask: the daily slots, cancels and join requests carry the database's secret
 // (x-push-secret, the PUSH_SECRET secret, kept in Vault as push_secret);
 // the rest need a signed-in person, not just the public key.
 // Devices the push service says are gone are forgotten. Deploy with:
@@ -80,8 +81,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ sent: 0 }, 405);
 
-  const { message, notice, batch, slot, cancel } = await req.json().catch(() => ({}));
-  const id = message ?? notice ?? batch;
+  const { message, notice, batch, slot, cancel, access } = await req.json().catch(() => ({}));
+  const id = message ?? notice ?? batch ?? access;
   const daily = typeof slot === "string" && /^[a-z-]{2,30}$/.test(slot);
   const cancelled = Number.isSafeInteger(cancel) && cancel > 0;
   if (!daily && !cancelled && (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id))) return reply({ sent: 0 }, 400);
@@ -89,7 +90,7 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  if (daily || cancelled) {
+  if (daily || cancelled || access) {
     if (!same(req.headers.get("x-push-secret") ?? "", Deno.env.get("PUSH_SECRET") ?? "")) return reply({ sent: 0 }, 401);
   } else {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -100,6 +101,8 @@ Deno.serve(async (req) => {
     ? await admin.rpc("daily_push", { p_slot: slot })
     : cancelled
     ? await admin.rpc("cancel_push", { p_log: cancel })
+    : access
+    ? await admin.rpc("access_push", { p_request: id })
     : message
     ? await admin.rpc("message_push", { p_message: id })
     : batch

@@ -9,13 +9,16 @@ import 'package:godview/theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _Signup extends SignupApi {
-  bool sent = false;
+  bool sent = false, approved = false;
+  @override
+  Future<String?> photo(String userId) async => null;
+
   @override
   bool isCurrent(String userId) => userId == 'staff';
 
   @override
   Future<List<DbRow>> requests() async => [
-    if (sent) {'status': 'pending', 'school_name': 'Mountain School'},
+    if (sent) {'id': 'r1', 'status': approved ? 'approved' : 'pending', 'school_name': 'Mountain School'},
   ];
 
   @override
@@ -64,6 +67,7 @@ void main() {
   });
 
   testWidgets('staff must confirm their school, photo, job and policy before requesting approval', (t) async {
+    _still(t);
     final api = _Signup();
     var refreshed = false;
     await t.pumpWidget(
@@ -113,13 +117,21 @@ void main() {
     await tap('Send request');
     expect(api.sent, isTrue);
     expect(find.text('Waiting for approval'), findsOneWidget);
-    await tap('Check approval');
+    expect(find.text('Almost in, Priya'), findsOneWidget);
+    // It looks for the answer by itself, then opens
+    api.approved = true;
+    await t.pump(const Duration(seconds: 21));
+    await t.pump();
+    expect(find.text('You’re in, Priya!'), findsOneWidget);
+    expect(refreshed, isFalse);
+    await t.pump(const Duration(seconds: 4));
     expect(refreshed, isTrue);
   });
 
   testWidgets('a waiting teacher adds documents and details', (t) async {
     await t.binding.setSurfaceSize(const Size(390, 900));
     addTearDown(() => t.binding.setSurfaceSize(null));
+    _still(t);
     final api = _Waiting();
     await t.pumpWidget(
       MaterialApp(
@@ -133,6 +145,13 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    // Their classes first
+    expect(find.text('Your classes'), findsOneWidget);
+    await t.tap(find.text('B'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Next'));
+    await t.pumpAndSettle();
+    expect(api.saved['requested_classes'], [{'class': '4', 'section': 'B', 'in_charge': false}]);
     expect(find.text('Add your documents'), findsOneWidget);
     for (final name in ['Aadhaar or PAN', 'Address proof', 'Education certificate']) {
       await t.tap(find.text(name));
@@ -145,26 +164,41 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Driving licence').last);
     await t.pumpAndSettle();
-    expect(find.text('Waiting for approval'), findsOneWidget);
-    await t.tap(find.text('Add your details'));
+    expect(find.text('Your documents'), findsOneWidget);
+    await t.tap(find.text('Next'));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Qualification'), 'B.Ed.');
-    await t.tap(find.text('Save'));
+    await t.enterText(find.widgetWithText(TextField, 'Emergency contact'), 'Sunita');
     await t.pumpAndSettle();
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Finish')).onPressed, isNull); // no phone yet
+    await t.enterText(find.widgetWithText(TextField, 'Their phone'), '98111');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Finish'));
+    await t.pumpAndSettle();
+    // Only the waiting screen now, with a way back to change things
     expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(find.text('Your documents'), findsNothing);
     expect(api.saved, containsPair('address_proof_type', 'dl'));
     expect(api.saved, containsPair('qualification', 'B.Ed.'));
     expect(api.saved.keys, containsAll(['id_proof_path', 'address_proof_path', 'education_cert_path']));
   });
 }
 
+// Motion off, so nothing on the waiting screen keeps moving
+void _still(WidgetTester t) {
+  t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
 class _Waiting extends SignupApi {
+  @override
+  Future<String?> photo(String userId) async => null;
   final saved = <String, dynamic>{};
   @override
   bool isCurrent(String userId) => true;
   @override
   Future<List<DbRow>> requests() async => [
-    {'id': 'r1', 'status': 'pending', 'school_name': 'Mountain School', 'designation': 'Teacher', 'needs_kyc': true},
+    {'id': 'r1', 'status': 'pending', 'school_name': 'Mountain School', 'designation': 'Teacher', 'needs_kyc': true, 'school_classes': [{'code': '4', 'label': 'Grade 4', 'sections': ['A', 'B']}], 'dob': '1992-04-03', 'joining_date': '2026-04-01'},
   ];
   @override
   Future<SignupDocument?> pickDocument(DocumentSource from) async => SignupDocument(Uint8List(4), 'pdf', 'application/pdf');

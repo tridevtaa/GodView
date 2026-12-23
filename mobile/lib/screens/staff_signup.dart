@@ -10,8 +10,9 @@ import '../widgets/access_panel.dart';
 import '../widgets/account_switcher.dart';
 import '../widgets/finish_request.dart';
 import '../widgets/school_welcome.dart';
+import 'waiting.dart';
 
-enum _Stage { loading, code, details, review, pending, more, declined, unavailable }
+enum _Stage { loading, code, details, review, classes, pending, more, declined, unavailable }
 
 class StaffSignup extends StatefulWidget {
   const StaffSignup({super.key, required this.user, required this.onRefresh, required this.onSignOut, this.api = const SignupApi()});
@@ -31,6 +32,7 @@ class _StaffSignupState extends State<StaffSignup> {
   final subjects = TextEditingController();
   String? role, poster;
   bool welcoming = false;
+  bool editing = false; // back from the waiting screen
   DbRow? request; // the one waiting, which they finish here
   bool get canFinish => request?['needs_kyc'] != null;
   bool get needsDocs => request?['needs_kyc'] == true && documentsLeft(request!) > 0;
@@ -66,7 +68,7 @@ class _StaffSignupState extends State<StaffSignup> {
         school = last?['school_name'] ?? '';
         request = last;
         stage = switch (last?['status']) {
-          'pending' => _Stage.pending,
+          'pending' => _pending(last!),
           'rejected' || 'declined' => _Stage.declined,
           _ => _Stage.code,
         };
@@ -74,6 +76,16 @@ class _StaffSignupState extends State<StaffSignup> {
     } catch (_) {
       if (active) setState(() => stage = _Stage.unavailable);
     }
+  }
+
+  // A teacher's classes first, then documents and details: what's left.
+  _Stage _pending(DbRow r) => !classesDone(r) ? _Stage.classes : r['needs_kyc'] == true && documentsLeft(r) == 0 && !detailsDone(r) ? _Stage.more : _Stage.pending;
+
+  // The owner said no, or the request is gone.
+  void _answered(List<DbRow> rows) {
+    if (rows.isEmpty) return widget.onRefresh();
+    request = rows.first;
+    _go(request!['status'] == 'pending' ? _pending(request!) : _Stage.declined);
   }
 
   void _go(_Stage next) {
@@ -148,7 +160,7 @@ class _StaffSignupState extends State<StaffSignup> {
     final sent = rows.where((r) => r['school_name'] == school && r['status'] == 'pending').firstOrNull;
     if (sent != null) {
       request = sent;
-      _go(_Stage.pending);
+      _go(_pending(sent));
     } else {
       widget.onRefresh();
     }
@@ -204,14 +216,31 @@ class _StaffSignupState extends State<StaffSignup> {
       );
     }
     final email = widget.user.email ?? '';
+    if (stage == _Stage.pending && !editing && (!canFinish || requestComplete(request!))) {
+      return WaitingScreen(
+        api: widget.api,
+        userId: widget.user.id,
+        request: request!,
+        name: '${request!['name'] ?? name.text}',
+        onOpen: widget.onRefresh,
+        onAnswer: _answered,
+        onMenu: () => showAccounts(context, widget.onSignOut, onEdit: canFinish
+            ? () => setState(() {
+                editing = true;
+                if (asksClasses(request!)) stage = _Stage.classes;
+              })
+            : null),
+      );
+    }
     final (title, detail, icon) = switch (stage) {
       _Stage.loading => ('Staff access', 'Checking your requests…', Icons.school_outlined),
       _Stage.unavailable => ('Can’t check access', 'Check your connection and try again.', Icons.cloud_off_outlined),
       _Stage.code => ('Join your school', 'Use the code from your school office.', Icons.school_outlined),
       _Stage.details => ('Your profile', school, Icons.person_outline),
       _Stage.review => ('Review request', school, Icons.fact_check_outlined),
-      _Stage.pending when needsDocs => ('Add your documents', 'Request sent. $school can approve you once all three are in.', Icons.description_outlined),
-      _Stage.pending => ('Waiting for approval', 'The owner of $school needs to approve your request.', Icons.schedule_rounded),
+      _Stage.classes => ('Your classes', 'Request sent. Which classes do you teach at $school?', Icons.school_outlined),
+      _Stage.pending when needsDocs => ('Add your documents', '$school can approve you once all three are in.', Icons.description_outlined),
+      _Stage.pending => ('Your documents', request?['needs_kyc'] == true ? 'All three are in.' : 'Add any you have for $school.', Icons.description_outlined),
       _Stage.more => ('Your details', 'For your staff record at $school.', Icons.person_outline),
       _Stage.declined => ('Request declined', 'Check with $school before applying again.', Icons.info_outline),
     };
@@ -219,6 +248,7 @@ class _StaffSignupState extends State<StaffSignup> {
       _Stage.details => _Stage.code,
       _Stage.review => _Stage.details,
       _Stage.more => _Stage.pending,
+      _Stage.pending when canFinish && asksClasses(request!) => _Stage.classes,
       _ => null,
     };
     return PopScope(
@@ -227,7 +257,7 @@ class _StaffSignupState extends State<StaffSignup> {
         if (!popped && !busy && back != null) _go(back);
       },
       child: AccessPanel(
-        compact: stage == _Stage.details || stage == _Stage.review || stage == _Stage.more || (stage == _Stage.pending && canFinish),
+        compact: stage == _Stage.details || stage == _Stage.review || stage == _Stage.classes || stage == _Stage.more || (stage == _Stage.pending && canFinish),
         step: switch (stage) {
           _Stage.code => 1,
           _Stage.details => 2,
@@ -238,7 +268,7 @@ class _StaffSignupState extends State<StaffSignup> {
         title: title,
         detail: detail,
         children: [
-          if (stage != _Stage.code && stage != _Stage.details && stage != _Stage.more && !(stage == _Stage.pending && canFinish))
+          if (stage != _Stage.code && stage != _Stage.details && stage != _Stage.classes && stage != _Stage.more && !(stage == _Stage.pending && canFinish))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(email, style: const TextStyle(fontSize: 13, color: C.text3)),
@@ -409,6 +439,15 @@ class _StaffSignupState extends State<StaffSignup> {
             ],
             const Text('The school owner will review your profile and decide your access.', style: TextStyle(color: C.text3, fontSize: 13)),
           ],
+          if (stage == _Stage.classes)
+            RequestClasses(
+              api: widget.api,
+              request: request!,
+              onSaved: (d) {
+                request = {...request!, 'no_classes': false, ...d};
+                _go(editing ? _Stage.pending : _pending(request!));
+              },
+            ),
           if (stage == _Stage.pending && canFinish)
             RequestDocuments(
               api: widget.api,
@@ -422,6 +461,7 @@ class _StaffSignupState extends State<StaffSignup> {
               request: request!,
               onSaved: (d) {
                 request = {...request!, ...d};
+                editing = false;
                 _go(_Stage.pending);
               },
             ),
@@ -440,12 +480,12 @@ class _StaffSignupState extends State<StaffSignup> {
               photo != null && name.text.trim().isNotEmpty && job.isNotEmpty ? () => _go(_Stage.review) : null,
             ),
             _Stage.review => _action('Send request', policy.isEmpty || agreed ? _send : null),
-            _Stage.pending when canFinish => Padding(
+            _Stage.pending when needsDocs => Padding(
               padding: const EdgeInsets.only(top: 12),
               child: OutlinedButton(onPressed: () => _go(_Stage.more), child: const Text('Add your details')),
             ),
-            _Stage.pending => const SizedBox.shrink(),
-            _Stage.more => const SizedBox.shrink(),
+            _Stage.pending => _action('Next', () => _go(_Stage.more)),
+            _Stage.classes || _Stage.more => const SizedBox.shrink(),
             _Stage.declined => _action('Apply again', () => _go(_Stage.code)),
             _Stage.unavailable => _action('Try again', widget.onRefresh),
             _Stage.loading => const SizedBox.shrink(),
@@ -494,7 +534,6 @@ class _StaffSignupState extends State<StaffSignup> {
           else if (back != null)
             TextButton(onPressed: busy ? null : () => _go(back), child: const Text('Back'))
           else ...[
-            if (stage == _Stage.pending) _action('Check approval', widget.onRefresh),
             const SizedBox(height: 6),
             TextButton(onPressed: busy ? null : () => showAccounts(context, widget.onSignOut), child: const Text('Switch account')),
           ],

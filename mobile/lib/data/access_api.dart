@@ -38,7 +38,8 @@ Future<AccessData> Function(String schoolId, String? sessionId) loadAccess = (id
   return AccessData(members: got[0], classes: got[1], requests: got[2], classRequests: got[3], exports: got[4], roles: levels(got[5], 'role'), exceptions: levels(got[6], 'email'));
 };
 
-Future<void> Function(String id, String role) approveAccess = (id, role) => db.rpc('approve_access_request', params: {'request': id, 'as_role': role});
+// classes: a teacher's, as the owner left them (null when they asked for none)
+Future<void> Function(String id, String role, List<DbRow>? classes) approveAccess = (id, role, classes) => db.rpc('approve_access_request', params: {'request': id, 'as_role': role, 'classes': ?classes});
 Future<void> Function(String id, List<DbRow> classes) approveClasses = (id, classes) => db.rpc('approve_class_allocation', params: {'request': id, 'classes': classes});
 
 // table: the kind of request; decided: approved or rejected

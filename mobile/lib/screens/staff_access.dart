@@ -202,7 +202,7 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
     final names = {for (final m in d.members) '${m['email']}': _name(m)};
     return [
       if (d.waiting > 0) const SectionLabel('Waiting for you'),
-      for (final r in d.requests) _JoinRequest(key: ValueKey(r['id']), request: r, onApprove: (role) => _act(() => approveAccess('${r['id']}', role)), onReject: () => _reject('access_requests', r, '${r['name'] ?? r['email']}')),
+      for (final r in d.requests) _JoinRequest(key: ValueKey(r['id']), app: app, request: r, onApprove: (role, classes) => _act(() => approveAccess('${r['id']}', role, classes)), onReject: () => _reject('access_requests', r, '${r['name'] ?? r['email']}')),
       for (final r in d.classRequests)
         _ClassRequest(
           key: ValueKey(r['id']),
@@ -341,9 +341,10 @@ class _RequestCard extends StatelessWidget {
 }
 
 class _JoinRequest extends StatefulWidget {
-  const _JoinRequest({super.key, required this.request, required this.onApprove, required this.onReject});
+  const _JoinRequest({super.key, required this.app, required this.request, required this.onApprove, required this.onReject});
+  final AppState app;
   final DbRow request;
-  final void Function(String role) onApprove;
+  final void Function(String role, List<DbRow>? classes) onApprove;
   final VoidCallback onReject;
 
   @override
@@ -352,6 +353,9 @@ class _JoinRequest extends StatefulWidget {
 
 class _JoinRequestState extends State<_JoinRequest> {
   late String role = roleForJob(widget.request['designation'] as String?);
+  // The classes they asked for: approved along with them, once checked here
+  late final asked = [for (final c in (widget.request['requested_classes'] as List? ?? const [])) DbRow.from(c as Map)];
+  late final picked = {for (var i = 0; i < asked.length; i++) i};
 
   @override
   Widget build(BuildContext context) {
@@ -360,6 +364,7 @@ class _JoinRequestState extends State<_JoinRequest> {
     // Teachers need all three before they can be approved (the database checks too).
     final sent = docs.keys.where((k) => r[k] != null).length;
     final waiting = documentsLeft(r) > 0 && (role == 'teacher' || roleForJob(r['designation'] as String?) == 'teacher');
+    final teaches = role == 'teacher' && asked.isNotEmpty;
     return _RequestCard(
       title: '${r['name'] ?? ''}'.trim().isEmpty ? '${r['email']}' : '${r['name']}',
       lines: [
@@ -369,8 +374,9 @@ class _JoinRequestState extends State<_JoinRequest> {
       ],
       note: waiting ? 'Waiting for their documents ($sent of 3)' : null,
       onReject: widget.onReject,
-      onApprove: waiting ? null : () => widget.onApprove(role),
+      onApprove: waiting ? null : () => widget.onApprove(role, teaches ? [for (final (i, c) in asked.indexed) if (picked.contains(i)) c] : null),
       extra: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (teaches) Padding(padding: const EdgeInsets.only(top: 12), child: _AskedClasses(app: widget.app, asked: asked, picked: picked, onChanged: () => setState(() {}))),
         if (docs.keys.any((k) => r[k] != null))
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -413,6 +419,28 @@ class _RoleRow extends StatelessWidget {
   );
 }
 
+// The classes a teacher asked for; the owner can untick any.
+class _AskedClasses extends StatelessWidget {
+  const _AskedClasses({required this.app, required this.asked, required this.picked, required this.onChanged});
+  final AppState app;
+  final List<DbRow> asked;
+  final Set<int> picked; // places in asked
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 4, children: [
+    for (final (i, c) in asked.indexed)
+      FilterChip(
+        label: Text('${app.classText('${c['class']}', c['section'] as String?)}${c['in_charge'] == true ? ' · class teacher' : ''}'),
+        selected: picked.contains(i),
+        onSelected: (on) {
+          on ? picked.add(i) : picked.remove(i);
+          onChanged();
+        },
+      ),
+  ]);
+}
+
 class _ClassRequest extends StatefulWidget {
   const _ClassRequest({super.key, required this.app, required this.request, required this.current, required this.name, required this.onApprove, required this.onReject});
   final AppState app;
@@ -445,14 +473,7 @@ class _ClassRequestState extends State<_ClassRequest> {
       onApprove: picked.isEmpty ? null : () => widget.onApprove([for (final (i, c) in asked.indexed) if (picked.contains(i)) {...c, 'in_charge': c['in_charge'] == true}]),
       extra: Padding(
         padding: const EdgeInsets.only(top: 12),
-        child: Wrap(spacing: 8, runSpacing: 4, children: [
-          for (final (i, c) in asked.indexed)
-            FilterChip(
-              label: Text('${widget.app.classText('${c['class']}', c['section'] as String?)}${c['in_charge'] == true ? ' · class teacher' : ''}'),
-              selected: picked.contains(i),
-              onSelected: (on) => setState(() => on ? picked.add(i) : picked.remove(i)),
-            ),
-        ]),
+        child: _AskedClasses(app: widget.app, asked: asked, picked: picked, onChanged: () => setState(() {})),
       ),
     );
   }
