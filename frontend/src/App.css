@@ -1,6 +1,6 @@
 /* =========================================================
    Godview UI: tokens
-   One typeface, neutral greys, one brand colour (logo navy),
+   One typeface, neutral greys, one brand colour (Onyx by default),
    status colours used only for status.
    ========================================================= */
 
@@ -9,32 +9,35 @@
 
   --page: #ffffff; /* behind the landing page */
   --app-bg: #faf9f6; /* behind the app's screens: a soft off-white */
-  --bg: #eef0f8; /* soft indigo tint for fills inside white cards */
+  --bg: #f1f2f4;
   --surface: #ffffff;
-  --surface-2: #f3f4fa;
+  --surface-2: #f3f4f6;
   --border: #e4e4e8;
   --border-strong: #cfcfcf;
 
   --text: #111111;
   --text-2: #444444;
-  --text-3: #6b6b6b;
+  --text-3: #63656b;
 
-  /* The tiles' grade tag: indigo with a deep navy edge. */
-  /* Iris, the brand book's colour of doing; data/accent.js swaps these for
-     the school's own colour (or the person's). */
-  --brand: #4c5af0;
-  --brand-hover: #3e4ae0;
-  --brand-deep: #2a36c2;
-  --brand-mid: #3b48dc;
-  --brand-light: #8a92f5;
-  --brand-rgb: 76 90 240;
-  --brand-edge: #1d2366;
-  --brand-soft: #eef0fe;
+  /* First paint and signed-out screens match Onyx in data/accent.js. */
+  --brand: #1e293b;
+  --action: #020617;
+  --card-start: #424347;
+  --engraving: repeating-radial-gradient(circle at 100% 99%, transparent 0 6px, rgb(255 255 255 / 0.11) 6.5px 7px, transparent 7.5px 8px);
+  --onyx: linear-gradient(135deg, #424347, #181b24 56%, #020617);
+  --id-shadow: 0 13px 23px -9px rgb(2 6 23 / 0.22);
+  --brand-hover: #141d2e;
+  --brand-deep: #020617;
+  --brand-mid: #11192b;
+  --brand-light: #626976;
+  --brand-rgb: 30 41 59;
+  --brand-edge: #020617;
+  --brand-soft: #edeeef;
   --brand-ring: rgb(var(--brand-rgb) / 0.3);
-  --tag: #5e6bf2;
+  --tag: #353e4f;
   /* Depth, from the brand book: cards, the hero card, a button's glow */
-  --shadow-card: 0 8px 24px -8px rgba(29, 35, 102, 0.06);
-  --shadow-lift: 0 14px 32px -10px rgb(var(--brand-rgb) / 0.4);
+  --shadow-card: 0 9px 22px -10px rgb(2 6 23 / 0.08);
+  --shadow-lift: 0 14px 28px -10px rgb(var(--brand-rgb) / 0.23);
   --shadow-glow: 0 6px 16px -4px rgb(var(--brand-rgb) / 0.35);
 
   --success: #5a7d0c;
@@ -165,9 +168,9 @@ a:hover {
 
 /* Primary: solid brand with a soft brand glow. */
 .btn-primary {
-  background: var(--brand);
+  background: var(--action);
   color: #fff;
-  box-shadow: 0 2px 8px rgb(var(--brand-rgb) / 0.28);
+  box-shadow: 0 4px 10px -5px rgb(var(--brand-rgb) / 0.24);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1282,7 +1285,7 @@ a:hover {
   padding: 8px 0;
   background: var(--surface);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px #e8e8eb;
 }
 
 .panel-title {
@@ -15707,6 +15710,25 @@ button.class-face:hover {
 .ig-hero {
   position: relative;
 }
+.ig-hero.profile-pass {
+  color: #fff;
+  background: var(--onyx);
+  padding: 36px clamp(16px, 4vw, 32px) 24px;
+  margin: 12px 0 20px;
+  border-radius: 24px;
+  box-shadow: var(--id-shadow);
+}
+.ig-hero.profile-pass::before { border-radius: inherit; }
+.ig-hero.profile-pass::after {
+  content: ""; position: absolute; top: 14px; left: 50%; translate: -50%;
+  width: 36px; height: 5px; background: #fffB; border-radius: 6px;
+}
+.profile-pass .ig-top { position: relative; gap: clamp(16px, 3vw, 26px); }
+.profile-pass .ig-name { color: white; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.profile-pass .ig-id { color: #dadbe0; }
+.profile-pass .ig-photo { background: #ffffff30; }
+.profile-pass .ig-photo-hint { background: white; color: var(--text); }
+
 
 .ig-incharge {
   position: absolute;
@@ -19716,7 +19738,7 @@ button.class-face:hover {
   padding: 18px 20px;
   overflow: hidden;
   /* The brand book's card: paper, a soft hairline, a faint shadow */
-  border: 1px solid #ececf1;
+  border: 1px solid #e8e8eb;
   border-radius: 22px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
@@ -21639,8 +21661,7 @@ button.hc-card:hover .hc-value {
   overflow: hidden;
   border-radius: 28px;
   background:
-    radial-gradient(110% 120% at 95% -5%, rgba(255, 255, 255, 0.2), transparent 55%),
-    linear-gradient(135deg, var(--brand), var(--brand-mid) 55%, var(--brand-deep));
+    linear-gradient(135deg, var(--card-start), var(--brand-mid) 55%, var(--brand-deep));
   box-shadow: var(--shadow-lift);
   color: #fff;
   animation: hc-main-in 0.56s cubic-bezier(0.33, 1, 0.68, 1) both;
@@ -21653,6 +21674,15 @@ button.hc-card:hover .hc-value {
   }
 }
 
+/* Etching is decorative. The controls retain their complete hit areas. */
+.hc-main::before, .staff-badge::before, .ig-hero.profile-pass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--engraving);
+  mask-image: radial-gradient(circle at bottom right, transparent 24px, #000 50px, transparent 240px);
+}
 .hc-main-top {
   display: flex;
   align-items: baseline;
@@ -22657,8 +22687,8 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .hc-pic { position: relative; flex: none; display: block; width: 62px; height: 62px; margin-right: 6px; }
 /* Its tint and scene, centred on it and cut off by the card */
 .hc-pic::before, .hc-pic::after { content: ""; position: absolute; left: 50%; top: 50%; width: 320px; height: 260px; translate: -50% -50%; pointer-events: none; }
-.hc-pic::before { height: 700px; background: linear-gradient(100deg, transparent 10%, var(--tint) 85%); }
-.hc-pic::after { background: var(--scene) center / 100% 100% no-repeat; }
+.hc-pic::before { opacity: .54; height: 700px; background: linear-gradient(100deg, transparent 10%, var(--tint) 85%); }
+.hc-pic::after { opacity: .55; background: var(--scene) center / 100% 100% no-repeat; }
 /* A narrow card: the scene keeps off the words */
 .hc-fact-top { container-type: inline-size; }
 @container (max-width: 270px) { .hc-pic::after { -webkit-mask: linear-gradient(90deg, transparent 30%, #000 48%); mask: linear-gradient(90deg, transparent 30%, #000 48%); } }
@@ -22677,6 +22707,7 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .ha-ring circle, .ha-ring path { fill: none; stroke-width: 6; stroke-linecap: round; }
 .ha-track { stroke: var(--surface-2); }
 .ha-fill { stroke: var(--t); }
+.ha-ring .ha-end { fill: var(--t); stroke: white; stroke-width: 1.35; }
 .ha-ring .ha-tick { stroke: var(--t); stroke-width: 3.5; stroke-linejoin: round; }
 .ha-split { display: flex; gap: 3px; align-self: stretch; height: 10px; margin-top: 14px; border-radius: 5px; background: var(--surface-2); overflow: hidden; }
 .ha-split:has(i) { background: none; }
@@ -22686,7 +22717,7 @@ label.phase3-line {justify-content:flex-start; cursor:pointer;}
 .ha-steps i.is-on { background: var(--brand); }
 .ha-bars { display: flex; align-items: flex-end; gap: 6px; align-self: stretch; margin-top: 12px; }
 .ha-bars > span { display: grid; flex: 1; justify-items: center; gap: 4px; color: var(--text-3); font-size: 11px; }
-.ha-bars i { width: min(100%, 20px); border-radius: 5px; background: rgb(var(--brand-rgb) / 0.32); }
+.ha-bars i { width: min(100%, 20px); border-radius: 9px; background: rgb(var(--brand-rgb) / 0.32); }
 .ha-bars i.is-zero { background: var(--surface-2); }
 .ha-bars .is-on { color: var(--brand); font-weight: 600; }
 .ha-bars .is-on i:not(.is-zero) { background: var(--brand); }
@@ -23010,7 +23041,18 @@ input[type="date"]:not(.att-day-pick input, .nb-chip input), input[type="month"]
 @keyframes wait-drop { 0% { transform: translateY(-420px) rotate(9deg); } 40% { transform: rotate(-5deg); } 62% { transform: rotate(3deg); } 82% { transform: rotate(-1.4deg); } 100% { transform: rotate(0); } }
 @keyframes wait-sway { 25% { transform: rotate(1.5deg); } 75% { transform: rotate(-1.5deg); } }
 .wait-strap { box-sizing: content-box; height: clamp(56px, 9vh, 110px); margin: -120px auto 0; padding-top: 120px; width: 20px; background: #0f1230; box-shadow: inset 5px 0 0 rgb(255 255 255 / 0.12), inset -5px 0 0 rgb(0 0 0 / 0.25); }
-.staff-badge { position: relative; display: grid; gap: 16px; padding: 14px 18px 16px; overflow: hidden; border-radius: 24px; background: radial-gradient(circle at 100% 100%, transparent 0 40px, rgb(255 255 255 / 0.09) 41px, transparent 42px 52px, rgb(255 255 255 / 0.08) 53px, transparent 54px 64px, rgb(255 255 255 / 0.07) 65px, transparent 66px 76px, rgb(255 255 255 / 0.06) 77px, transparent 78px 88px, rgb(255 255 255 / 0.05) 89px, transparent 90px), linear-gradient(135deg, #424347, #020617); box-shadow: 0 30px 50px -18px rgb(5 6 40 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.staff-badge {
+  position: relative;
+  display: grid;
+  gap: 16px;
+  padding: 14px 18px 16px;
+  overflow: hidden;
+  border-radius: 24px;
+  color: white;
+  background: var(--onyx);
+  box-shadow: var(--id-shadow), inset 0 0 0 1px rgb(255 255 255 / 0.1);
+}
+.staff-badge::before { mask-image: radial-gradient(circle at bottom right, transparent 22px, black 42px, transparent 210px); }
 .wait-badge { margin-top: -8px; }
 .wait-badge::after { position: absolute; inset: -40% -60%; background: linear-gradient(105deg, transparent 44%, rgb(255 255 255 / 0.2) 50%, transparent 56%); content: ""; animation: wait-shine 6s ease-in-out infinite; pointer-events: none; }
 @keyframes wait-shine { 0%, 55% { transform: translateX(-60%); } 90%, 100% { transform: translateX(60%); } }
@@ -23048,7 +23090,7 @@ input[type="date"]:not(.att-day-pick input, .nb-chip input), input[type="month"]
 /* ---------- Before the app opens: joining a school, choosing an account, a
    parent's login (JoinPage.jsx). One object, large words, one button. Black
    until there's a school; .is-inside keeps the school's colour. ---------- */
-.join.is-onyx, :root:has(.join.is-onyx) .dp, .verify-screen { --brand: #020617; --brand-hover: #282a32; --brand-soft: #f1f1f3; --brand-rgb: 2 6 23; --brand-ring: rgb(2 6 23 / 0.14); --ink: #020617; }
+.join.is-onyx, :root:has(.join.is-onyx) .dp, .verify-screen { --brand: #020617; --action: #020617; --brand-hover: #282a32; --brand-soft: #f1f1f3; --brand-rgb: 2 6 23; --brand-ring: rgb(2 6 23 / 0.14); --ink: #020617; }
 .verify-screen { background: var(--app-bg); color: var(--text); }
 .join { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; background: var(--app-bg); color: var(--text); }
 .join-card { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 456px; min-width: 0; box-sizing: border-box; padding: 26px 32px 22px; border-radius: 30px; background: var(--surface); box-shadow: 0 16px 48px -18px rgb(0 0 0 / 0.16); }
@@ -23103,6 +23145,30 @@ input[type="date"]:not(.att-day-pick input, .nb-chip input), input[type="month"]
 .pick-one-options { display: flex; flex-wrap: wrap; gap: 8px; }
 .pick-one-options button { min-height: 38px; padding: 0 15px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 0.14s, color 0.14s; }
 .pick-one-options button[aria-checked="true"] { border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 600; }
+/* The same ID holder for login, account checks and recovery. */
+.school-pass { margin: 0 auto 30px; min-width: 0; padding: 14px 20px 18px; text-align: left; }
+.school-pass-row { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.school-pass-row > div { display: grid; gap: 5px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.school-pass-row strong { font-size: 20px; line-height: 1.18; letter-spacing: -.45px; }
+.school-pass-row > div span { font-size: 13px; font-weight: 500; line-height: 1.4; color: #dadbe0; }
+.school-pass-row img { flex: none; object-fit: contain; filter: drop-shadow(0 5px 4px #0003); }
+.school-pass-row .wait-face { width: 56px; height: 56px; }
+.pass-progress { height: 3px; border-radius: 9px; background: #ffffff30; overflow: hidden; }
+.pass-progress::after {
+  content: ""; display: block; height: 100%; width: 38%; border-radius: inherit;
+  background: white; animation: check-pass 1.65s ease-in-out infinite alternate;
+}
+@keyframes check-pass { to { transform: translateX(164%); } }
+@media (prefers-reduced-motion: reduce) { .pass-progress::after { animation: none; } }
+.account-exit { display: grid; gap: 6px; }
+.account-exit .join-text-btn { justify-self: center; }
+.join-card > .btn + .account-exit { margin-top: 10px; }
+@media (max-width: 365px), (max-height: 640px) {
+  .school-pass { margin-bottom: 18px; padding: 12px 14px 15px; }
+  .school-pass-row img { width: 54px; height: 54px; }
+  .join-head:has(.school-pass) { padding: 16px 0; }
+  .join-head:has(.school-pass) h1 { font-size: 25px; }
+}
 /* Their badge, filling in as they type */
 .join-badge { position: relative; padding: 14px 20px 18px; color: #fff; cursor: pointer; }
 .join-badge input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
@@ -23145,7 +23211,20 @@ input[type="date"]:not(.att-day-pick input, .nb-chip input), input[type="month"]
 
 /* ---------- Nothing to show (Empty.jsx) ---------- */
 .empty-page { display: flex; flex-direction: column; align-items: center; padding: 18px 24px 38px; border-radius: 24px; background: var(--surface); overflow: hidden; text-align: center; }
-.empty-page .join-pic { margin: 54px 0 62px; }
+/* The same miniature holder used for an empty screen on the phone. */
+.empty-page .join-pic { width: 180px; height: 116px; margin: 28px auto; }
+.empty-page .join-pic::before {
+  inset: 11px auto auto 4px; width: 142px; height: 93px; border-radius: 22px;
+  transform: rotate(-6deg); mask: none; -webkit-mask: none;
+  background: var(--engraving), var(--onyx); box-shadow: var(--id-shadow);
+}
+.empty-page .join-pic::after {
+  content: ""; position: absolute; top: 20px; left: 58px; width: 26px; height: 5px;
+  border-radius: 6px; transform: rotate(-6deg); background: #fffb;
+  box-shadow: -15px 28px white, -32px 28px white, -31px 41px #fff9;
+}
+.empty-page .join-pic > img:first-child { position: absolute; right: -5px; bottom: -3px; width: 96px; filter: drop-shadow(0 5px 4px #0002); }
+
 .empty-page .empty-done { position: absolute; right: -4px; bottom: -2px; width: 32px; padding: 3px; border-radius: 50%; background: #fff; }
 .empty-page > strong { font-size: 19px; font-weight: 700; letter-spacing: -0.03em; }
 .empty-page > p { max-width: 38ch; margin: 6px 0 0; color: var(--text-3); font-size: 14.5px; line-height: 1.5; text-wrap: balance; }

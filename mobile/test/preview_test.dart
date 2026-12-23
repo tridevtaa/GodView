@@ -21,7 +21,6 @@ import 'package:godview/parent/parent_app.dart';
 import 'package:godview/parent/parent_state.dart';
 import 'package:godview/screens/checkin.dart';
 import 'package:godview/screens/home_cards.dart';
-import 'package:godview/widgets/access_panel.dart';
 import 'package:godview/widgets/fact_card.dart';
 import 'package:godview/screens/goddess.dart';
 import 'package:godview/screens/messages.dart';
@@ -614,7 +613,7 @@ void main() {
     await t.tap(find.byTooltip('Account'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Onyx'), 200, scrollable: find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first);
-    await t.tap(find.text('Berry'));
+    await tapMid(t, find.text('Berry'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/colour-picker.png'));
     for (final k in ['berry', 'emerald', 'onyx']) {
@@ -627,7 +626,7 @@ void main() {
       await t.pumpAndSettle();
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/colour-$k-fees.png'));
     }
-    useAccent('iris');
+    useAccent(null);
   });
 
   testWidgets('app colour (teacher): their own, on this phone', skip: !preview, (t) async {
@@ -638,12 +637,12 @@ void main() {
     await t.tap(find.byTooltip('Account'));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Onyx'), 200, scrollable: find.descendant(of: find.byType(ListView).first, matching: find.byType(Scrollable)).first);
-    await t.tap(find.text('Ocean'));
+    await tapMid(t, find.text('Ocean'));
     await t.pumpAndSettle();
     expect(saved, isFalse);
     expect(accent.value.key, 'ocean');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/colour-teacher.png'));
-    await t.tap(find.text('Iris'));
+    await tapMid(t, find.text('Iris'));
     await t.pumpAndSettle();
     expect(accent.value.key, 'iris');
     useMyAccent(null);
@@ -676,7 +675,7 @@ void main() {
     await t.tap(find.text('Classes'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/fees-classes.png'));
-    await t.tap(find.text('Today 2'));
+    await tapMid(t, find.text('Today 2'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/fees-today.png'));
   });
@@ -949,11 +948,16 @@ void main() {
   });
 
   testWidgets('access: no internet, not approved, no child', skip: !preview, (t) async {
-    Widget page(String pic, String title, String detail, String button) =>
-        AccessPanel(pic: pic, title: title, detail: detail, children: [const SizedBox(height: 26), AccessButton(button, onPressed: () {}, busy: false)]);
-    await shot(t, page('telephone', 'Couldn’t reach Godview', 'Check your internet and try again.', 'Try again'), 'access-offline');
-    await shot(t, page('paper-plane', 'Request not approved', 'Check with Fox High School, then ask again.', 'Ask again'), 'access-declined');
-    await shot(t, page('magnifier', 'We couldn’t find your child', '+91 98765 43210 isn’t linked to a current student. Ask the school office to add it, then log in again.', 'Use a different number'), 'access-nochild');
+    Widget signUp(SignupApi api) => StaffSignup(user: sample('teacher').user, api: api, onSignOut: () {}, onRefresh: () {});
+    await shot(t, signUp(_OfflineApi()), 'access-offline');
+    await t.pumpWidget(const SizedBox.shrink());
+    await shot(t, signUp(_WaitingApi()..status = 'declined'), 'access-declined');
+    await shot(t, FamilyAccess(phone: '+919876543210', error: 'Couldn’t load your children’s details. Please try again.', loading: false, onRetry: () {}, onSwitch: () {}, onLeave: () {}), 'access-failed');
+    await shot(t, MediaQuery(data: const MediaQueryData(size: Size(390, 844), disableAnimations: true), child: CheckingAccess(name: 'Priya Sharma', email: 'priya@example.org', onSwitch: () {}, onSignOut: () {})), 'checking');
+    final old = papi.parentFamily;
+    papi.parentFamily = () async => [];
+    await shot(t, parentApp(), 'access-nochild');
+    papi.parentFamily = old;
     await shot(t, const ParentSignIn(), 'parent-signin-small', size: const Size(320, 568));
   });
 
@@ -1208,6 +1212,11 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/tabbar-messages.png'));
     await t.pumpWidget(const SizedBox());
   });
+}
+
+class _OfflineApi extends _WaitingApi {
+  @override
+  Future<List<DbRow>> requests() async => throw const SocketException('offline');
 }
 
 class _WaitingApi extends SignupApi {

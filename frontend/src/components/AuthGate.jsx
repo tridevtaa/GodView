@@ -6,7 +6,7 @@ import ParentSignIn from "./ParentSignIn.jsx";
 import TwoStep from "./TwoStep.jsx";
 import ChooseAccount from "./ChooseAccount.jsx";
 import JoinSchool from "./JoinSchool.jsx";
-import JoinPage, { GoogleG, JoinAccount } from "./JoinPage.jsx";
+import JoinPage, { GoogleG, JoinAccount, SchoolPass } from "./JoinPage.jsx";
 import FinishRequest from "./FinishRequest.jsx";
 import WaitingScreen from "./WaitingScreen.jsx";
 import { requestComplete } from "../data/joinRequest.js";
@@ -25,6 +25,28 @@ const AdminSchools = lazy(() => import("./AdminSchools.jsx"));
 // destructure property 'school' of useAuth()").
 const AuthContext = import.meta.hot ? (globalThis.__godviewAuthContext ??= createContext(null)) : createContext(null);
 export const useAuth = () => useContext(AuthContext);
+export function AccountExit() {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function exit(action) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await action();
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="account-exit">
+      {failed && <p role="alert">Couldn’t change accounts. Try again.</p>}
+      <button type="button" className="btn btn-secondary btn-block" disabled={busy} onClick={() => exit(switchAccount)}>Switch account</button>
+      <button type="button" className="join-text-btn" disabled={busy} onClick={() => exit(logOut)}>Sign out and go back</button>
+    </div>
+  );
+}
+
 // The Firebase version of the app cached student records in IndexedDB
 // ("firestore/…" databases) and kept sync markers ("godview.sync.…",
 // "firebase:…"). Remove those on every start so no copy lingers on shared
@@ -77,7 +99,7 @@ export async function logOutEverywhere() {
 async function leave(scope) {
   // This device stops getting the person's notifications (while still
   // signed in, so the database lets us remove it).
-  await import("../pwa/push.js").then((p) => p.disablePush()).catch(() => {});
+  await withTimeout(import("../pwa/push.js").then((p) => p.disablePush()), 4000).catch(() => {});
   forgetAccount(sessionUser(localStorage.getItem(SESSION_KEY)));
   await supabase.auth.signOut({ scope });
   await startFresh();
@@ -155,9 +177,9 @@ function JoinStatus({ requests: loaded = [], user }) {
   }
   return (
     <JoinPage
-      art="paper-plane"
+      pass={<SchoolPass name={latest.school_name} caption={user.email} picture="paper-plane" />}
       title="Request not approved"
-      text={`${latest.school_name} said no${latest.decided_at ? ` on ${when(latest.decided_at)}` : ""}. Check with the school office, then ask again.`}
+      text={`Check with the school office before asking again.${latest.decided_at ? ` Reviewed on ${when(latest.decided_at)}.` : ""}`}
       account={<JoinAccount email={user.email} actions={[["Switch account", () => switchAccount().catch(() => {})], ["Sign out", logOut]]} />}
     >
       <button className="btn btn-primary btn-block" onClick={again}>
@@ -193,14 +215,16 @@ export default function AuthGate({ children }) {
       noteAccount(u);
       // Parents sign in with a phone number and no email.
       if (u.phone && !u.email) return setState({ status: "parent", phone: u.phone });
-      setState({ status: "checking" });
+      setState({ status: "checking", user: toUser(u) });
       try {
         // Two-step login: their code, or (owners, Godview admins) set it up.
         const step = await withTimeout(twoStepState(), 10000);
+        if (current !== u.id) return;
         if (step !== "ok") return setState({ status: "two-step", mode: step });
         // One quiet retry before asking the person to try again
         const load = () => withTimeout(listMemberships(u.email), 10000);
         const [memberships, admin] = await Promise.all([load().catch(load), isGodviewAdmin().catch(() => false)]);
+        if (current !== u.id) return;
         // Godview admins: /admin, or straight there if they're in no school.
         if (admin && (window.location.pathname.startsWith("/admin") || !memberships.length)) {
           return setState({ status: "admin", user: toUser(u), schools: memberships });
@@ -208,14 +232,16 @@ export default function AuthGate({ children }) {
         if (window.location.pathname.startsWith("/admin")) window.history.replaceState(null, "", "/");
         if (!memberships.length) {
           const requests = await myAccessRequests().catch(() => []);
+          if (current !== u.id) return;
           return setState({ status: "denied", user: toUser(u), requests });
         }
         // Someone in more than one school opens the one they last chose.
         const { school, role } = memberships.find((m) => m.school.id === chosenSchool()) ?? memberships[0];
         setState({ status: "member", user: toUser(u), school, role, schools: memberships, admin });
       } catch {
+        if (current !== u.id) return;
         current = null;
-        setState({ status: "stuck" });
+        setState({ status: "stuck", user: toUser(u) });
       }
     }
 
@@ -301,16 +327,22 @@ export default function AuthGate({ children }) {
     return <main data-clarity-mask="True" className="auth-screen" aria-busy="true" />;
   }
 
-  if (state.status === "checking") return <JoinPage title="Checking access…" />;
+  if (state.status === "checking") return (
+    <JoinPage
+      pass={<SchoolPass name={state.user.displayName} caption={state.user.email} checking />}
+      title="Checking access"
+      text="Finding your school and permissions…"
+    >
+      <AccountExit />
+    </JoinPage>
+  );
   if (state.status === "stuck") {
     return (
-      <JoinPage art="telephone" title="Couldn’t reach Godview" text="Check your internet and try again.">
+      <JoinPage pass={<SchoolPass name={state.user.displayName} caption={state.user.email} picture="telephone" />} title="Couldn’t reach Godview" text="Check your internet and try again.">
         <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
           Try again
         </button>
-        <button type="button" className="join-text-btn" onClick={logOut}>
-          Sign out
-        </button>
+        <AccountExit />
       </JoinPage>
     );
   }

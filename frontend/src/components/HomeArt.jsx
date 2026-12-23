@@ -10,6 +10,9 @@ export default function HomeArt({ art }) {
       <svg className={`ha-ring t-${done ? "good" : art.tone}`} viewBox="0 0 46 46" width={46} height={46} aria-hidden="true">
         <circle cx="23" cy="23" r="19" className="ha-track" />
         {share > 0 && <circle cx="23" cy="23" r="19" className="ha-fill" strokeDasharray={`${c * share} ${c}`} transform="rotate(-90 23 23)" />}
+        {!done && share > .04 && share < .96 && (
+          <circle className="ha-end" cx={23 + 19 * Math.sin(2 * Math.PI * share)} cy={23 - 19 * Math.cos(2 * Math.PI * share)} r={2.9} />
+        )}
         {done && <path d="M15.5 23.5l5 5 10-10.5" className="ha-tick" />}
       </svg>
     );

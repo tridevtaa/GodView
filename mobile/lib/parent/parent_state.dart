@@ -38,6 +38,7 @@ class ParentState extends ChangeNotifier {
   Map<String, Map<String, Grade>> gradesBySchool = {};
   int _familyRequest = 0;
   String? error;
+  bool loading = false;
   // "<child>:<section>" -> (unread, seen_at), from the database.
   Map<String, (int, String?)> unread = {};
   // When each section was last seen before this visit, to mark items New.
@@ -53,7 +54,7 @@ class ParentState extends ChangeNotifier {
 
   Future<void> load() async {
     final request = ++_familyRequest;
-    error = null;
+    loading = true;
     notifyListeners();
     try {
       // Retry this read only. A newer refresh always wins.
@@ -80,10 +81,13 @@ class ParentState extends ChangeNotifier {
         }),
       );
       final prefs = await SharedPreferences.getInstance();
-      final kept = prefs.getString(_childKey);
-      muted = prefs.getStringList(_badgeKey)?.toSet() ?? {};
       if (request != _familyRequest) return;
+      final saved = prefs.get(_childKey);
+      final kept = saved is String ? saved : null;
+      final badges = prefs.get(_badgeKey);
+      muted = badges is List ? badges.whereType<String>().toSet() : {};
       gradesBySchool = Map.fromEntries(labels);
+      error = null;
       children = kids;
       childId = kids.any((k) => k.id == (childId ?? kept)) ? (childId ?? kept) : kids.firstOrNull?.id;
       useAccent(child?.school['theme_color'] as String?);
@@ -101,21 +105,31 @@ class ParentState extends ChangeNotifier {
         debugPrint('Parent load failed: ${e.runtimeType} code=$code $location');
       }
       error = switch (e) {
-        _ when _temporary(e) => 'Couldn’t reach GodView. Please try again.',
+        PostgrestException(code: '57014') => 'The school records took too long to load. Please try again.',
+        _ when _temporary(e) => 'Couldn’t reach Godview. Check your connection and try again.',
         AuthException() => 'Couldn’t verify your sign-in. Please try again.',
         _ => 'Couldn’t load your children’s details. Please try again.',
       };
     }
+    loading = false;
     notifyListeners();
-    await loadUnread();
+    if (child != null) await loadUnread();
   }
 
+  bool _readingBadges = false;
+
   Future<void> loadUnread() async {
+    if (_readingBadges || loading || child == null) return;
+    _readingBadges = true;
     try {
       final rows = await parentUnread();
       unread = {for (final r in rows) '${r['student_id']}:${r['section']}': ((r['unread'] as num?)?.toInt() ?? int.tryParse('${r['unread']}') ?? 0, r['seen_at'] as String?)};
       notifyListeners();
-    } catch (_) {}
+    } catch (_) {
+      // Keep the last count if a refresh fails.
+    } finally {
+      _readingBadges = false;
+    }
   }
 
   void pick(String id) {

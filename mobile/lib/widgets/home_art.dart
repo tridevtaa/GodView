@@ -87,7 +87,7 @@ class HomeArt extends StatelessWidget {
               width: 20,
               margin: const EdgeInsets.symmetric(horizontal: 2),
               height: 4 + 38 * (v / top),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), color: v <= 0 ? _track : (i == on ? C.brand : Color.lerp(C.brand, Colors.white, 0.65))),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), color: v <= 0 ? _track : (i == on ? C.brand : Color.lerp(C.brand, Colors.white, 0.65))),
             ),
             if (labels != null) ...[
               const SizedBox(height: 5),
@@ -129,6 +129,12 @@ class _Ring extends CustomPainter {
     final box = (Offset.zero & size).deflate(3);
     canvas.drawArc(box, 0, math.pi * 2, false, line(_track, 6));
     if (share > 0) canvas.drawArc(box, -math.pi / 2, math.pi * 2 * share, false, line(color, 6));
+    if (!tick && share > .04 && share < .96) {
+      final a = math.pi * (2 * share - .5);
+      final end = box.center + Offset(math.cos(a), math.sin(a)) * (box.width / 2);
+      canvas.drawCircle(end, 3.6, Paint()..color = Colors.white);
+      canvas.drawCircle(end, 2.25, Paint()..color = color);
+    }
     if (tick) {
       final s = size.width / 46;
       canvas.drawPath(Path()..moveTo(15.5 * s, 23.5 * s)..lineTo(20.5 * s, 28.5 * s)..lineTo(30.5 * s, 18 * s), line(color, 3.5));

@@ -120,7 +120,7 @@ class FactCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (f.value case final value?) ...[
-                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.15, color: C.text)),
+                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w700, letterSpacing: -1, height: 1.15, color: C.text)),
                 const SizedBox(height: 2),
               ],
               if (pic == null) FactText(f.text) else Text(f.text, style: const TextStyle(fontSize: 15.5, height: 1.35, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: C.text)),
@@ -153,7 +153,7 @@ class _CardScene extends StatelessWidget {
       Positioned.fill(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: LinearGradient(begin: const Alignment(-0.2, -0.1), end: Alignment.centerRight, colors: [look.$4.withValues(alpha: 0), look.$4]),
+            gradient: LinearGradient(begin: const Alignment(-0.2, -0.1), end: Alignment.centerRight, colors: [look.$4.withValues(alpha: 0), look.$4.withValues(alpha: .54)]),
           ),
         ),
       ),

@@ -10,6 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../data/api.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'school_pass.dart';
 import 'home_extras.dart';
 
 // Home for everyone (staff and parents): the school's film at the top, the
@@ -223,8 +224,7 @@ class AccountBubble extends StatelessWidget {
   );
 }
 
-// The main card: the brand blue, deepening to the bottom right, with a soft
-// light in the top right corner.
+// The school's colour with the engraved arcs of the staff ID.
 class IndigoCard extends StatelessWidget {
   const IndigoCard({super.key, required this.child});
   final Widget child;
@@ -233,22 +233,16 @@ class IndigoCard extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(28),
-      boxShadow: [BoxShadow(color: C.brand.withValues(alpha: 0.4), blurRadius: 32, offset: Offset(0, 14), spreadRadius: -10)],
+      boxShadow: [BoxShadow(color: C.brand.withValues(alpha: 0.23), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -10)],
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent.value.main, accent.value.mid, accent.value.deep]),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.cardStart, accent.value.mid, accent.value.deep]),
         ),
         child: Stack(children: [
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(center: Alignment(0.9, -0.9), radius: 1.1, colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)]),
-              ),
-            ),
-          ),
+          const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: Engraving()))),
           Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 18), child: child),
         ]),
       ),

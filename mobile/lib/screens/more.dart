@@ -92,7 +92,7 @@ class _Section extends StatelessWidget {
       color: C.surface,
       borderRadius: BorderRadius.circular(radiusTile),
       border: Border.all(color: const Color(0x0F000000)),
-      boxShadow: const [BoxShadow(color: Color(0x0D1D2366), blurRadius: 18, offset: Offset(0, 6))],
+      boxShadow: const [BoxShadow(color: Color(0x0D020617), blurRadius: 18, offset: Offset(0, 6))],
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
@@ -151,10 +151,10 @@ class _PlaceTileState extends State<_PlaceTile> {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(19),
-                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(t, Colors.white, 0.82)!, Color.lerp(t, Colors.white, 0.94)!]),
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(t, Colors.white, .86)!, Colors.white]),
                 border: Border.all(color: Color.lerp(t, Colors.white, 0.75)!),
               ),
-              child: Pic(widget.place.pic, size: 38),
+              child: Pic(widget.place.pic, size: 44),
             ),
             const SizedBox(height: 7),
             Text(

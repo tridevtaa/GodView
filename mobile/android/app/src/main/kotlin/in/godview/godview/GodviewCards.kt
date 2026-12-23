@@ -49,7 +49,7 @@ abstract class GodviewCardWidget(private val kind: String) : HomeWidgetProvider(
         val json = data.getString("gv_card_$kind", null) ?: ""
         val signedIn = (data.getString("gv_title", null) ?: "").isNotEmpty()
         val card = if (json.isEmpty() || !signedIn) null else try { JSONObject(json) } catch (e: Exception) { null }
-        val color = try { Color.parseColor(data.getString("gv_color", null) ?: "") } catch (e: Exception) { Color.parseColor("#4C5AF0") }
+        val color = try { Color.parseColor(data.getString("gv_color", null) ?: "") } catch (e: Exception) { context.getColor(R.color.godview_accent) }
         if (card == null) {
             v.setTextViewText(R.id.card_title, "Godview")
             v.setTextColor(R.id.card_title, Color.parseColor("#FF111111"))

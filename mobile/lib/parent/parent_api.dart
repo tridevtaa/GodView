@@ -62,10 +62,22 @@ class Child {
   String? get schoolPhone => (school['phone'] as String?)?.trim().isEmpty ?? true ? null : (school['phone'] as String).trim();
 }
 
+List<String> linkedChildIds(List<DbRow> profile) => {
+  for (final row in profile)
+    for (final child in row['children'] as List)
+      child['id'] as String,
+}.toList();
+
 Future<List<Child>> _parentFamily() async {
+  // Scope both reads to this session's linked children. Asking PostgREST for
+  // the entire student list used to evaluate access for every pupil.
+  final profile = await db.rpc('my_guardian_profile').select('children');
+  final ids = linkedChildIds(profile);
+  if (ids.isEmpty) return [];
   final kids = await db
       .from('students')
       .select('id, name, admission_no, photo_path, school_id, enrolments:student_enrolments(class, section, status, session:academic_sessions(id, name, starts_on))')
+      .inFilter('id', ids)
       .order('name');
   final schoolIds = {for (final k in kids) '${k['school_id']}'}.toList();
   const fields = 'id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email';

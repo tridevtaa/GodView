@@ -28,9 +28,9 @@ import {
 import * as facts from "../data/homeFacts.js";
 import * as more from "../data/homeFactsMore.js";
 import { METHODS, rupees } from "../data/money.js";
-import { logOut } from "./AuthGate.jsx";
+import { AccountExit, logOut, switchAccount } from "./AuthGate.jsx";
 import { LogoMark } from "./Logo.jsx";
-import JoinPage, { Field, JoinAccount } from "./JoinPage.jsx";
+import JoinPage, { Field, JoinAccount, SchoolPass, maskedPhone } from "./JoinPage.jsx";
 import { Photo, tintFor } from "./PersonCard.jsx";
 import Receipt from "./Receipt.jsx";
 import InstallPrompt from "./InstallPrompt.jsx";
@@ -81,6 +81,8 @@ const showPhone = (p = "") => p.replace(/^\+?91(\d{5})(\d{5})$/, "+91 $1 $2");
 // results, notes the school shared, and requests to the school.
 export default function ParentApp({ phone }) {
   const [children, setChildren] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loadingFamily, setLoadingFamily] = useState(true);
   const [error, setError] = useState("");
   const badgeKey = `parent.badges.${phone}`;
   const [muted, setMuted] = useState(() => {
@@ -136,6 +138,7 @@ export default function ParentApp({ phone }) {
   // Refresh the dots when the parent comes back to the app or a
   // notification comes in, and every minute.
   useEffect(() => {
+    if (!children?.length) return;
     loadUnread();
     const stop = onFresh(loadUnread);
     const t = setInterval(loadUnread, 60000);
@@ -143,17 +146,28 @@ export default function ParentApp({ phone }) {
       stop();
       clearInterval(t);
     };
-  }, [loadUnread]);
+  }, [loadUnread, children]);
 
   useEffect(() => {
+    let active = true;
+    const fail = () => {
+      if (!active) return;
+      active = false;
+      setError("Couldn’t load your children’s details");
+      setLoadingFamily(false);
+    };
+    const timer = setTimeout(fail, 15000);
     parentFamily()
       .then((kids) => familyGrades(kids, listGrades))
       .then((kids) => {
+        if (!active) return;
+        clearTimeout(timer);
         setChildren(kids);
         setChildId((id) => (kids.some((k) => k.id === id) ? id : kids[0]?.id ?? null));
-      })
-      .catch(() => setError("Couldn’t load your children’s details. Check your connection and reload."));
-  }, []);
+        setLoadingFamily(false);
+      }, fail);
+    return () => { active = false; clearTimeout(timer); };
+  }, [attempt]);
 
   // Notifications: keep this device's subscription current, and open what
   // a tapped notification is about (a conversation, the noticeboard, or a
@@ -211,7 +225,20 @@ export default function ParentApp({ phone }) {
   }, [childId, tab, unread.size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (mustSetPw) return <FirstPassword phone={phone} onDone={() => setMustSetPw(false)} />;
-  if (children && !children.length) return <NotLinked phone={phone} />;
+  if (!children) return (
+    <JoinPage
+      pass={<SchoolPass name="Family access" caption={maskedPhone(phone)} checking={loadingFamily} picture={error ? "magnifier" : "backpack"} />}
+      title={error || "Opening your family account"}
+      text={error ? "Try again or choose another account." : "Checking your school records…"}
+    >
+      {error && <button className="btn btn-primary btn-block" disabled={loadingFamily} onClick={() => {
+        setLoadingFamily(true);
+        setAttempt((n) => n + 1);
+      }}>{loadingFamily ? "Trying again…" : "Try again"}</button>}
+      <AccountExit />
+    </JoinPage>
+  );
+  if (!children.length) return <NotLinked phone={phone} />;
 
   return (
     <div className="pa" data-clarity-mask="True">
@@ -235,8 +262,6 @@ export default function ParentApp({ phone }) {
       <UpdatePrompt />
       <main className="pa-main">
         {pwOpen && <ChangePassword onDone={() => setPwOpen(false)} />}
-        {error && <p className="notice notice-error">{error}</p>}
-        {!children && !error && <div className="pa-hero pa-skeleton" aria-busy="true" />}
 
         {children?.length > 1 && (
           <nav className="pa-kids" aria-label="Your children">
@@ -1074,10 +1099,11 @@ function FirstPassword({ phone, onDone }) {
 
 function NotLinked({ phone }) {
   return (
-    <JoinPage art="magnifier" title="We couldn’t find your child" text={`${showPhone(phone)} isn’t linked to a current student. Ask the school office to add it, then log in again.`}>
+    <JoinPage pass={<SchoolPass name="Family access" caption={maskedPhone(phone)} picture="magnifier" />} title="We couldn’t find your child" text="This number isn’t linked to a current student. Ask the school office to add it, then log in again.">
       <button className="btn btn-primary btn-block" onClick={logOut}>
         Use a different number
       </button>
+      <button className="join-text-btn" onClick={() => switchAccount().catch(() => {})}>Switch account</button>
     </JoinPage>
   );
 }

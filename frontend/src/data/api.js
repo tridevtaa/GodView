@@ -1748,10 +1748,16 @@ const toIndian = (ten) => `+91${String(ten).replace(/\D/g, "").slice(-10)}`;
 
 // The signed-in parent's children with their school, latest class and photo.
 export async function parentFamily() {
+  // Start with the verified guardian's links. The student query still runs
+  // with the signed-in session and its normal permissions.
+  const profile = must(await supabase.rpc("my_guardian_profile").select("children"));
+  const ids = [...new Set(profile.flatMap((p) => p.children.map((child) => child.id)))];
+  if (!ids.length) return [];
   const kids = must(
     await supabase
       .from("students")
       .select("id, name, admission_no, photo_path, school_id, enrolments:student_enrolments(class, section, status, session:academic_sessions(id, name, starts_on, ends_on))")
+      .in("id", ids)
       .order("name")
   );
   const schoolIds = [...new Set(kids.map((k) => k.school_id))];

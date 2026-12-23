@@ -40,7 +40,7 @@ export default function ParentProfile({ family = [], onOpenChild }) {
   return (
     <div className="pa-profile-page">
       <section className="profile-page pa-profile">
-        <header className="ig-hero">
+        <header className="ig-hero profile-pass">
           <div className="ig-top">
             <GuardianPhoto me={me} onSaved={(p) => setMe((m) => ({ ...m, ...p }))} />
             <div className="ig-head">

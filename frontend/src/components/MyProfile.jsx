@@ -61,7 +61,7 @@ export default function MyProfile({ school, session, email, googleName, onBack }
         </button>
       </nav>
 
-      <header className="ig-hero">
+      <header className="ig-hero profile-pass">
         <div className="ig-top">
           <MyPhoto school={school} staff={staff} name={name} onSaved={(p) => setData((d) => ({ ...d, staff: { ...d.staff, ...p } }))} />
           <div className="ig-head">

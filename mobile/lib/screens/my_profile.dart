@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../data/app_state.dart';
+import '../widgets/school_pass.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../data/profile_api.dart';
@@ -100,39 +101,13 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       (Icons.event_outlined, 'Joined the school', joined == null ? '' : DateFormat('d MMM yyyy').format(joined)),
     ];
     return [
-      Row(children: [
-        GestureDetector(
-          onTap: s == null || photoBusy ? null : _photo,
-          child: Stack(children: [
-            CircleAvatar(
-              radius: 36,
-              backgroundColor: C.brandSoft,
-              foregroundImage: photo == null ? null : NetworkImage(photo),
-              child: Text(initials(name), style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 22)),
-            ),
-            if (s != null)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(color: C.surface, shape: BoxShape.circle, border: Border.all(color: C.border)),
-                  child: photoBusy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_camera_outlined, size: 14),
-                ),
-              ),
-          ]),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            Text(
-              [_text(p.member['designation']).isEmpty ? roleLabel[app.role] ?? app.role : _text(p.member['designation']), _text(s?['ref_no'])].where((x) => x.isNotEmpty).join(' · '),
-              style: const TextStyle(color: C.text3),
-            ),
-          ]),
-        ),
-      ]),
+      ProfilePass(
+        name: name,
+        caption: [_text(p.member['designation']).isEmpty ? roleLabel[app.role] ?? app.role : _text(p.member['designation']), _text(s?['ref_no'])].where((x) => x.isNotEmpty).join(' · '),
+        url: photo,
+        busy: photoBusy,
+        onPhoto: s == null ? null : _photo,
+      ),
       if (teacher && app.session != null) ...[
         SectionLabel('Your classes · ${app.session!.name}'),
         Tile(

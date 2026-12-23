@@ -9,7 +9,7 @@
     <item android:id="@android:id/progress">
         <rotate android:fromDegrees="270" android:toDegrees="270" android:pivotX="50%" android:pivotY="50%">
             <shape android:shape="ring" android:innerRadiusRatio="2.7" android:thicknessRatio="10" android:useLevel="true">
-                <solid android:color="#FF4C5AF0" />
+                <solid android:color="@color/godview_accent" />
             </shape>
         </rotate>
     </item>

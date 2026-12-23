@@ -52,7 +52,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="Godview"
-                android:textColor="#FF4C5AF0"
+                android:textColor="@color/godview_accent"
                 android:textSize="13sp"
                 android:textStyle="bold" />
             </LinearLayout>

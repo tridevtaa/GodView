@@ -7,14 +7,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 class C {
   static const appBg = Color(0xFFFAF9F6);
   static const surface = Colors.white;
-  static const surface2 = Color(0xFFF3F4FA);
+  static const surface2 = Color(0xFFF3F4F6);
   static const border = Color(0xFFE4E4E8);
   static const text = Color(0xFF111111);
   static const text2 = Color(0xFF444444);
-  static const text3 = Color(0xFF6B6B6B);
+  static const text3 = Color(0xFF63656B);
   // The school's own colour (owners pick it from [accents]): buttons, the
   // tab bar, the + and the main card on each page.
   static Color get brand => accent.value.main;
+  static Color get cardStart => accent.value == defaultAccent ? const Color(0xFF424347) : brand;
+  static Color get action => accent.value == defaultAccent ? defaultAccent.deep : brand;
   static Color get brandSoft => accent.value.soft;
   static Color get vivid => brand;
   static const success = Color(0xFF5A7D0C);
@@ -41,6 +43,8 @@ class Accent {
   Color get mid => Color.lerp(main, deep, 0.45)!;
 }
 
+const defaultAccent = Accent('onyx', 'Onyx', Color(0xFF1E293B), Color(0xFF020617));
+
 const accents = [
   Accent('iris', 'Iris', Color(0xFF4C5AF0), Color(0xFF2A36C2)),
   Accent('violet', 'Violet', Color(0xFF7C3AED), Color(0xFF4C1D95)),
@@ -49,16 +53,16 @@ const accents = [
   Accent('sunset', 'Sunset', Color(0xFFC2410C), Color(0xFF7C2D12)),
   Accent('emerald', 'Emerald', Color(0xFF047857), Color(0xFF064E3B)),
   Accent('ocean', 'Ocean', Color(0xFF0E7490), Color(0xFF164E63)),
-  Accent('onyx', 'Onyx', Color(0xFF1E293B), Color(0xFF020617)),
+  defaultAccent,
 ];
 
-Accent accentFor(String? key) => accents.firstWhere((a) => a.key == key, orElse: () => accents.first);
+Accent accentFor(String? key) => accents.firstWhere((a) => a.key == key, orElse: () => defaultAccent);
 
 // The colour in use. Changing it repaints the whole app (see main.dart).
-final accent = ValueNotifier<Accent>(accents.first);
+final accent = ValueNotifier<Accent>(defaultAccent);
 
 const _accentKey = 'godview.accent', _mineKey = 'godview.accent.mine';
-String _school = accents.first.key;
+String _school = defaultAccent.key;
 String? _mine;
 
 // The school's colour (owners set it), which anyone can swap for their own.
@@ -80,7 +84,8 @@ Future<void> loadAccent() async {
 // Follow a school's colour (its theme_color), and remember it.
 void useAccent(String? key) {
   _school = accentFor(key).key;
-  SharedPreferences.getInstance().then((p) => p.setString(_accentKey, _school));
+  // Cache explicit school choices only, so a default can change on upgrade.
+  SharedPreferences.getInstance().then((p) => key == null ? p.remove(_accentKey) : p.setString(_accentKey, _school));
   _apply();
 }
 
@@ -103,6 +108,11 @@ ThemeData godviewTheme() {
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: C.text, displayColor: C.text),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: C.action, selectionColor: C.brand.withValues(alpha: .16), selectionHandleColor: C.action),
+    dialogTheme: DialogThemeData(backgroundColor: C.surface, surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      titleTextStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w700, fontSize: 22, letterSpacing: -.65, color: C.text)),
+    snackBarTheme: SnackBarThemeData(backgroundColor: defaultAccent.deep, actionTextColor: Colors.white, behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
     pageTransitionsTheme: PageTransitionsTheme(builders: {...const PageTransitionsTheme().builders, TargetPlatform.iOS: const SwipeBackTransitions()}),
     appBarTheme: const AppBarTheme(
       backgroundColor: C.surface,
@@ -111,7 +121,7 @@ ThemeData godviewTheme() {
       elevation: 0,
       scrolledUnderElevation: 0.5,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: 'Montserrat', fontSize: 17, fontWeight: FontWeight.w600, color: C.text),
+      titleTextStyle: TextStyle(fontFamily: 'Montserrat', fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -.54, color: C.text),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -123,7 +133,10 @@ ThemeData godviewTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: C.brand,
+        backgroundColor: C.action,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: const Color(0xFFE9E9EC),
+        disabledForegroundColor: const Color(0xFF616368),
         minimumSize: const Size(0, 52),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: 15),
@@ -164,7 +177,7 @@ ThemeData godviewTheme() {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: C.appBg,
+      backgroundColor: C.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
