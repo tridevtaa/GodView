@@ -1,6 +1,6 @@
 import { Suspense, createContext, lazy, useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "../supabase.js";
-import { isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, twoStepState, uploadStaffDocument } from "../data/api.js";
+import { forgetDevices, isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, twoStepState, uploadStaffDocument } from "../data/api.js";
 import { saveJoinPhoto } from "../data/photos.js";
 import { gradeLabel } from "./PersonCard.jsx";
 import { LogoMark } from "./Logo.jsx";
@@ -62,11 +62,20 @@ export function switchSchool(id) {
   window.location.reload();
 }
 
-export async function logOut() {
+// This device only: signing out here leaves their other devices signed in.
+export const logOut = () => leave("local");
+
+// Owners: every device signs out and asks for the two-step code again.
+export async function logOutEverywhere() {
+  await forgetDevices();
+  await leave("global");
+}
+
+async function leave(scope) {
   // This device stops getting the person's notifications (while still
   // signed in, so the database lets us remove it).
   await import("../pwa/push.js").then((p) => p.disablePush()).catch(() => {});
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope });
   // Photos kept on this device go with the session (shared computers).
   await globalThis.caches?.delete("godview-photos-v2").catch(() => {});
   // So is everything remembered for speed (lists, photo links).

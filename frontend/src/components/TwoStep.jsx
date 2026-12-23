@@ -1,15 +1,18 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../supabase.js";
+import { rememberDevice } from "../data/api.js";
 import { LogoMark } from "./Logo.jsx";
 
 // Two-step login, after Google sign-in. "code": they've set it up, so a
 // 6-digit code from their authenticator app. "setup": owners and Godview
 // admins who haven't yet: scan the QR code (or open the app on this phone),
 // then type a code to finish. Either way the session then counts as
-// two-step (aal2), which the database needs once it's set up.
+// two-step (aal2), which the database needs once it's set up. The device is
+// remembered, so it isn't asked for the code again.
 export default function TwoStep({ mode, onDone, onSignOut }) {
   const [factor, setFactor] = useState(null); // { id, qr, secret, uri } while setting up
   const [code, setCode] = useState("");
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -48,6 +51,7 @@ export default function TwoStep({ mode, onDone, onSignOut }) {
       if (!id) throw new Error("none");
       const { error: e2 } = await supabase.auth.mfa.challengeAndVerify({ factorId: id, code });
       if (e2) throw e2;
+      await rememberDevice(remember);
       onDone();
     } catch {
       setError("That code didn’t work. Use the newest code in the app and try again.");
@@ -95,6 +99,10 @@ export default function TwoStep({ mode, onDone, onSignOut }) {
             autoFocus={!setup}
             aria-label="6-digit code"
           />
+          <label className="two-step-remember">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+            Remember this device
+          </label>
           {error && <p className="field-error">{error}</p>}
           <button className="btn btn-primary btn-block" disabled={busy || code.length !== 6 || (setup && !factor)}>
             {busy ? "Checking…" : setup ? "Finish setup" : "Continue"}
