@@ -271,7 +271,7 @@ class _EventEditorState extends State<EventEditor> {
 
   Widget _dateButton(String label, String? iso, ValueChanged<String> onPick, {String? from}) => Expanded(
     child: OutlinedButton(
-      style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+      style: OutlinedButton.styleFrom(backgroundColor: C.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusField)), alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
       onPressed: () async {
         final d = await pickDay(context, iso, from: from);
         if (d != null) onPick(d);

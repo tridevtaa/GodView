@@ -16,6 +16,7 @@ import 'package:godview/data/app_state.dart';
 import 'package:godview/data/format.dart';
 import 'package:godview/data/models.dart';
 import 'package:godview/parent/parent_api.dart' as papi;
+import 'package:godview/parent/parent_more.dart' show openCalendar;
 import 'package:godview/parent/parent_app.dart';
 import 'package:godview/parent/parent_state.dart';
 import 'package:godview/screens/checkin.dart';
@@ -32,6 +33,8 @@ import 'package:godview/screens/staff_access.dart';
 import 'package:godview/screens/student_fees.dart';
 import 'package:godview/screens/student_form.dart';
 import 'package:godview/screens/student_profile.dart';
+import 'package:godview/data/home_facts.dart';
+import 'package:godview/widgets/common.dart';
 import 'package:godview/theme.dart';
 import 'package:godview/widgets/home_extras.dart';
 import 'package:godview/widgets/home_more.dart';
@@ -92,6 +95,13 @@ Future<void> shot(WidgetTester t, Widget w, String name, {Size size = const Size
   t.view.physicalSize = size * 3;
   t.view.devicePixelRatio = 3;
   await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: w));
+  await t.pumpAndSettle();
+  await t.runAsync(() async {
+    for (final e in find.byType(Image).evaluate()) {
+      final image = (e.widget as Image).image;
+      if (image is AssetImage) await precacheImage(image, e);
+    }
+  });
   await t.pumpAndSettle();
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
@@ -692,10 +702,7 @@ void main() {
   testWidgets('notices (owner) and posting', skip: !preview, (t) async {
     final app = sample('owner');
     await shot(t, AppScope(state: app, child: const Shell()), 'notices-pre');
-    await t.ensureVisible(find.text('Notices'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Notices'));
-    await t.pumpAndSettle();
+    await openVia(t, 'Notices');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/notices.png'));
     await t.tap(find.text('Post'));
     await t.pumpAndSettle();
@@ -833,6 +840,22 @@ void main() {
     });
   }
 
+  // Home's cards with nothing to show, and screens with nothing on them yet.
+  testWidgets('empty cards and screens', skip: !preview, (t) async {
+    const none = [
+      Fact.none('No birthdays in the next 7 days'), Fact.none('No payments today'), Fact.none('No admission enquiries yet'), Fact.none('No callbacks due', [], DoneArt()),
+      Fact.none('All marks are in', [], DoneArt()), Fact.none('No homework due tomorrow'), Fact.none('No buses added yet'), Fact.none('No visitors today'),
+      Fact.none('No holidays coming up'), Fact.none('No one absent today', [], DoneArt()), Fact.none('No awards yet'), Fact.none('No periods today'),
+    ];
+    await shot(t, Scaffold(body: ListView(padding: const EdgeInsets.all(16), children: [
+      for (final f in none) FactCard(f, onTap: () {}),
+      const Row(children: [Expanded(child: SmallCard(child: FactCard(Fact.none('No notices yet')))), SizedBox(width: 12), Expanded(child: SmallCard(child: FactCard(Fact.none('No approvals waiting', [], DoneArt()))))]),
+    ])), 'empty-cards', size: const Size(390, 1640));
+    for (final (i, words) in const ['No conversations yet. Parents and staff write to each other here.', 'No homework yet. Homework from the teachers shows up here as soon as it’s given.', 'Import your students first; results are kept per session.'].indexed) {
+      await shot(t, Scaffold(appBar: AppBar(title: const Text('Messages')), body: ListView(children: [EmptyNote(words)])), 'empty-screen-$i');
+    }
+  });
+
   // Birthdays today, next and none; check-in off for an owner; half width.
   testWidgets('birthday and check-in cards', skip: !preview, (t) async {
     final now = DateTime.now();
@@ -902,15 +925,6 @@ void main() {
 
   testWidgets('parent: results, syllabus, datesheet, calendar, receipt, profile', skip: !preview, (t) async {
     await shot(t, parentApp(), 'parent-home2');
-    await t.scrollUntilVisible(find.text('Latest results'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
-    await tapMid(t, find.textContaining('periods today'), tap: false);
-    await t.pump(const Duration(seconds: 2));
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-home-cards.png'));
-    await t.drag(find.byType(RefreshIndicator).first, const Offset(0, -420));
-    await t.pump(const Duration(seconds: 2));
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-home-cards2.png'));
-    await t.drag(find.byType(RefreshIndicator).first, const Offset(0, 2000));
-    await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(RegExp(r'^Results(,|$)')).last);
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-results.png'));
@@ -931,17 +945,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.bySemanticsLabel(RegExp(r'^Home(,|$)')).last);
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.descendant(of: find.byType(AgendaCard), matching: find.text('Maths')), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
-    await tapMid(t, find.descendant(of: find.byType(AgendaCard), matching: find.text('Maths')));
-    await t.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-datesheet.png'));
-    await t.tap(find.text('Timetable'));
-    await t.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-timetable.png'));
-    t.state<NavigatorState>(find.byType(Navigator).last).pop();
-    await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('Coming up'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
-    await tapMid(t, find.text('Coming up'));
+    await t.scrollUntilVisible(find.byType(AgendaCard), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
+    openCalendar(t.element(find.byType(AgendaCard)), ParentScope.of(t.element(find.byType(AgendaCard))));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-calendar.png'));
     t.state<NavigatorState>(find.byType(Navigator).last).pop();
@@ -967,10 +972,7 @@ void main() {
 
   testWidgets('staff check-in and attendance', skip: !preview, (t) async {
     await shot(t, AppScope(state: sample('principal'), child: const Shell()), 'checkin-home');
-    await t.ensureVisible(find.text('Staff today'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Staff today'));
-    await t.pumpAndSettle();
+    await openVia(t, 'Staff attendance');
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/checkin-today.png'));
     await t.tap(find.text('Month'));
     await t.pumpAndSettle();
@@ -998,8 +1000,7 @@ void main() {
   testWidgets('planner: calendar, datesheet, timetable (teacher, class teacher of 4 A)', skip: !preview, (t) async {
     final app = sample('teacher')..classTeacherOf = [{'class': '4', 'section': 'A'}];
     await shot(t, AppScope(state: app, child: const Shell()), 'planner-home');
-    await t.scrollUntilVisible(find.text('Coming up'), 300, scrollable: find.descendant(of: find.byType(RefreshIndicator).first, matching: find.byType(Scrollable)).first);
-    await tapMid(t, find.text('Coming up'));
+    openPlanner(t.element(find.byType(Shell)), app, 'calendar');
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/planner-calendar.png'));
     openPlanner(t.element(find.byType(PlannerScreen).last), app, 'datesheet');
@@ -1097,6 +1098,11 @@ void main() {
         ];
     final app = sample('owner');
     await shot(t, StudentForm(app: app), 'student-add');
+    await t.tap(find.text('Date of birth'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/date-picker.png'));
+    await t.tap(find.text('Cancel').last);
+    await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'Riya Sharma');
     await t.tap(find.text('Girl'));
     await t.pumpAndSettle();

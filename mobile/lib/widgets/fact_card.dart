@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/empty_pics.dart';
 import '../data/home_facts.dart';
 import '../theme.dart';
 import 'common.dart';
@@ -86,7 +87,10 @@ class FactCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = fact ?? Fact.none(failed == null ? 'Loading' : 'Couldn’t load $failed', const [], failed == null ? const SplitArt([]) : const RingArt(0));
-    final art = f.art;
+    final small = SmallCard.of(context);
+    // Nothing to show: a picture of what the card is about, not an empty chart.
+    final pic = fact != null && f.value == null && child == null ? RingedPic(emptyPic(f.text), size: small ? 46 : 58, done: f.art is DoneArt) : null;
+    final art = pic == null ? f.art : null;
     VoidCallback? open(FactRow r) {
       if (r.phone case final phone?) return () => launchUrl(Uri.parse('tel:${phone.replaceAll(RegExp(r'[^\d+]'), '')}'));
       if (r.student case final id? when onStudent != null) return () => onStudent!(id);
@@ -96,6 +100,7 @@ class FactCard extends StatelessWidget {
     return HomeTile(
       onTap: onTap,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (pic != null && small) ...[Align(alignment: Alignment.centerLeft, child: pic), const SizedBox(height: 14)],
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -103,13 +108,14 @@ class FactCard extends StatelessWidget {
                 Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.15, color: C.text)),
                 const SizedBox(height: 2),
               ],
-              FactText(f.text),
+              if (pic == null) FactText(f.text) else Text(f.text, style: const TextStyle(fontSize: 15.5, height: 1.35, fontWeight: FontWeight.w600, letterSpacing: -0.2, color: C.text)),
             ]),
           ),
+          if (pic != null && !small) ...[const SizedBox(width: 18), pic, const SizedBox(width: 6)],
           if (HomeArt.beside(art)) ...[const SizedBox(width: 14), HomeArt(art!)],
         ]),
         if (child case final chart?) ...[const SizedBox(height: 14), chart] else if (art != null && !HomeArt.beside(art)) ...[const SizedBox(height: 14), HomeArt(art)],
-        if (f.rows.isNotEmpty && !SmallCard.of(context)) ...[
+        if (f.rows.isNotEmpty && !small) ...[
           const SizedBox(height: 8),
           for (final r in f.rows) FactLine(r, onTap: open(r)),
         ],

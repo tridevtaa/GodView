@@ -1,4 +1,15 @@
 import HomeArt, { beside } from "./HomeArt.jsx";
+import { emptyPic } from "../data/emptyPics.js";
+import { picUrl } from "../data/icons.js";
+
+// A 3D icon with the sign-up badge's fine rings behind it. done: nothing left
+// to do, so it wears a green tick.
+export const EmptyPic = ({ name, done }) => (
+  <span className="hc-pic" aria-hidden="true">
+    <img src={picUrl(name)} alt="" width={58} height={58} loading="lazy" />
+    {done && <img className="hc-pic-done" src={picUrl("check-mark")} alt="" width={21} height={21} />}
+  </span>
+);
 
 const LOADING = { kind: "split", parts: [] };
 const FAILED = { kind: "ring", share: 0, tone: "brand" };
@@ -9,11 +20,14 @@ const FAILED = { kind: "ring", share: 0, tone: "brand" };
 // fact: undefined while loading, null when it couldn't load. name: what it
 // is, to say so. children: a larger chart in place of the small one.
 export default function FactCard({ fact, name, onClick, onStudent, children }) {
+  // Nothing to show: a picture of what the card is about, not an empty chart
+  const pic = fact && fact.value === null && !children && emptyPic(fact.text);
   if (!fact) {
     const what = name?.startsWith("UPI") ? name : name && name[0].toLowerCase() + name.slice(1);
     fact = fact === null ? { value: null, text: `Couldn't load ${what ?? "this"}`, rows: [], art: FAILED } : { value: null, text: name ?? "Loading", rows: [], art: LOADING };
   }
-  const { value, text, art } = fact;
+  const { value, text } = fact;
+  const art = pic ? null : fact.art;
   const own = fact.rows.some((r) => r.phone || (r.student && onStudent));
   const head = (
     <span className="hc-fact-top">
@@ -22,6 +36,7 @@ export default function FactCard({ fact, name, onClick, onStudent, children }) {
         <span className="hc-fact-text">{text}</span>
       </span>
       {beside(art) && <HomeArt art={art} />}
+      {pic && <EmptyPic name={pic} done={fact.art?.kind === "done"} />}
     </span>
   );
   const chart = children || (!beside(art) && art && <HomeArt art={art} />);
@@ -50,7 +65,7 @@ export default function FactCard({ fact, name, onClick, onStudent, children }) {
       })}
     </span>
   );
-  const look = `hc-card hc-fact${value === null ? " is-none" : ""}`;
+  const look = `hc-card hc-fact${value === null ? " is-none" : ""}${pic ? " has-pic" : ""}`;
   if (!own) return <button type="button" className={look} onClick={onClick}>{head}{chart}{rows}</button>;
   return (
     <section className={look}>

@@ -6,7 +6,9 @@ import { peek, swr } from "../data/cache.js";
 import { gradeRank } from "./GradeFilter.jsx";
 import { Photo, classText } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
+import { picUrl } from "../data/icons.js";
 import StatCards from "./StatCards.jsx";
+import { EmptyPic } from "./FactCard.jsx";
 import ClassSwitcher from "./ClassSwitcher.jsx";
 import { haptic } from "../pwa/haptics.js";
 import { localDay as iso, today as todayIso } from "../data/dates.js";
@@ -117,7 +119,7 @@ export default function AttendancePage({ school, session, students, isAdmin, me,
         </div>
       </div>
 
-      {groups.length > 0 && <MonthReport key={`${session.id}|${day.slice(0,7)}`} session={session.id} month={day.slice(0,7)} groups={groups} />}
+      {groups.length > 0 && <MonthReport key={`${session.id}|${day.slice(0,7)}`} session={session.id} month={day.slice(0,7)} groups={groups} onOpenStudent={onOpenStudent} />}
       {group ? (
         <Register me={me} key={`${school.id}|${session.id}|${me}|${group.key}|${day}`} school={school} session={session} day={day} group={group} canMark={canMark(group)} viewer={readOnly} onOpenStudent={onOpenStudent} />
       ) : isAdmin && groups.length > 0 ? (
@@ -397,44 +399,114 @@ function Overview({ session, day, onOpen, tilesAt }) {
   );
 }
 
-function MonthReport({session, month, groups}) {
+const VIEWS = [["absent", "Missed a day"], ["often", "3 or more"], ["all", "Everyone"]];
+const PAGE = 40;
+
+// The month, a square a day for each student: whoever missed most comes first.
+function MonthReport({ session, month, groups, onOpenStudent }) {
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState(null);
-  const [only, setOnly] = useState(false);
+  const [rows, setRows] = useState(null); // false: couldn't load
+  const [view, setView] = useState("absent");
+  const [shown, setShown] = useState(PAGE);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!open) return;
     let live = true;
     setRows(null);
-    monthlyAttendance(session, month).then((r)=>live && setRows(r),()=>live && setRows(false));
-    return () => {live = false;};
-  }, [open, session, month]);
+    monthlyAttendance(session, month).then((r) => live && setRows(r), () => live && setRows(false));
+    return () => {
+      live = false;
+    };
+  }, [open, session, month, attempt]);
+
   const [year, number] = month.split("-").map(Number);
-  const days = Array.from({length:new Date(year, number, 0).getDate()},(_,i)=>i+1);
-  const byStudent = new Map();
-  for(const r of rows || []) {
-    if(!byStudent.has(r.student_id)) byStudent.set(r.student_id, {});
-    byStudent.get(r.student_id)[Number(r.day.slice(-2))] = r.status;
-  }
-  const report = rows ? groups.flatMap((g)=>g.kids.map((k)=>{
-    const marks = byStudent.get(k.id) || {};
-    const totals = MARKS.map(([s])=>Object.values(marks).filter((v)=>v===s).length);
-    return [k.name,k.admission_no,k.class,k.section,...totals,...days.map((d)=>marks[d] || "")];
-  })).filter((r)=>!only || r[5]>=3).sort((a,b)=>b[5]-a[5]) : [];
-  return <details className="panel phase3-stack" onToggle={(e)=>setOpen(e.currentTarget.open)}>
-    <summary>Monthly attendance · {month}</summary>
-    {open && (rows === false ? <p>Report unavailable. Reopen to retry.</p> : !rows ? <p>Loading…</p> : <>
-      <div className="phase3-line">
-        <label><input type="checkbox" checked={only} onChange={(e)=>setOnly(e.target.checked)}/> 3+ absences</label>
-        <button className="btn btn-secondary" disabled={!report.length} onClick={()=>downloadCsv(
-          ["Student","Admission no.","Class","Section",...MARKS.map((m)=>m[2]),...days],report,`attendance-${month}.csv`)}>Download CSV</button>
-      </div>
-      <div className="phase3-scroll">
-        {report.map((r,i)=><details key={i + ":" + r[0]}>
-          <summary>{r[0]} · {r[2]} {r[3]} · {r[5]} absent</summary>
-          <div className="phase3-month">{days.map((day)=><span key={day} title={r[day+7] || "Unmarked"}>{day} {MARKS.find(([v])=>v===r[day+7])?.[1] || "–"}</span>)}</div>
-        </details>)}
-        {!report.length && <p>No students match.</p>}
-      </div>
-    </>)}
-  </details>;
+  const first = new Date(year, number - 1, 1);
+  const name = first.toLocaleDateString("en-IN", { month: "long" });
+  const short = first.toLocaleDateString("en-IN", { month: "short" });
+  const days = Array.from({ length: new Date(year, number, 0).getDate() }, (_, i) => i + 1);
+  const all = useMemo(() => {
+    const by = new Map();
+    for (const r of rows || []) by.set(r.student_id, { ...by.get(r.student_id), [Number(r.day.slice(-2))]: r.status });
+    return groups
+      .flatMap((g) => g.kids.map((kid) => ({ kid, marks: by.get(kid.id) ?? {} })))
+      .map((r) => ({ ...r, missed: Object.keys(r.marks).filter((d) => r.marks[d] === "absent") }))
+      .sort((a, b) => b.missed.length - a.missed.length);
+  }, [rows, groups]);
+  const pick = (v) => all.filter((r) => v === "all" || r.missed.length >= (v === "often" ? 3 : 1));
+  const list = pick(view);
+
+  const download = () =>
+    downloadCsv(
+      ["Student", "Admission no.", "Class", "Section", ...MARKS.map((m) => m[2]), ...days],
+      (view === "often" ? list : all).map(({ kid, marks }) => [
+        kid.name, kid.admission_no, kid.class, kid.section,
+        ...MARKS.map(([s]) => Object.values(marks).filter((v) => v === s).length),
+        ...days.map((d) => marks[d] || ""),
+      ]),
+      `attendance-${month}.csv`
+    );
+
+  return (
+    <section className={`panel mr${open ? " is-open" : ""}`}>
+      <button type="button" className="mr-head" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <img src={picUrl("calendar")} alt="" width={40} height={40} />
+        <span>
+          <strong>{name}</strong>
+          <span className="row-sub">Who missed school, day by day</span>
+        </span>
+        <Icon name="chevronDown" size={18} />
+      </button>
+      {open && rows === false && <p className="mr-note">Couldn’t load the month. <button className="link-btn" onClick={() => setAttempt((n) => n + 1)}>Retry</button></p>}
+      {open && rows === null && <div className="card-skeleton mr-skeleton" />}
+      {open && rows && (
+        <>
+          <div className="mr-bar">
+            <div className="hw-filter" role="group" aria-label="Show">
+              {VIEWS.map(([v, label]) => (
+                <button type="button" key={v} className={view === v ? "is-on" : ""} aria-pressed={view === v} onClick={() => { setView(v); setShown(PAGE); }}>
+                  {label} <span>{pick(v).length}</span>
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" disabled={!all.length} onClick={download}>Download CSV</button>
+          </div>
+          {list.length ? (
+            <ul className="mr-list">
+              {list.slice(0, shown).map(({ kid, marks, missed }) => (
+                <li key={kid.id}>
+                  <button type="button" onClick={() => onOpenStudent(kid.id)}>
+                    <Photo person={kid} className="att-photo" />
+                    <span className="mr-who">
+                      <strong>{kid.name}</strong>
+                      <span className="row-sub">{classText(kid.class, kid.section)}</span>
+                    </span>
+                    <span className="mr-days" aria-hidden="true" style={{ "--days": days.length }}>
+                      {days.map((d) => (
+                        <i key={d} className={marks[d] ? `att-${marks[d]}` : ""} title={`${d} ${short}: ${MARKS.find(([v]) => v === marks[d])?.[2] ?? "Not marked"}`} />
+                      ))}
+                    </span>
+                    <span className={`mr-count${missed.length ? " is-on" : ""}`}>
+                      <b>{missed.length}</b> absent
+                      {missed.length > 0 && <span className="sr-only">, on {missed.join(", ")} {short}</span>}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="mr-none">
+              <EmptyPic name="attendance" done={rows.length > 0} />
+              <strong>{!rows.length ? `Nothing marked in ${name} yet` : view === "often" ? "No one missed 3 days" : "No one missed a day"}</strong>
+            </div>
+          )}
+          <div className="mr-foot">
+            <span className="mr-key">
+              {MARKS.map(([v, , label]) => <span key={v}><i className={`att-${v}`} />{label}</span>)}
+            </span>
+            {list.length > shown && <button type="button" className="link-btn" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, list.length - shown)} more</button>}
+          </div>
+        </>
+      )}
+    </section>
+  );
 }

@@ -90,7 +90,7 @@ void useMyAccent(String? key) {
 }
 
 const radiusTile = 22.0;
-const radiusField = 12.0;
+const radiusField = 16.0;
 
 ThemeData godviewTheme() {
   final base = ThemeData(
@@ -113,15 +113,15 @@ ThemeData godviewTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: C.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: C.border)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: const BorderSide(color: C.border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: C.brand, width: 1.5)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusField), borderSide: const BorderSide(color: C.border)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusField), borderSide: const BorderSide(color: C.border)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(radiusField), borderSide: BorderSide(color: C.brand, width: 1.5)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: C.brand,
-        minimumSize: const Size(0, 46),
+        minimumSize: const Size(0, 52),
         shape: const StadiumBorder(),
         textStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: 15),
       ),
@@ -129,11 +129,41 @@ ThemeData godviewTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: C.text,
-        minimumSize: const Size(0, 42),
+        minimumSize: const Size(0, 46),
         shape: const StadiumBorder(),
         side: const BorderSide(color: C.border),
         textStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: 14),
       ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        backgroundColor: C.surface,
+        foregroundColor: C.text2,
+        selectedBackgroundColor: C.brandSoft,
+        selectedForegroundColor: C.brand,
+        side: const BorderSide(color: C.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusField)),
+        textStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: 14),
+      ),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: C.surface,
+      surfaceTintColor: Colors.transparent,
+      headerBackgroundColor: C.brand,
+      headerForegroundColor: Colors.white,
+      headerHeadlineStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.9),
+      headerHelpStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 13, fontWeight: FontWeight.w500),
+      weekdayStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 12, fontWeight: FontWeight.w600, color: C.text3),
+      dayStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 14.5, fontWeight: FontWeight.w500),
+      yearStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 14.5, fontWeight: FontWeight.w600),
+      dividerColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: C.appBg,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     chipTheme: const ChipThemeData(shape: StadiumBorder(), side: BorderSide(color: C.border), backgroundColor: C.surface),
     dividerTheme: const DividerThemeData(color: C.border, space: 1, thickness: 1),

@@ -30,7 +30,7 @@ class BirthdaysTile extends StatelessWidget {
     final born = birthdays([for (final s in byId.values) (id: s.id, name: s.name, dob: s.dob)], DateTime.now());
     final small = SmallCard.of(context);
     if (born.lead.isEmpty) {
-      return HomeTile(child: Row(children: [Expanded(child: FactText(born.text)), const SizedBox(width: 14), _cake(34)]));
+      return FactCard(Fact.none(born.text));
     }
     return HomeTile(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { latestInsight, runInsight } from "../data/api.js";
 import { rupees, rupeesShort } from "../data/money.js";
 import Icon from "./Icon.jsx";
@@ -207,10 +207,9 @@ function Message({ it, play, from }) {
   );
 }
 
-// The AI card, no title: the Goddess's thoughts, one card per insight in the
-// glass of her panel, stacked like messages, the top one's tail pointing up at
-// her portrait in the top bar. Closed, one short sentence; open, each grows in
-// place to show why and what to do. lead: the page's own tile, first in the
+// The AI card, no title: one white card with a line per insight, the most
+// pressing first, each with a dot in its colour. Closed, one short sentence;
+// open, each grows in place to show why and what to do. lead: the page's own tile, first in the
 // row. Starts closed each time its page opens.
 // opens: screens this page can go to; onPerson(id): a named student.
 export function AiCard({ ins, lead, opens = [], onOpen, onPerson, max = 3 }) {
@@ -224,32 +223,10 @@ export function AiCard({ ins, lead, opens = [], onOpen, onPerson, max = 3 }) {
   const loading = insight === undefined || (ins.running && !insight);
   const when = ins.running ? (insight ? "Updating" : "") : insight ? ago(insight.created_at) : "";
   const play = isFresh(insight?.created_at && `${ins.section}:${insight.created_at}`);
-  // The tail of her top message points at her portrait in the top bar,
-  // wherever that is
-  const card = useRef(null);
-  const [tailRight, setTailRight] = useState(null);
-  useLayoutEffect(() => {
-    const place = () => {
-      const face = document.querySelector(".ask-btn")?.getBoundingClientRect();
-      const box = card.current?.getBoundingClientRect();
-      // Hidden behind a student's page: nothing to measure
-      if (box && !box.width) return;
-      setTailRight(face && box ? box.right - (face.left + face.width / 2) : null);
-    };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, []);
   const lineOf = (p) => p.line ?? [p.class, p.overdue != null ? rupees(p.overdue) : null].filter(Boolean).join(" · ");
 
   return (
-    <section ref={card} className={`ai-card${open ? " is-open" : ""}`}>
-      {tailRight !== null && (
-        <svg className="ai-tail" style={{ right: tailRight - 9 }} width="18" height="9" viewBox="0 0 18 9" aria-hidden="true">
-          <path d="M0 9C5 9 6.5 1 9 1s4 8 9 8z" />
-          <path d="M0 9C5 9 6.5 1 9 1s4 8 9 8" />
-        </svg>
-      )}
+    <section className={`ai-card${open ? " is-open" : ""}`}>
       {open && ins.error && <p className="notice notice-error ai-key-error">{ins.error}</p>}
       <div className={`ai-cards${lead ? " has-lead" : ""}`}>
         {lead && <div className="ai-lead">{lead}</div>}

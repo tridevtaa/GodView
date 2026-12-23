@@ -333,7 +333,7 @@ class _StudentFormState extends State<StudentForm> {
   Widget _date(String k, String label) => Padding(
     padding: const EdgeInsets.only(bottom: 14),
     child: OutlinedButton(
-      style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
+      style: OutlinedButton.styleFrom(backgroundColor: C.surface, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusField)), alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
       onPressed: () => _pickDate(k),
       child: SizedBox(
         width: double.infinity,
@@ -601,6 +601,13 @@ class _StudentFormState extends State<StudentForm> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
         children: [
+          switch (steps[step]) {
+            'Class' => const FormLead('Class and papers', 'graduation-cap'),
+            'Family' => const FormLead('Their family', 'house'),
+            'More' => const FormLead('A little more', 'id-card'),
+            'Bus' => const FormLead('Getting to school', 'school-bus'),
+            _ => FormLead(_isNew ? 'Who’s joining?' : 'About the student', 'student'),
+          },
           ...body,
           if (error != null) ...[const SizedBox(height: 12), ErrorNote(error!)],
         ],

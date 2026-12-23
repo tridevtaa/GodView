@@ -1,20 +1,13 @@
+import FactCard from "./FactCard.jsx";
 import { Photo } from "./PersonCard.jsx";
+import { none } from "../data/homeFacts.js";
 import { picUrl } from "../data/icons.js";
 
 // Home's birthdays: whose it is today (or whose is next), then the faces of
 // the ones after, each with its day.
 // born: from birthdays() in data/homeFacts.js. people: Map of id to student.
 export default function BirthdayCard({ born, people, onClick, onStudent }) {
-  if (!born.lead.length) {
-    return (
-      <button type="button" className="hc-card hc-fact is-none" onClick={onClick}>
-        <span className="hc-fact-top">
-          <span className="hc-fact-text">{born.text}</span>
-          <img src={picUrl("cake")} alt="" width={34} height={34} />
-        </span>
-      </button>
-    );
-  }
+  if (!born.lead.length) return <FactCard fact={none(born.text)} onClick={onClick} />;
   const Row = onStudent ? "button" : "span";
   const open = (id) => (onStudent ? { type: "button", onClick: () => onStudent(id) } : {});
   return (

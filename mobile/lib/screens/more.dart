@@ -100,7 +100,7 @@ class _Section extends StatelessWidget {
         child: Row(children: [
           Container(width: 8, height: 8, decoration: BoxDecoration(color: tint, shape: BoxShape.circle)),
           const SizedBox(width: 8),
-          Text(title.toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.text3, letterSpacing: 1)),
+          Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.text2, letterSpacing: -0.1)),
         ]),
       ),
       LayoutBuilder(
