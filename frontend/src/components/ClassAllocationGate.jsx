@@ -3,7 +3,8 @@ import { listGrades, myClassAllocationRequest, requestClassAllocation } from "..
 import ClassPicker from "./ClassPicker.jsx";
 import { gradeLabel } from "./PersonCard.jsx";
 import { logOut } from "./AuthGate.jsx";
-import { LogoMark } from "./Logo.jsx";
+import Choice from "./Choice.jsx";
+import JoinPage, { Field, JoinAccount } from "./JoinPage.jsx";
 
 // The school's classes and their sections, as pickable options. From the
 // class list (any member can read it), not from enrolments: a teacher with
@@ -20,19 +21,7 @@ const keyOf = (c) => `${c.class}|${c.section ?? ""}`;
 // pick travels with the request as in_charge on that class.
 export function InChargePicker({ classes, value, onChange }) {
   if (!classes.length) return null;
-  return (
-    <label>
-      <span>Class teacher of</span>
-      <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">None</option>
-        {classes.map((c) => (
-          <option key={keyOf(c)} value={keyOf(c)}>
-            {classText(c)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  return <Choice label="Class teacher of" options={[["", "None"], ...classes.map((c) => [keyOf(c), classText(c)])]} value={value} onChange={onChange} />;
 }
 
 export const withInCharge = (classes, key) => classes.map(({ in_charge, ...c }) => ({ ...c, in_charge: keyOf(c) === key }));
@@ -43,7 +32,7 @@ export const inChargeKey = (classes = []) => {
 
 // Full-screen, shown instead of the dashboard to a teacher with no classes
 // assigned this session: pick classes, then wait for the owner to approve.
-export default function ClassAllocationGate({ school, session }) {
+export default function ClassAllocationGate({ school, session, email }) {
   const [classOptions, setClassOptions] = useState([]);
   const [request, setRequest] = useState(undefined); // undefined = loading, null = none yet
   const [classes, setClasses] = useState([]);
@@ -89,78 +78,34 @@ export default function ClassAllocationGate({ school, session }) {
     }
   }
 
-  if (request === undefined) {
-    return <main data-clarity-mask="True" className="auth-screen" aria-busy="true" />;
-  }
+  const account = <JoinAccount email={email} actions={[["Sign out", logOut]]} />;
+  if (request === undefined) return <JoinPage inside title="" />;
 
   if (request?.status === "pending") {
     return (
-      <main data-clarity-mask="True" className="auth-screen">
-        <div className="auth-card">
-          <div className="auth-brand">
-            <LogoMark size={44} />
-          </div>
-          <div className="request-form">
-            <h1>Waiting for approval</h1>
-            <p className="muted">
-              {school.name}’s owner hasn’t reviewed your classes yet. You’ll land on your dashboard as soon as they approve.
-            </p>
-            <dl className="summary-list">
-              <div>
-                <dt>Classes</dt>
-                <dd className="summary-wrap">{classList(request.classes)}</dd>
-              </div>
-            </dl>
-            <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
-              Check again
-            </button>
-            <button className="btn btn-secondary btn-block" onClick={() => setRequest(null)}>
-              Update request
-            </button>
-            <button className="btn btn-secondary btn-block" onClick={logOut}>
-              Sign out
-            </button>
-          </div>
-        </div>
-      </main>
+      <JoinPage inside art="teacher" title="Waiting for approval" text={`You’ll have ${classList(request.classes)} once ${school.name} approves.`} account={account}>
+        <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
+          Check again
+        </button>
+        <button type="button" className="join-text-btn" onClick={() => setRequest(null)}>
+          Change my classes
+        </button>
+      </JoinPage>
     );
   }
 
   return (
-    <main data-clarity-mask="True" className="auth-screen">
-      <div className="auth-card">
-        <div className="auth-brand">
-          <LogoMark size={44} />
-        </div>
-        <form className="request-form request-form-wide" onSubmit={submit}>
-          <h1>Pick your classes</h1>
-          <p className="muted">
-            {request?.status === "rejected"
-              ? `${school.name} didn’t approve your last request. Pick again.`
-              : `One more step before your dashboard: tell ${school.name} which classes you teach.`}
-          </p>
-          <div className="field-block">
-            <span className="field-label">Your classes{session?.name ? ` for ${session.name}` : ""}</span>
-            <ClassPicker options={classOptions} value={classes} onChange={setClasses} />
-          </div>
-          <InChargePicker classes={classes} value={classes.some((c) => keyOf(c) === inCharge) ? inCharge : ""} onChange={setInCharge} />
-          <label>
-            <span>Subjects you teach</span>
-            <input value={subjects} onChange={(e) => setSubjects(e.target.value)} maxLength={200} placeholder="e.g. Maths, EVS" />
-          </label>
-          <label>
-            <span>Note for the owner</span>
-            <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Optional" />
-          </label>
-          {error && <p className="field-error">{error}</p>}
-          <button className="btn btn-primary btn-block" disabled={busy || !classes.length}>
-            {busy ? "Sending…" : "Send request"}
-          </button>
-          <button type="button" className="btn btn-secondary btn-block" onClick={logOut}>
-            Sign out
-          </button>
-        </form>
-      </div>
-    </main>
+    <JoinPage inside lead art="teacher" title="Your classes" text={request?.status === "rejected" ? `${school.name} didn’t approve your last list. Pick again.` : "Which ones do you teach?"} account={account}>
+      <form className="join-form" onSubmit={submit}>
+        <ClassPicker options={classOptions} value={classes} onChange={setClasses} />
+        <InChargePicker classes={classes} value={classes.some((c) => keyOf(c) === inCharge) ? inCharge : ""} onChange={setInCharge} />
+        <Field label="Subjects (optional)" value={subjects} onChange={(e) => setSubjects(e.target.value)} maxLength={200} />
+        <Field label="Note for the owner (optional)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} />
+        {error && <p className="field-error">{error}</p>}
+        <button className="btn btn-primary btn-block" disabled={busy || !classes.length}>
+          {busy ? "Sending…" : "Send to the owner"}
+        </button>
+      </form>
+    </JoinPage>
   );
 }

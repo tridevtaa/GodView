@@ -1,20 +1,17 @@
 import { Suspense, createContext, lazy, useContext, useEffect, useRef, useState } from "react";
 import { SESSION_KEY, supabase } from "../supabase.js";
 import { forgetAccount, listAccounts, noteAccount, sessionUser, swapSession } from "../data/accounts.js";
-import { forgetDevices, isGodviewAdmin, listMemberships, logoUrl, lookupJoinCode, myAccessRequests, requestAccess, twoStepState } from "../data/api.js";
-import { saveJoinPhoto } from "../data/photos.js";
-import { gradeLabel } from "./PersonCard.jsx";
-import { LogoMark } from "./Logo.jsx";
+import { forgetDevices, isGodviewAdmin, listMemberships, myAccessRequests, twoStepState } from "../data/api.js";
 import ParentSignIn from "./ParentSignIn.jsx";
 import TwoStep from "./TwoStep.jsx";
 import ChooseAccount from "./ChooseAccount.jsx";
+import JoinSchool from "./JoinSchool.jsx";
+import JoinPage, { GoogleG, JoinAccount } from "./JoinPage.jsx";
 import FinishRequest from "./FinishRequest.jsx";
 import WaitingScreen from "./WaitingScreen.jsx";
 import { requestComplete } from "../data/joinRequest.js";
-import { StepBar } from "./Steps.jsx";
 import Icon from "./Icon.jsx";
 import { isStandalone, parentLoginLive } from "../pwa/install.js";
-import DesignationField from "./Designation.jsx";
 
 // Parents get their own, separate screens (loaded only for them).
 const ParentApp = lazy(() => import("./ParentApp.jsx"));
@@ -127,214 +124,15 @@ const toUser = (u) => ({
   photoURL: u.user_metadata?.avatar_url || u.user_metadata?.picture || "",
 });
 
-// Shown to someone signed in who isn't a member of any school yet:
-// 1) the school's join code, 2) their details, then the request is sent and
-// they finish it while they wait (FinishRequest).
-function RequestAccess({ user, onSchool, onSent }) {
-  const [step, setStep] = useState("code");
-  const [code, setCode] = useState("");
-  const [school, setSchool] = useState(null); // { school_name, session_name, classes }
-  const [form, setForm] = useState({
-    fullName: user.displayName || "",
-    designation: "",
-    phone: "",
-    subjects: "",
-    note: "",
-    photoPath: "",
-    policyAgreed: false,
-  });
-  const [photo, setPhoto] = useState({ preview: "", busy: false, error: "" });
-  // The details come in three short screens: photo, about you, then the
-  // school's policy (if it has one). Documents come next, while they wait,
-  // and classes from the dashboard once the owner has approved access.
-  const [part, setPart] = useState(0);
-
-  async function pickPhoto(e) {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setPhoto({ preview: URL.createObjectURL(file), busy: true, error: "" });
-    try {
-      const photoPath = await saveJoinPhoto(file);
-      setForm((f) => ({ ...f, photoPath }));
-      setPhoto((p) => ({ ...p, busy: false }));
-    } catch (err) {
-      console.error("[join-photo]", err);
-      setForm((f) => ({ ...f, photoPath: "" }));
-      setPhoto({ preview: "", busy: false, error: "Couldn’t save that photo. Try another one." });
-    }
-  }
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-
-  async function findSchool(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const found = await lookupJoinCode(code);
-      if (!found) setError("That code didn’t match a school. Check it with your school office.");
-      else {
-        setSchool(found);
-        onSchool(found);
-        setStep("details");
-      }
-    } catch {
-      setError("Couldn’t check the code. Please try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const hasPolicy = Boolean(school?.staff_policy?.trim());
-  const partOk = [
-    Boolean(form.photoPath) && !photo.busy,
-    Boolean(form.fullName.trim() && form.designation.trim()),
-    !hasPolicy || form.policyAgreed,
-  ];
-  const last = partOk.length - 1;
-
-  async function submit(e) {
-    e.preventDefault();
-    if (part < last) {
-      if (partOk[part]) (setPart(part + 1), setError(""));
-      return;
-    }
-    setBusy(true);
-    setError("");
-    if (!form.photoPath) {
-      setBusy(false);
-      return setError("Add a photo of yourself so the school can recognise you.");
-    }
-    try {
-      await requestAccess(code, form);
-      await onSent();
-    } catch (err) {
-      const msg = err?.message ?? "";
-      setError(
-        /photo/i.test(msg)
-          ? "Add a photo of yourself so the school can recognise you."
-          : /policy/i.test(msg)
-          ? "Agree to the school policy first."
-          : "Couldn’t send the request. Please try again."
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (step === "code") {
-    return (
-      <form className="request-form" onSubmit={findSchool}>
-        <h1>Join your school</h1>
-        <p className="muted">
-          {user.email} isn’t part of a school on Godview yet. Enter the join code from your school office.
-        </p>
-        <label>
-          <span>School join code</span>
-          <input
-            className="code-input"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="e.g. MAV-7K2Q-9XPD"
-            autoComplete="off"
-            spellCheck={false}
-            required
-          />
-        </label>
-        {error && <p className="field-error">{error}</p>}
-        <button className="btn btn-primary btn-block" disabled={busy || code.replace(/[^a-z0-9]/gi, "").length < 8}>
-          {busy ? "Checking…" : "Continue"}
-        </button>
-        <button type="button" className="btn btn-secondary btn-block" onClick={logOut}>
-          Use a different account
-        </button>
-      </form>
-    );
-  }
-
-  return (
-    <form className="request-form request-form-wide" onSubmit={submit}>
-      <h1>{school.school_name}</h1>
-      <StepBar steps={["Photo", "About you", "Policy"]} step={part} onPick={setPart} canPick={(i) => partOk.slice(0, i).every(Boolean)} />
-
-      {part === 0 && (
-        <div className="join-photo join-photo-big">
-          <label className={`join-photo-pick${form.photoPath ? " is-set" : ""}`}>
-            {photo.preview ? <img src={photo.preview} alt="Your photo" /> : <Icon name="camera" size={30} />}
-            <input type="file" accept="image/*" onChange={pickPhoto} hidden />
-          </label>
-          <span className="row-sub">
-            {photo.busy ? "Saving…" : form.photoPath ? "Looks good. Tap it to change." : "A clear photo of your face, so staff and parents recognise you."}
-          </span>
-          {photo.error && <span className="field-error">{photo.error}</span>}
-        </div>
-      )}
-
-      {part === 1 && (
-        <>
-          <label>
-            <span>Full name *</span>
-            <input value={form.fullName} onChange={set("fullName")} required maxLength={120} autoComplete="name" autoFocus />
-          </label>
-          <DesignationField value={form.designation} onChange={(designation) => setForm((f) => ({ ...f, designation }))} />
-          <label>
-            <span>Phone</span>
-            <input type="tel" value={form.phone} onChange={set("phone")} maxLength={20} autoComplete="tel" />
-          </label>
-          <label>
-            <span>Subjects you teach</span>
-            <input value={form.subjects} onChange={set("subjects")} maxLength={200} placeholder="e.g. Maths, EVS" />
-          </label>
-        </>
-      )}
-
-      {part === 2 && (
-        <div className="field-block">
-          {hasPolicy ? (
-            <>
-              <span className="field-label">{school.school_name}’s staff policy</span>
-              <p className="policy-text">{school.staff_policy}</p>
-              <label className="checkbox checkbox-inline">
-                <input type="checkbox" checked={form.policyAgreed} onChange={(e) => setForm({ ...form, policyAgreed: e.target.checked })} />
-                <span>I’ve read and agree to this policy.</span>
-              </label>
-            </>
-          ) : (
-            <p className="row-sub">{school.school_name} hasn’t set a staff policy yet. Nothing to agree to here, tap Next.</p>
-          )}
-          <label>
-            <span>Note for the owner</span>
-            <input value={form.note} onChange={set("note")} maxLength={500} placeholder="Optional" />
-          </label>
-        </div>
-      )}
-
-      {error && <p className="field-error">{error}</p>}
-      <button className="btn btn-primary btn-block" disabled={busy || !partOk[part]}>
-        {part < last ? "Next" : busy ? "Sending…" : "Send request"}
-      </button>
-      <button type="button" className="btn btn-secondary btn-block" onClick={() => (part > 0 ? setPart(part - 1) : setStep("code"))}>
-        Back
-      </button>
-    </form>
-  );
-}
-
 const when = (iso) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 // For someone signed in without access: their latest request's status, or
 // the join form if they haven't asked (or want to ask again / update it).
-function JoinStatus({ requests: loaded = [], user, onSchool }) {
+function JoinStatus({ requests: loaded = [], user }) {
   const [requests, setRequests] = useState(loaded);
   const latest = requests[0];
   const [joining, setJoining] = useState(!latest || latest.status === "approved");
   const [editing, setEditing] = useState(false); // back from the waiting screen
-
-  useEffect(() => {
-    if (!joining && latest) onSchool(latest);
-  }, [joining, latest, onSchool]);
 
   // Just sent: on to the waiting screen. If the request isn't there (the
   // code was changed, or they're already in), look again from the start.
@@ -345,38 +143,33 @@ function JoinStatus({ requests: loaded = [], user, onSchool }) {
     setJoining(false);
   }
 
-  if (joining) return <RequestAccess user={user} onSchool={onSchool} onSent={sent} />;
+  if (joining) return <JoinSchool user={user} onSent={sent} onSwitch={() => switchAccount()} onSignOut={logOut} />;
 
-  const again = () => {
-    onSchool(null);
-    setJoining(true);
-  };
+  const again = () => setJoining(true);
+  const answered = (rows) => (rows.length ? setRequests(rows) : window.location.reload());
   if (latest.status === "pending" && requestComplete(latest) && !editing) {
-    return <WaitingScreen request={latest} user={user} onAnswer={(rows) => (rows.length ? setRequests(rows) : window.location.reload())} onEdit={() => setEditing(true)} onSwitch={() => switchAccount()} onSignOut={logOut} />;
+    return <WaitingScreen request={latest} user={user} onAnswer={answered} onEdit={() => setEditing(true)} onSwitch={() => switchAccount()} onSignOut={logOut} />;
   }
   if (latest.status === "pending") {
-    return <FinishRequest request={latest} onChange={(d) => setRequests((all) => [{ ...all[0], ...d }, ...all.slice(1)])} onDone={() => setEditing(false)} onEdit={again} onSwitch={() => switchAccount()} onSignOut={logOut} />;
+    return <FinishRequest request={latest} user={user} onAnswer={answered} onChange={(d) => setRequests((all) => [{ ...all[0], ...d }, ...all.slice(1)])} onDone={() => setEditing(false)} onEdit={again} onSwitch={() => switchAccount()} onSignOut={logOut} />;
   }
   return (
-    <div className="request-form">
-      <h1>Request not approved</h1>
-      <p className="muted">
-        {latest.school_name} didn’t approve your request{latest.decided_at ? ` on ${when(latest.decided_at)}` : ""}. Check with the school office, then you can ask again.
-      </p>
+    <JoinPage
+      art="paper-plane"
+      title="Request not approved"
+      text={`${latest.school_name} said no${latest.decided_at ? ` on ${when(latest.decided_at)}` : ""}. Check with the school office, then ask again.`}
+      account={<JoinAccount email={user.email} actions={[["Switch account", () => switchAccount().catch(() => {})], ["Sign out", logOut]]} />}
+    >
       <button className="btn btn-primary btn-block" onClick={again}>
-        Request again
+        Ask again <Icon name="arrowRight" size={19} />
       </button>
-      <button className="btn btn-secondary btn-block" onClick={logOut}>
-        Sign out
-      </button>
-    </div>
+    </JoinPage>
   );
 }
 
 export default function AuthGate({ children }) {
   const [state, setState] = useState({ status: "loading" });
   const [error, setError] = useState("");
-  const [joinSchool, setJoinSchool] = useState(null); // school found by join code
   const [parentLogin, setParentLogin] = useState(() => window.location.pathname.startsWith("/parent"));
   const showParentLogin = (on) => {
     setParentLogin(on);
@@ -508,59 +301,35 @@ export default function AuthGate({ children }) {
     return <main data-clarity-mask="True" className="auth-screen" aria-busy="true" />;
   }
 
-  return (
-    <main data-clarity-mask="True" className="auth-screen">
-      <div className="auth-card">
-        <div className="auth-brand">
-          <LogoMark size={44} />
-          {joinSchool?.logo_path && (
-            <>
-              <span className="logo-x" aria-hidden="true">×</span>
-              <img className="auth-brand-school" src={logoUrl(joinSchool.logo_path)} alt={joinSchool.school_name} />
-            </>
-          )}
-        </div>
-        {state.status === "checking" ? (
-          <p className="muted">Checking access…</p>
-        ) : state.status === "stuck" ? (
-          <>
-            <p className="muted">Couldn’t reach Godview. Check your internet and try again.</p>
-            <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
-              Try again
-            </button>
-            <button className="btn btn-secondary btn-block" onClick={logOut}>
-              Sign out
-            </button>
-          </>
-        ) : (
-          <JoinStatus requests={state.requests} user={state.user} onSchool={setJoinSchool} />
-        )}
-      </div>
-    </main>
-  );
+  if (state.status === "checking") return <JoinPage title="Checking access…" />;
+  if (state.status === "stuck") {
+    return (
+      <JoinPage art="telephone" title="Couldn’t reach Godview" text="Check your internet and try again.">
+        <button className="btn btn-primary btn-block" onClick={() => window.location.reload()}>
+          Try again
+        </button>
+        <button type="button" className="join-text-btn" onClick={logOut}>
+          Sign out
+        </button>
+      </JoinPage>
+    );
+  }
+  return <JoinStatus requests={state.requests} user={state.user} />;
 }
 
 // First screen of the installed app for someone signed out.
 function AppWelcome({ onStaff, onParent, error }) {
   return (
-    <main data-clarity-mask="True" className="auth-screen app-welcome">
-      <div className="auth-card">
-        <span className="app-welcome-mark">
-          <LogoMark size={44} />
-        </span>
-        <h1>Welcome to Godview</h1>
-        <p className="muted">Your school, in your pocket.</p>
-        {parentLoginLive && (
-          <button className="btn btn-primary btn-block app-welcome-btn" onClick={onParent}>
-            <Icon name="phone" />
-            I’m a parent
-          </button>
-        )}
-        <button className={`btn btn-block app-welcome-btn ${parentLoginLive ? "btn-secondary" : "btn-primary"}`} onClick={onStaff}>
-          {parentLoginLive ? "School staff: log in with Google" : "Log in with Google"}
+    <JoinPage art="school" title="Your school, in one place">
+      {parentLoginLive && (
+        <button className="btn btn-primary btn-block" onClick={onParent}>
+          I’m a parent <Icon name="arrowRight" size={19} />
         </button>
-        {error && <p className="field-error">{error}</p>}
-      </div>
-    </main>
+      )}
+      <button className={`btn btn-block ${parentLoginLive ? "btn-secondary" : "btn-primary"}`} onClick={() => onStaff()}>
+        <GoogleG /> Staff sign in or sign up
+      </button>
+      {error && <p className="field-error">{error}</p>}
+    </JoinPage>
   );
 }

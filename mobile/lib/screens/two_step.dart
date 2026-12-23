@@ -167,7 +167,7 @@ class _TwoStepState extends State<TwoStep> {
     final key = (secret ?? '').replaceAllMapped(RegExp(r'.{4}'), (m) => '${m[0]} ').trim();
     return AccessPanel(
       compact: setup,
-      icon: Icons.lock_outline_rounded,
+      pic: 'login',
       title: setup ? 'Protect your account' : 'Two-step login',
       detail: setup
           ? 'Add Godview to your authenticator app, then enter the 6-digit code.'

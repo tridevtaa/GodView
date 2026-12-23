@@ -1049,7 +1049,7 @@ export default function App() {
     return f;
   }, [asking, currentSession, searchStudents, seesFees, isOwner, routes, today, inboxCount, pendingCount]);
   if (needsClasses) {
-    return <ClassAllocationGate school={school} session={currentSession} />;
+    return <ClassAllocationGate school={school} session={currentSession} email={user.email} />;
   }
 
   return (

@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { parentPasswordLogin } from "../data/api.js";
-import { LogoMark } from "./Logo.jsx";
+import JoinPage from "./JoinPage.jsx";
 import Icon from "./Icon.jsx";
-import "./parent.css";
 
 const MESSAGES = {
   wrong: "That number and password didn’t match. First time? Use the login code the school sent you, like K7M2-Q9XP. Codes work once, for 14 days.",
@@ -38,62 +37,45 @@ export default function ParentSignIn({ onBack }) {
   }
 
   return (
-    <main data-clarity-mask="True" className="auth-screen pa-auth">
-      <div className="auth-card pa-signin">
-        <div className="pa-signin-mark">
-          <LogoMark size={40} />
-        </div>
-        <form onSubmit={submit} className="pa-signin-form">
-          <h1>Parent login</h1>
-          <p className="muted">Use the mobile number your child’s school has on record.</p>
-          <label className="pa-field-label" htmlFor="pa-phone">
-            Mobile number
-          </label>
-          <label className="pa-phone">
-            <span className="pa-cc">+91</span>
-            <input
-              id="pa-phone"
-              inputMode="numeric"
-              autoComplete="username"
-              placeholder="98765 43210"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 11))}
-              autoFocus
-            />
-          </label>
-          <label className="pa-field-label" htmlFor="pa-password">
-            Password or login code
-          </label>
-          <span className="pa-password">
-            <input
-              id="pa-password"
-              type={show ? "text" : "password"}
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button type="button" className="link-btn" onClick={() => setShow((s) => !s)}>
-              {show ? "Hide" : "Show"}
-            </button>
-          </span>
-          <p className="pa-hint-text">
-            <Icon name="check" size={13} /> First time? Use the login code your school sent you, like <strong>K7M2-Q9XP</strong>.
-          </p>
-          {error && <p className="field-error">{error}</p>}
-          <button className="btn btn-primary btn-block" disabled={busy || !valid}>
-            {busy ? "Logging in…" : "Log in"}
+    <JoinPage art="backpack" title="Parent login" text="Use the mobile number your child’s school has.">
+      <form className="join-form" onSubmit={submit}>
+        <label className="join-field has-prefix">
+          <b aria-hidden="true">+91</b>
+          <input
+            inputMode="numeric"
+            autoComplete="username"
+            placeholder=" "
+            value={phone}
+            onChange={(e) => (setPhone(e.target.value.replace(/[^\d ]/g, "").slice(0, 11)), setError(""))}
+            autoFocus
+          />
+          <span>Mobile number</span>
+        </label>
+        <div className="join-field has-action">
+          <input
+            id="join-password"
+            type={show ? "text" : "password"}
+            autoComplete="current-password"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder=" "
+            value={password}
+            onChange={(e) => (setPassword(e.target.value), setError(""))}
+          />
+          <label htmlFor="join-password">Password or code</label>
+          <button type="button" onClick={() => setShow((s) => !s)}>
+            {show ? "Hide" : "Show"}
           </button>
-        </form>
-        <button type="button" className="link-btn pa-back" onClick={onBack}>
-          <Icon name="arrowLeft" size={14} /> Back
+        </div>
+        {error ? <p className="field-error" role="alert">{error}</p> : <p className="join-note">First time? Use the code the school sent you, like K7M2-Q9XP.</p>}
+        <button className="btn btn-primary btn-block" disabled={busy || !valid}>
+          {busy ? "Logging in…" : "Log in"} <Icon name="arrowRight" size={19} />
         </button>
-        <p className="pa-staff">
-          School staff? <button className="link-btn" onClick={onBack}>Log in with Google</button>
-        </p>
-      </div>
-    </main>
+      </form>
+      <button type="button" className="join-text-btn" onClick={onBack}>
+        Back
+      </button>
+    </JoinPage>
   );
 }

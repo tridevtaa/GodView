@@ -102,7 +102,7 @@ void main() {
     expect(find.textContaining('No school found'), findsOneWidget);
     await t.enterText(find.byType(TextField), '12345678');
     await tap('Find my school');
-    expect(find.text('Welcome, Priya!'), findsOneWidget);
+    expect(find.text('Welcome, Priya'), findsOneWidget);
     expect(find.text('Mountain School'), findsOneWidget);
     await t.pump(const Duration(seconds: 4));
     await t.pumpAndSettle();
