@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { studentLedger } from "../data/api.js";
@@ -377,7 +378,7 @@ export function MonthAttendance({ studentId, title = "Attendance" }) {
       <div aria-live="polite">
         {result?.key !== key ? "Loading attendance…" : result.error ? (
           <p>Couldn’t load attendance. <button className="link-btn" onClick={() => setRetry(retry + 1)}>Retry</button></p>
-        ) : !days.length ? "No attendance recorded this month." : (
+        ) : !days.length ? <Empty small about="attendance" title="No attendance this month" /> : (
           <>
             <div className="month-att-dots" aria-hidden="true">
               {days.map((d) => <i key={d.day} className={`att-dot att-${d.status}`} title={`${d.day}: ${d.status}`} />)}
@@ -956,7 +957,7 @@ export default function ProfileModal({ person, mode, initialTab = "details", sch
             <div className="profile-groups">
               {isStudent && <StudentActivity person={person} sessionId={sessionId} fees={isAdmin && perms.fees >= 1} results={perms.results >= 1} attendance={perms.attendance >= 1}/>}
               {isStudent && perms.attendance >= 1 && <MonthAttendance studentId={person.id} />}
-              {groups.length === 0 && <p className="row-sub">No details recorded yet.</p>}
+              {groups.length === 0 && <Empty small about="document" title="No details yet" />}
               {/* One card per group (Family, Personal, School…): each fact
                   with its icon, its value, and what it is underneath */}
               {groups.map(([title, rows]) => (
@@ -1085,7 +1086,7 @@ function StudentActivity({person, sessionId, fees, results, attendance}) {
   },[open,person.id,person.admission_date,sessionId,fees,results,attendance]);
   return <details className="profile-group phase3-stack" onToggle={(e)=>setOpen(e.currentTarget.open)}>
     <summary>Student activity</summary>
-    {events===null?"Loading…":events===false?"Couldn’t load activity. Reopen to retry.":!events.length?"No activity recorded.":
+    {events===null?"Loading…":events===false?"Couldn’t load activity. Reopen to retry.":!events.length?<Empty small about="track" title="No activity yet" />:
       events.map(([date,label],i)=><div className="phase3-line" key={i}><time>{String(date??"").slice(0,10)}</time><span>{label}</span></div>)}
   </details>;
 }

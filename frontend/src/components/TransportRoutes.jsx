@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addRoute, addStop, deleteRoute, deleteStop, listAreas, listBuses, putOnStop, reorderStops, updateRoute, updateStop } from "../data/api.js";
 import { BusForm, BusList, busAlerts, label as busLabel, plate } from "./Buses.jsx";
@@ -489,7 +490,7 @@ function RouteCard({ school, route: saved, riders, act, areas, usedOn, onOpenPic
               </li>
             ),
           ])}
-          {route.stops.length === 0 && !adding && <li className="row-sub tr-empty">No stops yet. Add them in the order the bus reaches them.</li>}
+          {route.stops.length === 0 && !adding && <li className="tr-empty"><Empty small about="routes" title="No stops yet" text="Add them in the order the bus reaches them." /></li>}
           <li className="tr-add-stop">
             {adding ? (
               <div className="tr-stop-search">

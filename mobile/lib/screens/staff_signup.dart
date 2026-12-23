@@ -6,6 +6,7 @@ import '../data/api.dart' show heroUrl;
 import '../data/models.dart';
 import '../data/signup_api.dart';
 import '../theme.dart';
+import '../widgets/swipe_back.dart';
 import '../widgets/access_panel.dart';
 import '../widgets/account_switcher.dart';
 import '../widgets/finish_request.dart';
@@ -256,7 +257,7 @@ class _StaffSignupState extends State<StaffSignup> {
       onPopInvokedWithResult: (popped, _) {
         if (!popped && !busy && back != null) _go(back);
       },
-      child: AccessPanel(
+      child: SwipeBack(on: () => back != null && !busy, onBack: () => _go(back!), child: AccessPanel(
         compact: stage == _Stage.details || stage == _Stage.review || stage == _Stage.classes || stage == _Stage.more || (stage == _Stage.pending && canFinish),
         step: switch (stage) {
           _Stage.code => 1,
@@ -543,7 +544,7 @@ class _StaffSignupState extends State<StaffSignup> {
             TextButton(onPressed: busy ? null : () => showAccounts(context, widget.onSignOut), child: const Text('Switch account')),
           ],
         ],
-      ),
+      )),
     );
   }
 }

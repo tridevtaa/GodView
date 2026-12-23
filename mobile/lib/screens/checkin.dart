@@ -279,7 +279,7 @@ class _StaffTodayTileState extends State<StaffTodayTile> {
 
   Future<void> _turnOn() async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _Settings(schoolId: widget.app.school.id, settings: settings!, canLocate: widget.app.isAdmin, turnOn: true)),
+      MaterialPageRoute(builder: (_) => _Settings(schoolId: widget.app.school.id, settings: settings!, canLocate: widget.app.isAdmin, turnOn: true)),
     );
     if (saved != true) return;
     _load();
@@ -373,7 +373,6 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
   Future<void> _openSettings(AppState app) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        fullscreenDialog: true,
         builder: (_) => _Settings(schoolId: app.school.id, settings: settings!, canLocate: app.isAdmin),
       ),
     );

@@ -11,6 +11,7 @@ const phone = () => window.matchMedia("(max-width: 760px)").matches;
 const MIN_X = 70; // px across
 const MAX_TILT = 0.6; // up/down at most 60% of across
 const MAX_TIME = 600; // ms
+const EDGE = 28; // px at each side, for the phone's own back and forward swipes
 
 const SKIP =
   'input, textarea, select, [contenteditable="true"], .leaflet-container, .no-swipe, .cg, .chat, .menu, .modal, [role="dialog"], [role="menu"], .fab.is-open';
@@ -39,7 +40,9 @@ export function useSwipeTabs(keys, current, onGo, enabled = true) {
       if (e.touches.length !== 1 || !phone() || !live.current.enabled) return;
       const t = e.target;
       if (t.closest?.(SKIP) || document.querySelector('.modal, [role="dialog"]') || scrollsSideways(t)) return;
-      start = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() };
+      const x = e.touches[0].clientX;
+      if (x < EDGE || x > window.innerWidth - EDGE) return;
+      start = { x, y: e.touches[0].clientY, at: Date.now() };
     };
     const up = (e) => {
       if (!start) return;

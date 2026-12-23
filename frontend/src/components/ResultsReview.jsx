@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { listMembers, sessionResultsAll } from "../data/api.js";
 import { gradeRank } from "./GradeFilter.jsx";
@@ -85,9 +86,7 @@ export default function ResultsReview({ school, session, students, onOpenStudent
   if (rows === null) return <div className="card card-skeleton" aria-busy="true" />;
   if (!exams.length)
     return (
-      <div className="empty">
-        <p>No results entered yet this session.</p>
-      </div>
+      <Empty title="No results yet" text="Marks show here once teachers enter them." />
     );
 
   const shown = exam ? exams.filter((x) => x.name === exam) : exams;

@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NOTICE_IMAGE_DAYS, clearExpiredNoticeImages, deleteNotice, listNotices, logoUrl, noticeImageUrls, postNotice, removeNoticeImage, updateNotice, uploadNoticeImage } from "../data/api.js";
@@ -185,18 +186,13 @@ export default function NoticeBoard({ school, schoolId, me, isAdmin = false, com
       {error && <p className="notice notice-error">{error}</p>}
       {notices === null && <div className="nb-skeleton" aria-busy="true" />}
       {notices?.length === 0 && (
-        <div className="nb-empty">
-          <span className="nb-empty-icon">
-            <Icon name="notice" size={26} />
-          </span>
-          <strong>No notices yet</strong>
-          <span className="row-sub">{canPost ? "Post news, updates and circulars for the school here." : "News and circulars from the school show up here."}</span>
+        <Empty title="No notices yet" text={canPost ? "News and circulars for parents and staff." : "News from the school shows up here."}>
           {canPost && (
             <button className="btn btn-primary" onClick={() => onCompose(true)}>
               <Icon name="plus" /> Post a notice
             </button>
           )}
-        </div>
+        </Empty>
       )}
       {shown?.length > 0 && (
         <ul className="nb-list">

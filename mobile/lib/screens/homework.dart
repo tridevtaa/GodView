@@ -118,7 +118,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
 
   Future<void> _give(AppState app, List<ClassGroup> classes) async {
     final saved = await Navigator.of(context).push<DbRow>(
-      MaterialPageRoute(fullscreenDialog: true, builder: (_) => _GiveHomework(app: app, classes: classes, initial: filter)),
+      MaterialPageRoute(builder: (_) => _GiveHomework(app: app, classes: classes, initial: filter)),
     );
     if (saved != null) setState(() => items = [saved, ...?items]);
   }

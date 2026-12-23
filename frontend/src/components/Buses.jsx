@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useState } from "react";
 import { addBus, deleteBus, updateBus, updateRoute } from "../data/api.js";
 import { StepBar } from "./Steps.jsx";
@@ -70,7 +71,7 @@ export function BusList({ buses, routes, onEdit, onAdd }) {
         )}
       </header>
       {buses.length === 0 ? (
-        <p className="row-sub bus-empty">The school’s buses and vans: number plate, seats, driver and the dates their papers run out. Add them, then give each route its vehicle.</p>
+        <Empty about="transport" title="No vehicles yet" text="Add the school’s buses and vans, then give each route its own." />
       ) : (
         <div className="bus-grid">
           {buses.map((b) => {

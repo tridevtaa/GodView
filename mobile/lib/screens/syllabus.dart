@@ -61,7 +61,6 @@ class SyllabusViewState extends State<SyllabusView> {
   Future<void> post() async {
     final added = await Navigator.of(context).push<List<DbRow>>(
       MaterialPageRoute(
-        fullscreenDialog: true,
         builder: (_) => _PostSyllabus(app: widget.app, groups: widget.groups, initial: _group?.key),
       ),
     );

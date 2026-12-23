@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { addCalendarEvent, deleteCalendarEvent, listCalendar, listDatesheet, updateCalendarEvent } from "../data/api.js";
 import { peek, remember, swr } from "../data/cache.js";
@@ -253,7 +254,7 @@ export default function CalendarPage({
               )}
             </div>
             {loading && <div className="nb-skeleton" aria-busy="true" />}
-            {!loading && shown.length === 0 && <p className="row-sub cal-empty">{picked ? "Nothing on this day." : "Nothing on the calendar this month yet."}</p>}
+            {!loading && shown.length === 0 && <Empty small about="calendar" title={picked ? "Nothing on this day" : "Nothing this month yet"} />}
             <ul>
               {shown.map((it, i) => (
                 <li key={it.id} style={{ "--d": `${Math.min(i, 8) * 40}ms` }}>

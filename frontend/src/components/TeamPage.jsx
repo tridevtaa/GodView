@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   addAssignment,
@@ -212,7 +213,7 @@ export default function TeamPage({ view = "access", school, session, me, isOwner
         {memberTab === "teachers" && <p className="row-sub members-hint">★ marks the class teacher, who takes attendance.</p>}
         {MEMBER_GROUPS.filter(([group]) => group === memberTab).map(([group, title]) => {
           const list = members.filter((m) => memberGroup(m) === group).sort((x, y) => (x.full_name || x.email).localeCompare(y.full_name || y.email));
-          if (!list.length) return <p key={group} className="row-sub members-empty">{loading ? "Loading…" : `No ${title.toLowerCase()} yet.`}</p>;
+          if (!list.length) return loading ? <p key={group} className="row-sub members-empty">Loading…</p> : <Empty key={group} small about="class" title={`No ${title.toLowerCase()} yet`} />;
           return (
             <div key={group} className="member-group">
         {list.map((m) => (

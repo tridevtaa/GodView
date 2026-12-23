@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { linkSibling, listSiblings, unlinkSibling } from "../data/api.js";
 import { classOf } from "./StudentPicker.jsx";
@@ -89,7 +90,7 @@ export default function StudentSiblings({ person, students, canEdit, onOpenStude
           )}
         </div>
         {siblings.length === 0 ? (
-          <p className="row-sub">No siblings linked</p>
+          <Empty small about="family" title="No siblings linked" />
         ) : (
           <ul className="sib-list">
             {siblings.map((s) => (
@@ -125,7 +126,7 @@ export default function StudentSiblings({ person, students, canEdit, onOpenStude
           <div className="sib-add">
             <input className="input" placeholder="Search a student by name or adm. no." value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
             {results.length > 0 && <ul className="sib-results">{results.map((s) => option(s))}</ul>}
-            {q.length >= 2 && !results.length && <p className="row-sub">No student found</p>}
+            {q.length >= 2 && !results.length && <Empty small title="No matches" />}
             {!q && suggested.length > 0 && (
               <>
                 <span className="row-sub">Same parent phone</span>

@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { downloadCsv } from "../data/exportCsv.js";
@@ -82,9 +83,7 @@ export default function AttendancePage({ school, session, students, isAdmin, me,
         {mine === null ? (
           <span />
         ) : !groups.length ? (
-          <p className="notice">
-            {isAdmin ? "No classes this session yet." : "You’re not a class in-charge this session. The owner sets class in-charges in Staff, App access."}
-          </p>
+          <Empty title="No classes yet" text={isAdmin ? "None are set up this session." : "The owner sets class in-charges in Staff, App access."} />
         ) : isAdmin ? (
           <ClassSwitcher groups={groups} value={open ?? ""} onChange={setOpen} allLabel="All classes" />
         ) : groups.length === 1 ? (

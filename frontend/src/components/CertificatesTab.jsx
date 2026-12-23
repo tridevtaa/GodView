@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { attendanceTotals, cancelCertificate, issueCertificate, listCertificates, listFeeHeads, listSchoolCertificates, listSessions, logoUrl, markStudentLeft, studentLedger } from "../data/api.js";
@@ -676,7 +677,7 @@ function PickForCertificate({ students, onClose, onPick }) {
                     </button>
                   </li>
                 ))}
-                {matches.length === 0 && <p className="row-sub">No student matches.</p>}
+                {matches.length === 0 && <Empty small title="No matches" />}
               </ul>
             </>
           ) : (
@@ -773,7 +774,7 @@ export function CertificatesRegister({ school, kind: kindProp, onKind, students 
       </div>
       {failed && <p className="notice notice-error">Couldn’t load the certificates. Reload to try again.</p>}
       {rows === null && !failed && <div className="card card-skeleton" aria-busy="true" />}
-      {rows !== null && shown.length === 0 && <p className="row-sub adm-empty">{rows.length ? "Nothing matches." : "Nothing issued yet. Open a student and use their Certificates tab."}</p>}
+      {rows !== null && shown.length === 0 && <Empty about={rows.length ? "matches" : "certificate"} title={rows.length ? "No matches" : "No certificates yet"} text={rows.length ? undefined : "Open a student, then Certificates."} />}
       {shown.length > 0 && (
         <ul className="adm-list">
           {shown.map((c) => (
@@ -885,7 +886,7 @@ export default function CertificatesTab({ school, person, sessionId, onUpdate })
       <section className="cert-register">
         <h3 className="facts-title">Issued</h3>
         {failed && <p className="notice notice-error">Couldn’t load the certificates. Reload to try again.</p>}
-        {rows !== null && rows.length === 0 && <p className="row-sub">Nothing issued yet.</p>}
+        {rows !== null && rows.length === 0 && <Empty small title="No certificates yet" />}
         {rows?.length > 0 && (
           <ul className="adm-list">
             {rows.map((c) => (

@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { answerRequest, cancelParentRequest, loadThread, markThreadRead, sendMessage } from "../data/api.js";
 import { parentMessages } from "../data/parentHome.js";
@@ -181,11 +182,9 @@ export default function Chat({ studentId, viewer, me, canSend = true, canAnswer 
       <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
         {items === null && !error && <p className="row-sub chat-empty">Loading…</p>}
         {items?.length === 0 && (
-          <p className="row-sub chat-empty">
-            {viewer === "staff" ? "No messages yet. Write to the parents below." : "No messages yet. Write to the school below."}
-          </p>
+          <Empty title="No messages yet" text={viewer === "staff" ? "Write to the parents below." : "Write to the school below."} />
         )}
-        {items?.length > 0 && !filtered.length && <p className="row-sub chat-empty" role="status">No matching messages or requests.</p>}
+        {items?.length > 0 && !filtered.length && <Empty small title="No matches" />}
         <ol className="chat-list">
           {filtered?.map((m, i) => {
             const prev = filtered[i - 1];

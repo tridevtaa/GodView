@@ -18,7 +18,6 @@ import '../widgets/common.dart';
 Future<Student?> openStudentForm(BuildContext context, AppState app, [Student? student]) async {
   final saved = await Navigator.of(context).push<Student>(
     MaterialPageRoute(
-      fullscreenDialog: true,
       builder: (_) => StudentForm(app: app, student: student),
     ),
   );

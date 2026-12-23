@@ -558,7 +558,7 @@ void main() {
     await t.tap(find.text('Edit request'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/my-classes.png'));
-    await t.tap(find.byType(CloseButton));
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     await t.tap(find.text('Edit'));
     await t.pumpAndSettle();

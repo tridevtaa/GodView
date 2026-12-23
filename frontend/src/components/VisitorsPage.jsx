@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useState } from "react";
 import { addVisitor, deleteVisitor, listVisitors, signOutVisitor } from "../data/api.js";
 import { localDay } from "../data/dates.js";
@@ -105,10 +106,7 @@ export default function VisitorsPage({ school, readOnly = false }) {
       {rows === null ? (
         !error && <div className="card card-skeleton hw-skeleton" />
       ) : !rows.length ? (
-        <section className="hw-empty">
-          <span className="hw-empty-icon"><Icon name="users" size={22} /></span>
-          <strong>No visitors this week</strong>
-        </section>
+        <Empty title="No visitors this week" />
       ) : (
         <>
           {here.length > 0 && (

@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { addDatesheetEntry, deleteDatesheetEntry, listDatesheet } from "../data/api.js";
 import { peek, remember, swr } from "../data/cache.js";
@@ -102,7 +103,7 @@ export default function DatesheetPage({ school, session, students, me, isAdmin, 
       )}
 
       {error && <p className="notice notice-error">{error}</p>}
-      {!groups.length && <p className="notice">You don’t have any classes this session yet. Ask the school’s owner to assign your classes.</p>}
+      {!groups.length && <Empty title="No classes yet" text="Ask the school’s owner to give you your classes." />}
 
       {writing && (
         <DatesheetForm schoolId={school.id} sessionId={session.id} groups={groups} isAdmin={isAdmin} initial={filter} onCancel={() => setWriting(false)}
@@ -115,24 +116,12 @@ export default function DatesheetPage({ school, session, students, me, isAdmin, 
         <ClassSwitcher groups={groups} value={filter} onChange={setFilter} />
       )}
 
-      {writing ? null : dates === null ? (
+      {writing || !groups.length ? null : dates === null ? (
         <div className="card card-skeleton hw-skeleton" />
       ) : !filter && groups.length > 1 ? (
-        <section className="hw-empty">
-          <span className="hw-empty-icon">
-            <Icon name="exam" size={22} />
-          </span>
-          <strong>Choose a class</strong>
-          <p className="row-sub">Pick a class above to see its datesheet.</p>
-        </section>
+        <Empty about="class" title="Choose a class" text="Pick one above to see its datesheet." />
       ) : !byExamDate.length ? (
-        <section className="hw-empty">
-          <span className="hw-empty-icon">
-            <Icon name="exam" size={22} />
-          </span>
-          <strong>No exams on the datesheet yet</strong>
-          <p className="row-sub">{readOnly ? "The exam schedule teachers set appears here." : "Exams you add appear here and in parents’ Godview app right away."}</p>
-        </section>
+        <Empty title="No exams on the datesheet yet" text={readOnly ? "The exams teachers set appear here." : "Exams you add go to parents right away."} />
       ) : (
         byExamDate.map(([d, list]) => (
           <section key={d} className="hw-day">

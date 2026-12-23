@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDismiss } from "./useDismiss.js";
 import { feeClassSummary, feeMonthlyCollection, feePendingMonths, feeSessionSummary } from "../data/api.js";
@@ -396,22 +397,17 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
       )}
 
       {notSetUp && (
-        <div className="callout fees-empty">
-          <strong>No dues yet for {session.name}.</strong>{" "}
-          {computerOnly && role === "owner" ? (
-            "Set the fee for each grade in Fee structure on a computer. Collection figures appear here after that."
-          ) : role === "owner" ? (
-            <>
-              Set the fee for each grade in{" "}
-              <button className="link-btn" onClick={() => setTab("structure")}>
-                Fee structure
-              </button>{" "}
-              and create the dues. Collection figures appear here after that.
-            </>
-          ) : (
-            "The school owner sets up the fee structure. Collection figures appear here after that."
+        <Empty
+          about="class fees"
+          title={`No dues yet for ${session.name}`}
+          text={role !== "owner" ? "The school’s owner sets up the fees." : computerOnly ? "Set the fee for each grade in Fee structure, on a computer." : "Set the fee for each grade, then create the dues."}
+        >
+          {role === "owner" && !computerOnly && (
+            <button className="btn btn-primary" onClick={() => setTab("structure")}>
+              Fee structure
+            </button>
           )}
-        </div>
+        </Empty>
       )}
 
       {pastSession ? (
@@ -482,7 +478,7 @@ export default function FeesPage({ computerOnly = false, school, role, session, 
           </button>
         </div>
         {list.length === 0 ? (
-          <p className="row-sub panel-empty">{showAll ? "Nobody owes anything right now. 🎉" : "Everyone has paid something. 🎉"}</p>
+          <Empty small done about="payment" title={showAll ? "Nobody owes anything" : "Everyone has paid something"} />
         ) : (
           <ul className="dues-list">
             {list.slice(0, 300).map((s) => (

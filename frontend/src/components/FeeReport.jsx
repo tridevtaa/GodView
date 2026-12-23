@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { feeCollection, listSessions } from "../data/api.js";
@@ -196,11 +197,11 @@ function Collection({ school, session, students, header, onOpenStudent }) {
         <strong>Previous equal period · {previous === null ? "Loading…" : previous === false ? "Unavailable" : rupees(sum(previous.filter((p) => !modes.length || modes.includes(p.method))))}</strong>
         <details><summary>Collected by</summary>
           {[...collectors].map(([who, amount]) => <div className="phase3-line" key={who}><span>{who}</span><b>{rupees(amount)}</b></div>)}
-          {!collectors.size && <p>No collections in this period.</p>}
+          {!collectors.size && <Empty small about="payment" title="Nothing collected" />}
         </details>
         <details><summary>Current balances by oldest due date</summary>
           {[...ageing].map(([bucket, amount]) => <div className="phase3-line" key={bucket}><span>{bucket}</span><b>{rupees(amount)}</b></div>)}
-          {!ageing.size && <p>No outstanding balances.</p>}
+          {!ageing.size && <Empty small done about="payment" title="Nothing outstanding" />}
         </details>
       </section>}
 
@@ -216,7 +217,7 @@ function Collection({ school, session, students, header, onOpenStudent }) {
       ) : rows === null ? (
         <div className="card card-skeleton att-skeleton" aria-busy="true" />
       ) : !count ? (
-        <p className="notice">No payments in this period.</p>
+        <Empty about="payment" title="No payments" text="Try a longer period." />
       ) : (
         <section className="panel report-panel">
           {days.map(({ day, payments, total: dayTotal }) => (

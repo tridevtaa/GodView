@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveClassResults, sessionTests, testResults } from "../data/api.js";
 import { parseMarksSheet } from "../data/marksImport.js";
@@ -171,7 +172,7 @@ export default function MarksPage({ school, session, students, noUpload = false,
             {groups.length ? (
               <ClassSwitcher groups={groups} value={test.key} onChange={(key) => setTest({ ...test, key })} />
             ) : (
-              <p className="row-sub">No classes yet.</p>
+              <Empty small title="No classes yet" />
             )}
           </div>
           <div className="form-grid">

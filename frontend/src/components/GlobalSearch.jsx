@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { loadEmployees, staffInbox } from "../data/api.js";
 import { useDismiss } from "./useDismiss.js";
@@ -271,7 +272,7 @@ export default function GlobalSearch({ school, students, seesStaff, screens, onS
 
       {(open || phone) && results && (
         <div className="gsearch-panel" role="listbox" onTouchMove={() => phone && input.current?.blur()}>
-          {none && <p className="row-sub gsearch-empty">{stillLoading ? "Searching…" : `Nothing matches “${q}”.`}</p>}
+          {none && (stillLoading ? <p className="row-sub gsearch-empty">Searching…</p> : <Empty small title="No matches" />)}
 
           {phone && kinds.length > 1 && (
             <div className="gsearch-filters" role="group" aria-label="Show">

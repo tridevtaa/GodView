@@ -86,7 +86,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
   void _put(Notice n) => setState(() => notices = [n, ...?notices?.where((x) => x.id != n.id)]..sort(_sort));
 
   Future<void> _compose(AppState app) async {
-    final posted = await Navigator.of(context).push<Notice>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => ComposeNotice(app: app)));
+    final posted = await Navigator.of(context).push<Notice>(MaterialPageRoute(builder: (_) => ComposeNotice(app: app)));
     if (posted == null) return;
     _put(posted);
     _links([posted]);
@@ -213,7 +213,7 @@ class NoticeCard extends StatelessWidget {
           children: [
             if (n.showsImage)
               GestureDetector(
-                onTap: image == null ? null : () => Navigator.of(context).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _Picture(image!, n.imagePath!))),
+                onTap: image == null ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => _Picture(image!, n.imagePath!))),
                 child: AspectRatio(
                   aspectRatio: 16 / 10,
                   child: image == null
