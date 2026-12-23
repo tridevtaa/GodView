@@ -1,3 +1,4 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as image;
 import 'package:image_picker/image_picker.dart';
@@ -67,4 +68,46 @@ class SignupApi {
       },
     );
   }
+
+  // A photo or scan of a document. Null if they changed their mind.
+  Future<SignupDocument?> pickDocument(DocumentSource from) async {
+    if (from == DocumentSource.file) {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'PDF', extensions: ['pdf'], mimeTypes: ['application/pdf'], uniformTypeIdentifiers: ['com.adobe.pdf']),
+        ],
+      );
+      return file == null ? null : SignupDocument(await file.readAsBytes(), 'pdf', 'application/pdf');
+    }
+    final file = await ImagePicker().pickImage(
+      source: from == DocumentSource.camera ? ImageSource.camera : ImageSource.gallery,
+      maxWidth: 2200,
+      maxHeight: 2200,
+      imageQuality: 80,
+      requestFullMetadata: false,
+    );
+    if (file == null) return null;
+    final png = file.path.toLowerCase().endsWith('.png');
+    return SignupDocument(await file.readAsBytes(), png ? 'png' : 'jpg', png ? 'image/png' : 'image/jpeg');
+  }
+
+  // Uploads one document (id_proof, address_proof or education_cert) and
+  // puts it on their waiting request. Returns where it's kept.
+  Future<String> addDocument(String userId, String requestId, String kind, SignupDocument doc) async {
+    final path = 'requests/$userId/$kind.${doc.ext}';
+    await db.storage.from('staff-documents').uploadBinary(path, doc.bytes, fileOptions: FileOptions(upsert: true, contentType: doc.type));
+    await update(requestId, {'${kind}_path': path});
+    return path;
+  }
+
+  // Only what's passed changes.
+  Future<void> update(String requestId, DbRow details) => db.rpc('update_my_access_request', params: {'p_request': requestId, 'p_details': details});
+}
+
+enum DocumentSource { camera, photos, file }
+
+class SignupDocument {
+  const SignupDocument(this.bytes, this.ext, this.type);
+  final Uint8List bytes;
+  final String ext, type;
 }

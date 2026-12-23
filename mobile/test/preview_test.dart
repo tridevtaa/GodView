@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:godview/data/profile_api.dart' as profile;
+import 'package:godview/data/signup_api.dart';
+import 'package:godview/screens/staff_signup.dart';
 import 'package:godview/auth_gate.dart';
 import 'package:godview/data/api.dart' as api;
 import 'package:godview/data/home_api.dart' as homeapi;
@@ -523,6 +526,55 @@ void main() {
     await t.tap(find.byTooltip('Account'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/account.png'));
+  });
+
+  testWidgets('switch account, my profile, classes', skip: !preview, (t) async {
+    SharedPreferences.setMockInitialValues({
+      'godview.accounts': '[{"id":"p","name":"98765 43210","sub":"Parent","parent":true,"session":"x"},{"id":"o","name":"Asha Verma","sub":"asha@example.com","parent":false}]',
+    });
+    final app = sample('teacher');
+    app.grades = {for (final (i, c) in ['4', '5', '6'].indexed) c: Grade(c, 'Grade $c', i, i == 2 ? ['A'] : ['A', 'B'])};
+    profile.loadMyProfile = (_, _, _) async => profile.MyStaffProfile(
+      member: {'full_name': 'Priya Sharma', 'designation': 'Teacher', 'phone': '98765 00000'},
+      staff: {'id': 's', 'ref_no': 'TCH-004', 'subjects': 'Maths, EVS', 'joining_date': '2020-04-01'},
+      classes: [{'class': '4', 'section': 'A', 'is_class_teacher': true}, {'class': '5', 'section': 'B', 'is_class_teacher': false}],
+      request: {'status': 'pending', 'classes': [{'class': '4', 'section': 'A', 'in_charge': true}, {'class': '6', 'section': ''}]},
+    );
+    await shot(t, AppScope(state: app, child: const AccountScreen()), 'accounts');
+    await t.tap(find.text('My profile'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/my-profile.png'));
+    await t.tap(find.text('Edit request'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/my-classes.png'));
+    await t.tap(find.byType(CloseButton));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Edit'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Next'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/my-profile-edit.png'));
+  });
+
+  testWidgets('welcome with saved accounts', skip: !preview, (t) async {
+    SharedPreferences.setMockInitialValues({'godview.accounts': '[{"id":"o","name":"Asha Verma","sub":"asha@example.com","parent":false,"session":"x"},{"id":"p","name":"98765 43210","sub":"Parent","parent":true}]'});
+    t.view.physicalSize = const Size(390 * 3, 844 * 3);
+    t.view.devicePixelRatio = 3;
+    await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: Welcome(onSignIn: () {}, error: '')));
+    var at = 0;
+    for (final ms in [0, 350, 700, 1400]) {
+      await t.pump(Duration(milliseconds: ms - at));
+      at = ms;
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/saved-welcome-${ms.toString().padLeft(4, '0')}.png'));
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('waiting for approval: documents and details', skip: !preview, (t) async {
+    await shot(t, StaffSignup(user: sample('teacher').user, api: _WaitingApi(), onSignOut: () {}, onRefresh: () {}), 'kyc');
+    await t.tap(find.text('Add your details'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/kyc-details.png'));
   });
 
   testWidgets('app colour (owner)', skip: !preview, (t) async {
@@ -1116,4 +1168,13 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/tabbar-messages.png'));
     await t.pumpWidget(const SizedBox());
   });
+}
+
+class _WaitingApi extends SignupApi {
+  @override
+  bool isCurrent(String userId) => true;
+  @override
+  Future<List<DbRow>> requests() async => [
+    {'id': 'r1', 'status': 'pending', 'school_name': 'Demo Public School', 'designation': 'Teacher', 'needs_kyc': true, 'id_proof_path': 'x', 'address_proof_path': 'y'},
+  ];
 }

@@ -116,4 +116,65 @@ void main() {
     await tap('Check approval');
     expect(refreshed, isTrue);
   });
+
+  testWidgets('a waiting teacher adds documents and details', (t) async {
+    await t.binding.setSurfaceSize(const Size(390, 900));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final api = _Waiting();
+    await t.pumpWidget(
+      MaterialApp(
+        theme: godviewTheme(),
+        home: StaffSignup(
+          user: const User(id: 'staff', appMetadata: {}, userMetadata: {}, aud: 'authenticated', createdAt: '', email: 'staff@example.org'),
+          api: api,
+          onSignOut: () {},
+          onRefresh: () {},
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Add your documents'), findsOneWidget);
+    for (final name in ['Aadhaar or PAN', 'Address proof', 'Education certificate']) {
+      await t.tap(find.text(name));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Choose a PDF'));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Add your documents'), findsOneWidget); // which address proof?
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Driving licence').last);
+    await t.pumpAndSettle();
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    await t.tap(find.text('Add your details'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Qualification'), 'B.Ed.');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Waiting for approval'), findsOneWidget);
+    expect(api.saved, containsPair('address_proof_type', 'dl'));
+    expect(api.saved, containsPair('qualification', 'B.Ed.'));
+    expect(api.saved.keys, containsAll(['id_proof_path', 'address_proof_path', 'education_cert_path']));
+  });
+}
+
+class _Waiting extends SignupApi {
+  final saved = <String, dynamic>{};
+  @override
+  bool isCurrent(String userId) => true;
+  @override
+  Future<List<DbRow>> requests() async => [
+    {'id': 'r1', 'status': 'pending', 'school_name': 'Mountain School', 'designation': 'Teacher', 'needs_kyc': true},
+  ];
+  @override
+  Future<SignupDocument?> pickDocument(DocumentSource from) async => SignupDocument(Uint8List(4), 'pdf', 'application/pdf');
+  @override
+  Future<String> addDocument(String userId, String requestId, String kind, SignupDocument doc) async {
+    final path = 'requests/$userId/$kind.${doc.ext}';
+    saved['${kind}_path'] = path;
+    return path;
+  }
+
+  @override
+  Future<void> update(String requestId, DbRow details) async => saved.addAll(details);
 }

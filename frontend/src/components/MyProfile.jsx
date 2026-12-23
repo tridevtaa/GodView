@@ -126,7 +126,7 @@ export default function MyProfile({ school, session, email, googleName, onBack }
         </section>
       )}
 
-      {isTeacher && !editing && <MyClasses school={school} session={session} classes={data.classes} request={data.request} />}
+      {isTeacher && !editing && session && <MyClasses school={school} session={session} classes={data.classes} request={data.request} />}
       {!editing && <DeleteAccount isStaff />}
     </div>
   );
@@ -302,7 +302,7 @@ function MyClasses({ school, session, classes, request: initialRequest }) {
   const pending = request?.status === "pending";
 
   function start() {
-    const mine = classes.map((c) => ({ class: c.class, section: c.section ?? "", in_charge: c.is_class_teacher }));
+    const mine = pending ? request.classes : classes.map((c) => ({ class: c.class, section: c.section ?? "", in_charge: c.is_class_teacher }));
     setPicked(mine);
     setInCharge(inChargeKey(mine));
     setEditing(true);
@@ -328,7 +328,7 @@ function MyClasses({ school, session, classes, request: initialRequest }) {
   return (
     <section className="profile-group profile-facts my-profile-form">
       <h3 className="facts-title">Your classes{session?.name ? ` · ${session.name}` : ""}</h3>
-      {classes.length ? (
+      {editing ? null : classes.length ? (
         <div className="my-classes">
           {classes.map((c) => (
             <span key={c.id} className={`chip${c.is_class_teacher ? " chip-ct" : ""}`}>
@@ -352,6 +352,7 @@ function MyClasses({ school, session, classes, request: initialRequest }) {
         <>
           <ClassPicker options={options} value={picked} onChange={setPicked} />
           <InChargePicker classes={picked} value={picked.some((c) => `${c.class}|${c.section ?? ""}` === inCharge) ? inCharge : ""} onChange={setInCharge} />
+          <p className="row-sub">The owner approves changes, because classes decide which students you see.</p>
           {error && <p className="field-error">{error}</p>}
           <div className="my-profile-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)} disabled={busy}>
@@ -364,7 +365,7 @@ function MyClasses({ school, session, classes, request: initialRequest }) {
         </>
       ) : (
         <button type="button" className="btn btn-secondary my-classes-change" onClick={start}>
-          <Icon name="edit" /> {pending ? "Change request" : "Ask for changes"}
+          <Icon name="edit" /> {pending ? "Edit request" : classes.length ? "Change classes" : "Add classes"}
         </button>
       )}
     </section>

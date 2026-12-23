@@ -161,6 +161,7 @@ export default function TeamPage({ view = "access", school, session, me, isOwner
               request={r}
               name={memberName(r.email)}
               classOptions={classes}
+              current={assignments.filter((a) => a.email === r.email && a.session_id === r.session_id)}
               onApprove={act((picked) => approveClassAllocation(r.id, picked))}
               onReject={act(() => rejectClassAllocation(r.id, me))}
             />
@@ -335,6 +336,7 @@ function AccessRequestRow({ request, onApprove, onReject }) {
     request.designation,
     request.phone,
     request.subjects && `Teaches ${request.subjects}`,
+    request.qualification,
     request.joining_date && `Joined ${fmtDate(request.joining_date)}`,
   ].filter(Boolean);
   const docs = [
@@ -342,6 +344,9 @@ function AccessRequestRow({ request, onApprove, onReject }) {
     ["address_proof_path", request.address_proof_type ? `Address proof (${ADDRESS_PROOF_LABEL[request.address_proof_type] ?? request.address_proof_type})` : "Address proof"],
     ["education_cert_path", "Education / employment certificate"],
   ].filter(([k]) => request[k]);
+  // Teachers need all three before they can be approved (the database checks too)
+  const complete = docs.length === 3 && Boolean(request.address_proof_type);
+  const waitingForDocs = !complete && (role === "teacher" || roleFor(request.designation) === "teacher");
   async function openDoc(path, key) {
     setOpening(key);
     try {
@@ -363,6 +368,7 @@ function AccessRequestRow({ request, onApprove, onReject }) {
         </div>
         {facts.length > 0 && <div className="row-sub">{facts.join(" · ")}</div>}
         {request.message && <div className="row-sub">“{request.message}”</div>}
+        {waitingForDocs && <div className="row-sub request-waiting">Waiting for their documents ({docs.length} of 3). They can add them by signing in.</div>}
         {docs.length > 0 && (
           <div className="request-classes">
             <button type="button" className="link-btn" onClick={() => setShowDocs((v) => !v)}>
@@ -393,7 +399,7 @@ function AccessRequestRow({ request, onApprove, onReject }) {
         <button className="btn btn-secondary btn-sm" onClick={onReject}>
           Reject
         </button>
-        <button className="btn btn-primary btn-sm" onClick={() => onApprove(role)}>
+        <button className="btn btn-primary btn-sm" disabled={waitingForDocs} title={waitingForDocs ? "Teachers need their documents first" : undefined} onClick={() => onApprove(role)}>
           Approve
         </button>
       </div>
@@ -401,11 +407,13 @@ function AccessRequestRow({ request, onApprove, onReject }) {
   );
 }
 
-function ClassAllocationRequestRow({ request, name, classOptions, onApprove, onReject }) {
+function ClassAllocationRequestRow({ request, name, classOptions, current, onApprove, onReject }) {
   const [picked, setPicked] = useState(request.classes ?? []);
   // The class they asked to be class teacher of rides along on approval
   const asked = (request.classes ?? []).find((c) => c.in_charge);
   const sameClass = (a, b) => a.class === b.class && (a.section ?? "") === (b.section ?? "");
+  // What they teach now but isn't picked goes when this is approved
+  const dropped = current.filter((c) => !picked.some((p) => sameClass(p, c)));
   const facts = [
     request.subjects && `Teaches ${request.subjects}`,
     asked && `Class teacher of ${gradeLabel(asked.class)}${asked.section ? ` · ${asked.section}` : ""}`,
@@ -420,6 +428,9 @@ function ClassAllocationRequestRow({ request, name, classOptions, onApprove, onR
         </div>
         {facts.length > 0 && <div className="row-sub">{facts.join(" · ")}</div>}
         {request.note && <div className="row-sub">“{request.note}”</div>}
+        {dropped.length > 0 && (
+          <div className="row-sub request-waiting">Removes {dropped.map((c) => `${gradeLabel(c.class)}${c.section ? ` · ${c.section}` : ""}`).join(", ")}</div>
+        )}
         <div className="request-classes">
           <ClassPicker options={classOptions} value={picked} onChange={setPicked} />
         </div>
