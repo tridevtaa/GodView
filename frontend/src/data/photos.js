@@ -1,4 +1,5 @@
 import { uploadJoinPhoto, uploadPhoto } from "./api.js";
+import { supabase } from "../supabase.js";
 
 // The longest side, px. The whole photo is kept (tiles crop it on screen),
 // so the pop-up on the profile shows all of it. WebP at this quality is
@@ -52,4 +53,12 @@ export async function copyHostedPhoto(schoolId, kind, person) {
 export async function saveJoinPhoto(file) {
   if (!file.type.startsWith("image/")) throw new Error("not-an-image");
   return uploadJoinPhoto(await toThumbnail(file));
+}
+
+// Their own photo on a request to join (private: a link for an hour).
+export async function joinPhoto() {
+  const { data } = await supabase.auth.getUser();
+  const { data: link, error } = await supabase.storage.from("photos").createSignedUrl(`requests/${data.user.id}.jpg`, 3600);
+  if (error) throw error;
+  return link.signedUrl;
 }

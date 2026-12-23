@@ -77,7 +77,7 @@ class _HeroHomeState extends State<HeroHome> {
             listenable: scroll,
             builder: (context, child) => Positioned(top: lift(), left: 0, right: 0, height: heroHeight, child: child!),
             child: Stack(children: [
-              Positioned(top: videoTop, left: 0, right: 0, height: videoHeight, child: RepaintBoundary(child: _HeroVideo(key: ValueKey(video), video: video, poster: poster))),
+              Positioned(top: videoTop, left: 0, right: 0, height: videoHeight, child: RepaintBoundary(child: HeroVideo(key: ValueKey(video), video: video, poster: poster))),
               // Above the film, its top-edge colour, fading into the film over its
               // first 40 so the two meet without a line (a phone's video player
               // shows colours a shade off the still).
@@ -309,15 +309,15 @@ class TilePair extends StatelessWidget {
 // the screen in view; a still shows until it's ready. A school's own film
 // (video, poster: set from Godview admin) is kept on the phone after the
 // first download; without one, the built-in film plays.
-class _HeroVideo extends StatefulWidget {
-  const _HeroVideo({super.key, this.video, this.poster});
+class HeroVideo extends StatefulWidget {
+  const HeroVideo({super.key, this.video, this.poster});
   final String? video, poster;
 
   @override
-  State<_HeroVideo> createState() => _HeroVideoState();
+  State<HeroVideo> createState() => _HeroVideoState();
 }
 
-class _HeroVideoState extends State<_HeroVideo> {
+class _HeroVideoState extends State<HeroVideo> {
   VideoPlayerController? video;
   bool ready = false;
   bool shown = true;

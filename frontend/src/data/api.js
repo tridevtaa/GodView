@@ -637,8 +637,9 @@ export async function listAccessRequests(schoolId) {
 }
 
 // Approve: adds the member (owner only). Classes are a separate request.
-export async function approveAccessRequest(id, role) {
-  must(await supabase.rpc("approve_access_request", { request: id, as_role: role }));
+export async function approveAccessRequest(id, role, classes) {
+  // classes: a teacher's, as the owner left them (only when they asked for any)
+  must(await supabase.rpc("approve_access_request", { request: id, as_role: role, ...(classes ? { classes } : {}) }));
 }
 
 export async function rejectAccessRequest(id, decidedBy) {

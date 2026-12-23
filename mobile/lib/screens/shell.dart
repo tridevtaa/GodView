@@ -9,6 +9,7 @@ import '../push.dart';
 import '../widgets/tab_bar.dart';
 import 'messages.dart';
 import 'more.dart';
+import 'staff_access.dart' show openStaffAccess;
 import 'notices.dart';
 import 'planner.dart';
 import 'live_search.dart';
@@ -124,6 +125,11 @@ class _ShellState extends State<Shell> {
       nav.push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
     } else {
       nav.popUntil((r) => r.isFirst);
+      if (to.go == 'access' && app.role == 'owner') {
+        go('home');
+        openStaffAccess(nav.context, app);
+        return;
+      }
       if (to.go == 'attendance' && !app.seesAttendance) return go('home');
       if (to.go == 'attendance' || to.go == 'homework') {
         go('home'); // over Home, so the tab bar doesn't point at another tab

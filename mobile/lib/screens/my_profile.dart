@@ -7,6 +7,7 @@ import '../data/format.dart';
 import '../data/models.dart';
 import '../data/profile_api.dart';
 import '../theme.dart';
+import '../widgets/class_picker.dart';
 import '../widgets/common.dart';
 import '../widgets/date_field.dart';
 
@@ -330,8 +331,8 @@ class _EditClasses extends StatefulWidget {
 
 class _EditClassesState extends State<_EditClasses> {
   late final List<Grade> grades = widget.app.grades.values.toList()..sort((a, b) => widget.app.gradeRank(a.code).compareTo(widget.app.gradeRank(b.code)));
-  late final Set<(String, String)> picked;
-  (String, String)? inCharge;
+  late Set<ClassKey> picked;
+  ClassKey? inCharge;
   bool busy = false;
   String error = '';
 
@@ -347,24 +348,13 @@ class _EditClassesState extends State<_EditClasses> {
     }
   }
 
-  // "" is the whole class: every section. It replaces them, and they it.
-  void _toggle(String klass, String section) => setState(() {
-    error = '';
-    final it = (klass, section);
-    if (!picked.remove(it)) {
-      picked.removeWhere((p) => p.$1 == klass && (section.isEmpty || p.$2.isEmpty));
-      picked.add(it);
-    }
-    if (!picked.contains(inCharge)) inCharge = null;
-  });
-
   Future<void> _send() async {
     setState(() {
       busy = true;
       error = '';
     });
     try {
-      await requestMyClasses(widget.app.school.id, [for (final p in picked) {'class': p.$1, 'section': p.$2, 'in_charge': p == inCharge}]);
+      await requestMyClasses(widget.app.school.id, classRows(picked, inCharge));
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
       if (mounted) {
@@ -378,48 +368,21 @@ class _EditClassesState extends State<_EditClasses> {
 
   @override
   Widget build(BuildContext context) {
-    final app = widget.app;
-    final mine = picked.toList()..sort((a, b) => app.gradeRank(a.$1) != app.gradeRank(b.$1) ? app.gradeRank(a.$1).compareTo(app.gradeRank(b.$1)) : a.$2.compareTo(b.$2));
     return Scaffold(
       appBar: AppBar(title: const Text('Your classes')),
       body: grades.isEmpty
           ? const EmptyNote('This school hasn’t added any classes yet.')
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-              Tile(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Column(children: [
-                  for (final (i, g) in grades.indexed) ...[
-                    if (i > 0) const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Row(children: [
-                        SizedBox(width: 84, child: Text(g.label, style: const TextStyle(fontWeight: FontWeight.w600))),
-                        Expanded(
-                          child: Wrap(runSpacing: 4, children: [
-                            PickChip(label: g.sections.length > 1 ? 'All' : g.sections.firstOrNull ?? 'Whole class', on: picked.contains((g.code, '')), onTap: () => _toggle(g.code, '')),
-                            if (g.sections.length > 1)
-                              for (final s in g.sections) PickChip(label: s, on: picked.contains((g.code, s)), onTap: () => _toggle(g.code, s)),
-                          ]),
-                        ),
-                      ]),
-                    ),
-                  ],
-                ]),
+              ClassPicker(
+                grades: grades,
+                picked: picked,
+                inCharge: inCharge,
+                onChanged: (p, c) => setState(() {
+                  picked = p;
+                  inCharge = c;
+                  error = '';
+                }),
               ),
-              if (mine.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                DropdownButtonFormField<(String, String)?>(
-                  key: ValueKey((inCharge, mine.length)),
-                  initialValue: inCharge,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Class teacher of'),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('None')),
-                    for (final p in mine) DropdownMenuItem(value: p, child: Text(app.classText(p.$1, p.$2))),
-                  ],
-                  onChanged: (v) => setState(() => inCharge = v),
-                ),
-              ],
               const SizedBox(height: 14),
               const Text('The owner approves changes, because classes decide which students you see.', style: TextStyle(fontSize: 13, color: C.text3, height: 1.4)),
               if (error.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 14), child: ErrorNote(error)),
