@@ -10,6 +10,7 @@ import { useNotices } from "./NoticeBoard.jsx";
 import Icon from "./Icon.jsx";
 import { picUrl } from "../data/icons.js";
 import { NotifyPrompt } from "./Notify.jsx";
+import SchoolFilm from "./SchoolFilm.jsx";
 import { classText } from "./PersonCard.jsx";
 import { useHomeDetails } from "./HomeDetails.jsx";
 import { DONE, bars, homeworkDue, missing, none, papersPending, ring, split } from "../data/homeFacts.js";
@@ -603,7 +604,7 @@ function HeroFilm({ school }) {
   const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   return (
     <div className="hc-film" aria-hidden="true">
-      {still ? <img src={poster} alt="" /> : <video key={video} src={video} poster={poster} muted loop autoPlay playsInline preload="auto" />}
+      {still ? <img src={poster} alt="" /> : <SchoolFilm key={video} src={video} poster={poster} preload="auto" />}
     </div>
   );
 }

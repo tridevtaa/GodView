@@ -6,6 +6,7 @@ import { picUrl } from "../data/icons.js";
 import { useDismiss } from "./useDismiss.js";
 import { useRequestAnswer } from "./useRequestAnswer.js";
 import Icon from "./Icon.jsx";
+import SchoolFilm from "./SchoolFilm.jsx";
 
 const STARS = [[8, 12, 2], [21, 5, 1.5], [34, 17, 1.5], [47, 7, 2], [58, 21, 1.5], [68, 9, 2], [77, 25, 1.5], [94, 31, 1.5], [14, 29, 1.5], [41, 28, 1.5]];
 
@@ -43,7 +44,7 @@ export default function WaitingScreen({ request, user, onAnswer, onEdit, onSwitc
   return createPortal(
     <main ref={scene} className={`wait${approved ? " is-day" : ""}`} data-clarity-mask="True" onPointerMove={lean}>
       <div className={`wait-school${poster || video ? "" : " is-icon"}`} aria-hidden="true">
-        {video && !still ? <video src={video} poster={poster} muted loop autoPlay playsInline /> : poster ? <img src={poster} alt="" /> : <img src={picUrl("school")} alt="" />}
+        {video && !still ? <SchoolFilm src={video} poster={poster} /> : poster ? <img src={poster} alt="" /> : <img src={picUrl("school")} alt="" />}
       </div>
       <div className="wait-sky is-dawn" aria-hidden="true" />
       <div className="wait-sky" aria-hidden="true" />
