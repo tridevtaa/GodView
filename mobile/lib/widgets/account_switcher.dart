@@ -34,7 +34,10 @@ class _Face extends StatelessWidget {
     backgroundColor: C.brandSoft,
     child: account.parent
         ? Icon(Icons.phone_iphone_rounded, size: 18, color: C.brand)
-        : Text(initials(account.name), style: TextStyle(color: C.brand, fontSize: 13, fontWeight: FontWeight.w700)),
+        : Text(
+            initials(account.name),
+            style: TextStyle(color: C.brand, fontSize: 13, fontWeight: FontWeight.w700),
+          ),
   );
 }
 
@@ -74,7 +77,12 @@ class _AccountRowsState extends State<AccountRows> {
       for (final a in accounts)
         ListTile(
           leading: _Face(a),
-          title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+          title: Text(
+            a.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
           subtitle: Text(a.session == null ? 'Log in again' : a.sub, maxLines: 1, overflow: TextOverflow.ellipsis),
           trailing: opening == a.id
               ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
@@ -153,7 +161,12 @@ class _SavedAccountsState extends State<SavedAccounts> {
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               leading: _Face(a),
-              title: Text('Continue as ${a.name}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+              title: Text(
+                'Continue as ${a.name}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+              ),
               onTap: busy
                   ? null
                   : () async {
@@ -174,32 +187,36 @@ void showAccounts(BuildContext context, VoidCallback onSignOut, {VoidCallback? o
   context: context,
   useRootNavigator: true,
   showDragHandle: true,
+  isScrollControlled: true,
+  useSafeArea: true,
   backgroundColor: C.surface,
   builder: (sheet) => SafeArea(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const AccountRows(),
-        const Divider(),
-        if (onEdit != null)
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const AccountRows(),
+          const Divider(),
+          if (onEdit != null)
+            ListTile(
+              leading: const SizedBox(width: 36, child: Icon(Icons.edit_outlined)),
+              title: const Text('Change my details'),
+              onTap: () {
+                Navigator.pop(sheet);
+                onEdit();
+              },
+            ),
           ListTile(
-            leading: const SizedBox(width: 36, child: Icon(Icons.edit_outlined)),
-            title: const Text('Change my details'),
+            leading: const SizedBox(width: 36, child: Icon(Icons.logout_rounded)),
+            title: const Text('Sign out'),
             onTap: () {
               Navigator.pop(sheet);
-              onEdit();
+              onSignOut();
             },
           ),
-        ListTile(
-          leading: const SizedBox(width: 36, child: Icon(Icons.logout_rounded)),
-          title: const Text('Sign out'),
-          onTap: () {
-            Navigator.pop(sheet);
-            onSignOut();
-          },
-        ),
-        const SizedBox(height: 8),
-      ],
+          const SizedBox(height: 8),
+        ],
+      ),
     ),
   ),
 );

@@ -10,10 +10,12 @@ import { useNotices } from "./NoticeBoard.jsx";
 import Icon from "./Icon.jsx";
 import { picUrl } from "../data/icons.js";
 import { NotifyPrompt } from "./Notify.jsx";
+import SchoolFilm from "./SchoolFilm.jsx";
 import { classText } from "./PersonCard.jsx";
 import { useHomeDetails } from "./HomeDetails.jsx";
 import { DONE, bars, homeworkDue, missing, none, papersPending, ring, split } from "../data/homeFacts.js";
-import FactCard, { EmptyPic } from "./FactCard.jsx";
+import FactCard, { CardFrame, CardName } from "./FactCard.jsx";
+import CardShape from "./CardShapes.jsx";
 import CustomiseHome from "./CustomiseHome.jsx";
 import { useHomeLayout } from "./HomeWidgets.jsx";
 import { fillRows } from "../data/homeOrder.js";
@@ -231,13 +233,13 @@ export default function HomePage({ school, me, role, students, loading, session,
     },
   ].filter(Boolean);
 
-  const coming = (upcoming ?? []).filter((it) => (it.end ?? it.start) >= todayIso).slice(0, 3);
+  const coming = (upcoming ?? []).filter((it) => (it.end ?? it.start) >= todayIso).slice(0, 4);
   // Teachers and the principal also get the latest notices (the office posts them)
   const latest = isAdmin ? [] : (notices ?? []).slice(0, 3);
 
   const tasks = todo.map((t) => ({ ...t, id: t.key }));
 
-  // The rings, as in the app: fees collected this session, the latest
+  // Progress, as in the app: fees collected this session, the latest
   // exam's marks, and today's homework (leads see fees first, teachers
   // homework)
   const rings = (() => {
@@ -245,14 +247,14 @@ export default function HomePage({ school, me, role, students, loading, session,
     const billed = Number(feeSum?.billed) || 0;
     if (seesFees && billed > 0) {
       const got = Number(feeSum.collected) || 0;
-      out.fees = { key: "fees", label: "Fees", done: got, total: billed, sub: `${rupeesShort(got)} of ${rupeesShort(billed)}`, onClick: go("fees") };
+      out.fees = { key: "fees", label: "Fees", share: got / billed, value: `${rupeesShort(got)} of ${rupeesShort(billed)}`, onClick: go("fees") };
     }
     const held = (exams?.sheet ?? []).filter((e) => e.exam_date && e.exam_date <= todayIso).sort((a, b) => (a.exam_date < b.exam_date ? 1 : -1));
     const latest = held[0]?.exam_name;
     if (latest && active.length && !isAccountant && !isReceptionist) {
       const ids = new Set((exams?.keys ?? []).filter((k) => k.exam === latest).map((k) => k.student_id));
       const done = active.filter((p) => ids.has(p.id)).length;
-      out.results = { key: "results", label: "Results", done, total: active.length, center: `${done}/${active.length}`.length <= 7 ? `${done}/${active.length}` : null, sub: `${latest} entered`, onClick: go("marks") };
+      out.results = { key: "results", label: "Results", share: done / active.length, value: `${latest} entered`, onClick: go("marks") };
     }
     if (!isAccountant && !isAcademicHead && !isReceptionist && homework) {
       const classes = [...new Set(active.map((p) => `${p.class}|${p.section ?? ""}`))];
@@ -264,7 +266,7 @@ export default function HomePage({ school, me, role, students, loading, session,
           if (k === h.class && (!h.section || sec === h.section)) given.add(c);
         }
       }
-      if (classes.length) out.hw = { key: "hw", label: "Homework", done: given.size, total: classes.length, center: `${given.size}/${classes.length}`, sub: "classes today", onClick: go("homework") };
+      if (classes.length) out.hw = { key: "hw", label: "Homework", share: given.size / classes.length, value: `${given.size} of ${pl(classes.length, "class", "classes")} today`, onClick: go("homework") };
     }
     return (leads ? [out.fees, out.results, out.hw] : [out.hw, out.results, out.fees]).filter(Boolean).slice(0, 3);
   })();
@@ -285,20 +287,13 @@ export default function HomePage({ school, me, role, students, loading, session,
   const cards = [
     (seesFees || !(isAccountant || isReceptionist)) && {
       key: "rings",
-      label: "Progress rings",
+      label: "Progress",
       width: 4,
-      node: !rings.length ? (
-        <FactCard fact={loading ? undefined : none("Nothing to track yet")} onClick={go("calendar")} />
-      ) : (
-        <section className="hc-rings" style={{ "--n": rings.length }} aria-label="Progress">
-          {rings.map((r) => (
-            <button type="button" key={r.key} className="hc-ring-cell" onClick={r.onClick}>
-              <Ring pct={r.total ? Math.min(100, Math.round((r.done / r.total) * 100)) : 0} label={r.center} size={84} />
-              <strong>{r.label}</strong>
-              <span>{r.sub}</span>
-            </button>
-          ))}
-        </section>
+      node: (
+        <FactCard
+          fact={rings.length ? { ...none("How far along things are"), rows: rings } : loading ? undefined : none("Nothing to track yet")}
+          onClick={rings.length ? undefined : go("calendar")}
+        />
       ),
     },
     seesAtt && {
@@ -308,9 +303,7 @@ export default function HomePage({ school, me, role, students, loading, session,
       node: dayOff ? (
         <FactCard fact={none(`School's closed today: ${dayOff}`)} onClick={go("attendance")} />
       ) : (
-        <button type="button" className="hc-card hc-fact" onClick={go("attendance")}>
-          <AttendanceToday today={today} />
-        </button>
+        <AttendanceToday today={today} onClick={go("attendance")} />
       ),
     },
     detail.schools,
@@ -343,7 +336,7 @@ export default function HomePage({ school, me, role, students, loading, session,
       node: (
         <FactCard
           name="Fees this month"
-          fact={feeTrend?.failed ? null : monthIn === undefined ? undefined : { value: rupeesShort(monthIn), text: `collected in ${new Date().toLocaleDateString("en-IN", { month: "long" })}`, rows: [] }}
+          fact={feeTrend?.failed ? null : monthIn === undefined ? undefined : { value: rupeesShort(monthIn), text: `in ${new Date().toLocaleDateString("en-IN", { month: "long" })}`, rows: [] }}
           onClick={go("collection")}
         >
           {feeTrend?.chart && cur.length > 0 && <Area chart={feeTrend.chart} />}
@@ -374,25 +367,15 @@ export default function HomePage({ school, me, role, students, loading, session,
       label: "Coming up",
       width: 2,
       node: (
-        <button type="button" className="hc-card hc-fact hc-coming" onClick={go("calendar")}>
-          <WeekStrip items={upcoming ?? []} todayIso={todayIso} />
-          {coming.length ? (
-            <span className="hc-fact-rows">
-              {coming.map((it) => (
-                <span key={it.id}>
-                  <span>{it.title}</span>
-                  <b>{dayLabel(it.start, todayIso)}</b>
-                </span>
-              ))}
-            </span>
-          ) : (
-            <span className="hc-fact-text">{upcoming === null ? "…" : "Nothing in the next two weeks"}</span>
-          )}
-        </button>
+        <FactCard
+          name="Coming up"
+          fact={upcoming === null ? undefined : !coming.length ? none("Nothing in the next two weeks") : { value: dayLabel(coming[0].start, todayIso), text: coming[0].title, rows: coming.slice(1).map((it) => ({ key: it.id, label: it.title, value: shortDate(`${it.start}T12:00:00`) })) }}
+          onClick={go("calendar")}
+        />
       ),
     },
     !isAdmin &&
-      fact("notices", "Notices", notices && (latest.length ? { ...none("Latest notices"), art: null, rows: latest.map((x) => ({ key: x.id, label: x.title, value: shortDate(x.created_at), tone: x.pinned ? "mid" : "brand" })) } : none("No notices yet", split([]))), go("notices"), 2),
+      fact("notices", "Notices", notices && (latest.length ? { ...none(latest[0].title), art: null, rows: latest.slice(1).map((x) => ({ key: x.id, label: x.title, value: shortDate(x.created_at), tone: x.pinned ? "mid" : "brand" })) } : none("No notices yet", split([]))), go("notices"), 2),
     detail.birthdays,
   ].filter(Boolean);
   const layout = useHomeLayout(`home:cards:${school.id}:${role}`, cards, `home:cards:${school.id}:${role}:${me}`);
@@ -488,7 +471,7 @@ export default function HomePage({ school, me, role, students, loading, session,
       <div className="hc-bento">
         {shown.map((c, i) => (
           <div key={c.key} className={`hc-slot${narrow[i] === 1 ? " is-half" : ""}`} style={{ "--w": widths[i], "--n": narrow[i] }}>
-            {c.node}
+            <CardName.Provider value={{ id: c.key, label: c.label, people: detail.people }}>{c.node}</CardName.Provider>
           </div>
         ))}
       </div>
@@ -525,150 +508,27 @@ function Pic({ name }) {
   return <img className="hc-pic" src={picUrl(name)} alt="" width={28} height={28} loading="lazy" decoding="async" />;
 }
 
-// Present today as a ring (pct 0 to 100).
-function Ring({ pct, empty = false, size = 96, label }) {
-  const stroke = Math.round(size * 0.094);
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  return (
-    <span className="hc-ring" role="img" aria-label={empty ? "Not marked yet" : `${pct}% present`}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        <defs>
-          <linearGradient id="hc-ring-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" style={{ stopColor: "var(--brand-light)" }} />
-            <stop offset="1" style={{ stopColor: "var(--brand-deep)" }} />
-          </linearGradient>
-        </defs>
-        <circle className="hc-ring-track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} />
-        {!empty && (
-          <circle
-            className="hc-ring-fill"
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            strokeWidth={stroke}
-            strokeDasharray={c}
-            strokeDashoffset={c * (1 - pct / 100)}
-            transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          />
-        )}
-      </svg>
-      <span className="hc-ring-num">{empty ? "–" : label ?? `${pct}%`}</span>
-    </span>
-  );
-}
-
-// The next seven days, as in the app: today in the school's colour, Sundays
-// shaded, a dot for each kind of thing on that day.
-function WeekStrip({ items, todayIso }) {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(`${todayIso}T12:00:00`);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
-  return (
-    <span className="hc-week">
-      {days.map((d, i) => {
-        const day = iso(d);
-        const kinds = [...new Set(items.filter((it) => it.start <= day && (it.end ?? it.start) >= day).map((it) => it.kind))].slice(0, 3);
-        return (
-          <span key={day} className={`hc-day${i === 0 ? " is-today" : ""}${d.getDay() === 0 ? " is-sun" : ""}`}>
-            <em>{d.toLocaleDateString("en-IN", { weekday: "short" })}</em>
-            <strong>{d.getDate()}</strong>
-            <span className="hc-dots">
-              {kinds.map((k) => (
-                <i key={k} className={`k-${k}`} />
-              ))}
-            </span>
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-// Today's attendance, as in the app: a half-moon gauge with the share
-// present, how many classes are in, and what needs a look. Two lines while
-// nothing is marked: the classes themselves are on the Attendance page.
-const tone = (share) => (share >= 0.75 ? "good" : share >= 0.5 ? "mid" : "low");
-function AttendanceToday({ today }) {
-  if (today === null || today === undefined) return <div className="hc-att is-loading" />;
+// Today's attendance, as in the app: the share present, how many classes are
+// in, and a bar by mark. Just the words while nothing is marked: the classes
+// themselves are on the Attendance page.
+function AttendanceToday({ today, onClick }) {
+  if (today === null || today === undefined) return <CardFrame text="Loading" onClick={onClick} />;
   const rows = (today.rows ?? []).filter((r) => Number(r.students) > 0);
   const marked = today.marked ?? 0;
-  const share = marked ? today.present / marked : 0;
   const late = rows.reduce((t, r) => t + Number(r.late), 0);
   const parts = [
-    ["late", late, "late"],
-    ["leave", today.leave ?? 0, "on leave"],
-    ["absent", today.absent ?? 0, "absent"],
+    ["Present", (today.present ?? 0) - late, "good"],
+    ["Late", late, "mid"],
+    ["On leave", today.leave ?? 0, "soft"],
+    ["Absent", today.absent ?? 0, "low"],
   ].filter((p) => p[1] > 0);
   const done = rows.filter((r) => Number(r.unmarked) === 0).length;
-  const all = done === rows.length;
-  if (!marked && !rows.length) return <div className="hc-empty">Attendance not marked yet<EmptyPic text="attendance" /></div>;
+  const note = rows.length ? (done === rows.length ? `All ${pl(done, "class", "classes")} marked` : `${done} of ${pl(rows.length, "class", "classes")} marked`) : null;
+  if (!marked) return <CardFrame text="Attendance not marked yet" note={note} onClick={onClick} />;
   return (
-    <div className="hc-att">
-      <div className="hc-att-top">
-        {marked > 0 && <Gauge share={share} tone={tone(share)} center={`${Math.round(share * 100)}%`} caption="present" />}
-        <div className="hc-att-text">
-          <strong>{marked ? `${n(today.present)} of ${n(marked)} present` : "Attendance not marked yet"}</strong>
-          {rows.length > 0 && (
-            <span className={`hc-att-in${marked && !all ? " is-left" : ""}`}>{all ? `All ${pl(done, "class", "classes")} marked` : `${done} of ${pl(rows.length, "class", "classes")} marked`}</span>
-          )}
-          {parts.length > 0 && (
-            <span className="hc-att-legend">
-              {parts.map(([k, v, label]) => (
-                <span key={k} className={`m-${k}`}>
-                  <i aria-hidden="true" />
-                  {n(v)} {label}
-                </span>
-              ))}
-            </span>
-          )}
-        </div>
-      </div>
-      {rows.length > 0 && !all && (
-        <span className="ha-line t-mid hc-att-bar" aria-hidden="true">
-          <i style={{ width: `${(done / rows.length) * 100}%` }} />
-        </span>
-      )}
-    </div>
-  );
-}
-
-// A half-moon gauge: a gradient arc with a knob at its end.
-function Gauge({ share, tone: t, center, caption }) {
-  const W = 128;
-  const S = 12;
-  const r = W / 2 - S / 2;
-  const c = W / 2;
-  const len = Math.PI * r;
-  const arc = `M ${c - r} ${c} A ${r} ${r} 0 0 1 ${c + r} ${c}`;
-  const a = Math.PI + Math.PI * share;
-  const kx = c + r * Math.cos(a);
-  const ky = c + r * Math.sin(a);
-  return (
-    <span className={`hc-gauge t-${t}`} role="img" aria-label={`${center} present`}>
-      <svg width={W} height={W / 2 + S / 2 + 2} viewBox={`0 0 ${W} ${W / 2 + S / 2 + 2}`}>
-        <defs>
-          <linearGradient id={`hc-gauge-${t}`} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="var(--g-light)" />
-            <stop offset="1" stopColor="var(--g)" />
-          </linearGradient>
-        </defs>
-        <path d={arc} className="hc-gauge-track" strokeWidth={S} />
-        {share > 0 && (
-          <>
-            <path d={arc} className="hc-gauge-fill" stroke={`url(#hc-gauge-${t})`} strokeWidth={S} strokeDasharray={`${len * share} ${len}`} style={{ "--len": len }} />
-            <circle className="hc-gauge-knob" cx={kx} cy={ky} r={S * 0.62} />
-            <circle className="hc-gauge-dot" cx={kx} cy={ky} r={S * 0.32} />
-          </>
-        )}
-      </svg>
-      <span className="hc-gauge-label">
-        <strong>{center}</strong>
-        <em>{caption}</em>
-      </span>
-    </span>
+    <CardFrame value={`${Math.round((today.present / marked) * 100)}%`} text={`${n(today.present)} of ${n(marked)} present`} note={note} onClick={onClick}>
+      <CardShape shape="split" fact={{ rows: parts.map(([label, value, tone]) => ({ key: label, label, value: n(value), tone })), art: split(parts.map(([, k, tone]) => [k, tone])) }} />
+    </CardFrame>
   );
 }
 
@@ -744,7 +604,7 @@ function HeroFilm({ school }) {
   const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   return (
     <div className="hc-film" aria-hidden="true">
-      {still ? <img src={poster} alt="" /> : <video key={video} src={video} poster={poster} muted loop autoPlay playsInline preload="auto" />}
+      {still ? <img src={poster} alt="" /> : <SchoolFilm key={video} src={video} poster={poster} preload="auto" />}
     </div>
   );
 }

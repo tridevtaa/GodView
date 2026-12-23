@@ -1,6 +1,6 @@
 /* The standalone pages: privacy policy and account deletion. */
 :root {
-  --brand: #5b68c4;
+  --brand: #1e293b;
   --ink: #1d2034;
   --ink-2: #5d6075;
   --line: #e6e7f0;
@@ -11,7 +11,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --brand: #9ea8ff;
+    --brand: #cbd5e1;
     --ink: #eceef8;
     --ink-2: #a9adc4;
     --line: #2c2f45;

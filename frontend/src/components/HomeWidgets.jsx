@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Icon from "./Icon.jsx";
-import { Tile } from "./Widgets.jsx";
+import FactCard, { CardName } from "./FactCard.jsx";
 import { loadHomeLayout, saveHomeLayout } from "../data/homeLayout.js";
 import { keepOthers, placeNew } from "../data/homeOrder.js";
 import { haptic } from "../pwa/haptics.js";
@@ -150,7 +150,7 @@ const SIZE_WORD = { small: "Wider", wide: "Smaller", full: "Half width" };
 const SECTION_WORD = { wide: "Full width", full: "Half width" };
 
 // items: { [key]: { label, icon, tone, kind: "tile" | "section", size,
-// tile (Tile's props) or node (the section) } }
+// tile ({ fact, shape, onClick }, for a FactCard) or node (the section) } }
 const reducedMotion = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function EditableHome({ layout, items }) {
@@ -414,7 +414,9 @@ export default function EditableHome({ layout, items }) {
               onPointerUp={cancelPress}
               onPointerCancel={cancelPress}
             >
-              {it.kind === "tile" ? <Tile {...it.tile} big={size === "wide"} sub={size === "wide" ? it.tile.sub : null} index={i} /> : it.node}
+              <CardName.Provider value={{ id: key, label: it.label }}>
+                {it.kind === "tile" ? <FactCard name={it.label} fact={it.tile.fact} shape={it.tile.shape} onClick={it.tile.onClick} /> : it.node}
+              </CardName.Provider>
               {editing && !dragKey && (
                 <button type="button" className="hw-ctl hw-remove" onClick={() => layout.hide(key, shownSizes)} aria-label={`Remove ${it.label}`} title={`Remove ${it.label}`}>
                   <span aria-hidden="true">−</span>

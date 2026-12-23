@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/accent_picker.dart';
 import '../widgets/account_switcher.dart';
 import '../widgets/common.dart';
+import '../widgets/school_pass.dart';
 import '../widgets/upi_setting.dart';
 import 'my_profile.dart';
 
@@ -24,34 +25,12 @@ class AccountScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         children: [
-          Tile(
+          SchoolPass(
+            name: app.displayName,
+            caption: app.user.email ?? '',
+            face: CircleAvatar(radius: 29, backgroundColor: Colors.white24, child: Text(initials(app.displayName), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+            action: 'My profile',
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MyProfileScreen(app: app))),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: C.brandSoft,
-                  child: Text(
-                    initials(app.displayName),
-                    style: TextStyle(color: C.brand, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(app.displayName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                      const SizedBox(height: 2),
-                      Text(app.user.email ?? '', style: const TextStyle(color: C.text3, fontSize: 13)),
-                      const SizedBox(height: 4),
-                      Text('My profile', style: TextStyle(color: C.brand, fontSize: 13, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: C.text3),
-              ],
-            ),
           ),
           SectionLabel(app.memberships.length > 1 ? 'Schools' : 'School'),
           Tile(

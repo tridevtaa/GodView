@@ -1566,8 +1566,9 @@
   --text: #111111;
   --text-2: #444444;
   --text-3: #6b6b6b;
-  --brand: #5b68c4;
-  --brand-soft: #eceefa;
+  --brand: #1e293b;
+  --brand-edge: #020617;
+  --brand-soft: #edeeef;
 }
 
 .lpm {

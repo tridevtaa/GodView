@@ -42,7 +42,7 @@ struct Day: TimelineEntry {
     static let sample = Day(
         date: Date(), title: "Your school", ring: 0.92, ringText: "212/230", ringLabel: "Present today",
         stats: [("Collected today", "₹24,500", "fees"), ("Due now", "₹4.2L", "fees"), ("Classes marked", "12/14", "attendance")],
-        updated: "", color: Color(red: 0.30, green: 0.35, blue: 0.94))
+        updated: "", color: .godviewAccent)
 
     static func load() -> Day {
         let d = UserDefaults(suiteName: group)
@@ -316,11 +316,13 @@ struct GodviewWidget: Widget {
 }
 
 extension Color {
+    static let godviewAccent = Color(red: 30 / 255, green: 41 / 255, blue: 59 / 255)
+
     init(hex: String) {
         let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         var v: UInt64 = 0
         guard h.count == 6, Scanner(string: h).scanHexInt64(&v) else {
-            self = Color(red: 0.30, green: 0.35, blue: 0.94)
+            self = .godviewAccent
             return
         }
         self = Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
@@ -369,7 +371,7 @@ struct Card: TimelineEntry {
     }
 
     static func sample(_ kind: String) -> Card {
-        let c = Color(red: 0.30, green: 0.35, blue: 0.94)
+        let c = Color.godviewAccent
         switch kind {
         case "fees":
             return Card(date: Date(), title: "Fees", big: "₹24,500", bigLabel: "collected today · 6 payments", ring: nil,

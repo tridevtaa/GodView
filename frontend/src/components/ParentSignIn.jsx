@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { parentPasswordLogin } from "../data/api.js";
-import JoinPage from "./JoinPage.jsx";
+import JoinPage, { SchoolPass, maskedPhone } from "./JoinPage.jsx";
 import Icon from "./Icon.jsx";
 
 const MESSAGES = {
@@ -37,7 +37,11 @@ export default function ParentSignIn({ onBack }) {
   }
 
   return (
-    <JoinPage art="backpack" title="Parent login" text="Use the mobile number your child’s school has.">
+    <JoinPage
+      pass={<SchoolPass name="Family access" caption={maskedPhone(phone)} picture="backpack" />}
+      title="Parent login"
+      text="Use the mobile number on file at school."
+    >
       <form className="join-form" onSubmit={submit}>
         <label className="join-field has-prefix">
           <b aria-hidden="true">+91</b>
@@ -68,7 +72,7 @@ export default function ParentSignIn({ onBack }) {
             {show ? "Hide" : "Show"}
           </button>
         </div>
-        {error ? <p className="field-error" role="alert">{error}</p> : <p className="join-note">First time? Use the code the school sent you, like K7M2-Q9XP.</p>}
+        {error ? <p className="field-error" role="alert">{error}</p> : <p className="join-note">First time? Enter the code from your school.</p>}
         <button className="btn btn-primary btn-block" disabled={busy || !valid}>
           {busy ? "Logging in…" : "Log in"} <Icon name="arrowRight" size={19} />
         </button>

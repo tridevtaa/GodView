@@ -5,6 +5,7 @@ import '../data/empty_pics.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import 'school_pass.dart';
 
 // A person's photo, or their initials on a soft tint when there isn't one.
 class Photo extends StatelessWidget {
@@ -68,11 +69,11 @@ class Tile extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radiusTile),
-        boxShadow: const [BoxShadow(color: Color(0x0F1D2366), blurRadius: 24, offset: Offset(0, 8), spreadRadius: -8)],
+        boxShadow: const [BoxShadow(color: Color(0x11020617), blurRadius: 22, offset: Offset(0, 9), spreadRadius: -10)],
       ),
       child: Material(
         color: C.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusTile), side: const BorderSide(color: Color(0xFFECECF1))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusTile), side: const BorderSide(color: Color(0xFFE8E8EB))),
         clipBehavior: Clip.antiAlias,
         child: InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
       ),
@@ -146,7 +147,7 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
-        child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: -0.1, color: C.text2)),
+        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: C.text)),
       );
 }
 
@@ -189,9 +190,9 @@ class PickChip extends StatelessWidget {
       selected: on,
       onSelected: (_) => onTap(),
       showCheckmark: false,
-      selectedColor: C.brandSoft,
-      labelStyle: TextStyle(fontFamily: 'Montserrat', fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? C.brand : C.text2, fontSize: 13),
-      side: BorderSide(color: on ? C.brand : C.border),
+      selectedColor: C.action,
+      labelStyle: TextStyle(fontFamily: 'Montserrat', fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? Colors.white : C.text2, fontSize: 13),
+      side: BorderSide(color: on ? C.action : C.border),
       visualDensity: VisualDensity.compact,
     ),
   );
@@ -228,11 +229,11 @@ class EmptyNote extends StatelessWidget {
     var more = cut < 0 ? '' : text.substring(cut + 2);
     if (more.isNotEmpty) more = more[0].toUpperCase() + more.substring(1);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 64, 28, 36),
+      padding: const EdgeInsets.fromLTRB(24, 48, 24, 36),
       child: Column(children: [
-        ScenePic(emptyLook(title), size: 104),
-        const SizedBox(height: 62),
-        Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: C.text)),
+        ScenePic(emptyLook(title), size: 116),
+        const SizedBox(height: 28),
+        Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 23, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -0.7, color: C.text)),
         if (more.isNotEmpty) ...[
           const SizedBox(height: 8),
           ConstrainedBox(
@@ -273,7 +274,7 @@ class SceneArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: Image.asset('assets/scenes/${look.$3}.webp', width: size.width * scale, height: size.height * scale, fit: BoxFit.fill, filterQuality: FilterQuality.medium),
+    child: Opacity(opacity: .55, child: Image.asset('assets/scenes/${look.$3}.webp', width: size.width * scale, height: size.height * scale, fit: BoxFit.fill, filterQuality: FilterQuality.medium)),
   );
 }
 
@@ -302,7 +303,7 @@ class DonePic extends StatelessWidget {
   );
 }
 
-// A picture on the page itself: its scene in a soft round pool of its tint.
+// Full-page illustrations use the ID holder. Compact form leads use the scene alone.
 class ScenePic extends StatelessWidget {
   const ScenePic(this.look, {super.key, required this.size});
   final EmptyLook look;
@@ -310,7 +311,25 @@ class ScenePic extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pool = size * 1.95;
+    if (size >= 100) {
+      // A small illustrated school pass. The topic's icon is kept at its
+      // original aspect ratio and overlaps the right edge.
+      return ExcludeSemantics(child: SizedBox(
+        width: size * 1.55,
+        height: size,
+        child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: [
+          Positioned(left: 4, top: 11, width: size * 1.22, height: size * .8,
+            child: Transform.rotate(angle: -.11, child: StaffBadge(child: Stack(children: [
+              Align(alignment: const Alignment(0, -.8), child: Container(width: 26, height: 5, decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(4)))),
+              Positioned(left: 17, top: 37, child: Container(width: 44, height: 6, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(4)))),
+              Positioned(left: 17, top: 51, child: Container(width: 30, height: 5, decoration: BoxDecoration(color: Colors.white54, borderRadius: BorderRadius.circular(4)))),
+            ]))),
+          ),
+          Positioned(right: -5, bottom: -3, child: Pic(look.$2, size: size * .83)),
+        ]),
+      ));
+    }
+    final pool = size * 1.55;
     return SizedBox.square(
       dimension: size,
       child: OverflowBox(

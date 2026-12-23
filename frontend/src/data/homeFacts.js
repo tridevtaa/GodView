@@ -27,14 +27,14 @@ export const daysBefore = (today, n) => new Date((day(today) - n) * 864e5).toISO
 // students: [{ due, since }]
 const AGE_TONES = ["soft", "mid", "low"];
 export function feeAgeing(students, today, money) {
-  const ages = [["30 to 60 days", 60], ["60 to 90 days", 90], ["Over 90 days", Infinity]].map(([label, to]) => ({ key: label, label, to, sum: 0 }));
+  const ages = [["30-60 days", 60], ["60-90 days", 90], ["90+ days", Infinity]].map(([label, to]) => ({ key: label, label, to, sum: 0 }));
   for (const { due, since } of students) {
     const age = since ? day(today) - day(since) : 0;
     if (due > 0 && age > 30) ages.find((a) => age <= a.to).sum += due;
   }
   const total = ages.reduce((t, a) => t + a.sum, 0);
   if (!total) return none("No fees waiting over 30 days", DONE);
-  return { value: money(total), text: "waiting over 30 days", rows: ages.map((a, i) => ({ key: a.key, label: a.label, value: money(a.sum), tone: AGE_TONES[i] })), art: split(ages.map((a, i) => [a.sum, AGE_TONES[i]])) };
+  return { value: money(total), text: "over 30 days", rows: ages.map((a, i) => ({ key: a.key, label: a.label, value: money(a.sum), tone: AGE_TONES[i] })), art: split(ages.map((a, i) => [a.sum, AGE_TONES[i]])) };
 }
 
 export const weekday = (iso) => "SMTWTFS"[new Date(`${iso}T12:00:00Z`).getUTCDay()];
@@ -44,8 +44,8 @@ export function funnel(admissions) {
   const count = (stage) => admissions.filter((a) => a.stage === stage).length;
   return {
     value: admissions.length,
-    text: `admission ${s(admissions.length, "enquiry", "enquiries")}`,
-    rows: [["enquiry", "Still enquiring"], ["registered", "Registered"], ["admitted", "Admitted"]].map(([k, label]) => ({ key: k, label, value: count(k), share: count(k) / admissions.length })),
+    text: s(admissions.length, "enquiry", "enquiries"),
+    rows: [["enquiry", "Enquired"], ["registered", "Registered"], ["admitted", "Admitted"]].map(([k, label]) => ({ key: k, label, value: count(k), share: count(k) / admissions.length })),
   };
 }
 
@@ -56,7 +56,7 @@ export function callbacks(admissions, today) {
     .sort((a, b) => a.follow_up.localeCompare(b.follow_up));
   const open = admissions.filter((a) => a.stage === "enquiry" || a.stage === "registered").length;
   if (!due.length) return none("No callbacks due", DONE);
-  return { value: due.length, text: `${s(due.length, "callback")} due of ${open} open`,
+  return { value: due.length, text: `due of ${open} open`,
     art: ring(due.length / open, "mid"),
     rows: due.slice(0, 3).map((a) => ({ key: a.id, label: a.name, value: a.parent_phone ? "Call" : "", phone: a.parent_phone || null })) };
 }
@@ -68,7 +68,7 @@ export function seatsLeft(grades, taken, label) {
   const open = list.reduce((t, g) => t + Math.max(0, g.left), 0);
   return {
     value: open,
-    text: `${s(open, "seat")} open`,
+    text: `of ${list.reduce((t, g) => t + Number(g.seats), 0)} seats`,
     rows: list.sort((a, b) => a.left - b.left).slice(0, 3).map((g) => ({ key: g.code, label: label(g.code), value: g.left > 0 ? `${g.left} left` : "Full", share: Math.min(1, 1 - g.left / g.seats), tone: g.left > 0 ? "brand" : "low" })),
   };
 }
@@ -79,7 +79,7 @@ export function oftenAbsent(absences, names) {
   for (const a of absences) if (names.has(a.student_id)) days.set(a.student_id, (days.get(a.student_id) ?? 0) + 1);
   const list = [...days].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]);
   if (!list.length) return none("No one often absent", DONE);
-  return { value: list.length, text: "often absent in 30 days", rows: list.slice(0, 3).map(([id, n]) => ({ key: id, label: names.get(id), value: `${n} days`, student: id, share: n / list[0][1], tone: "low" })) };
+  return { value: list.length, text: "in the last 30 days", rows: list.slice(0, 3).map(([id, n]) => ({ key: id, label: names.get(id), value: `${n} days`, student: id, share: n / list[0][1], tone: "low" })) };
 }
 
 export function absentToday(marks, names) {
@@ -87,7 +87,7 @@ export function absentToday(marks, names) {
   if (!known.length) return none("No absences marked yet");
   const out = known.filter((m) => m.status === "absent");
   if (!out.length) return none("No one absent today", DONE);
-  return { value: out.length, text: `absent of ${known.length} marked today`, art: ring(out.length / known.length, "low"), rows: out.slice(0, 3).map((m) => ({ key: m.student_id, label: names.get(m.student_id), value: "", student: m.student_id })) };
+  return { value: out.length, text: `of ${known.length} marked`, art: ring(out.length / known.length, "low"), rows: out.slice(0, 3).map((m) => ({ key: m.student_id, label: names.get(m.student_id), value: "", student: m.student_id })) };
 }
 
 // Counts of marks in the last 30 days and the 30 before; away: absent or leave
@@ -95,7 +95,7 @@ export function attendanceTrend({ marked, away, lastMarked, lastAway }) {
   if (!marked) return none("No attendance in the last 30 days");
   return {
     value: pct(marked - away, marked),
-    text: "present in the last 30 days",
+    text: "present",
     art: ring(1 - away / marked, markTone(1 - away / marked)),
     rows: lastMarked ? [{ key: "last", label: "30 days before", value: pct(lastMarked - lastAway, lastMarked), share: 1 - lastAway / lastMarked, tone: "soft" }] : [],
   };
@@ -137,6 +137,24 @@ export function classMarks(results, classOf) {
   };
 }
 
+// A child's latest exam: the average, their best subject and their lowest.
+export function childMarks(results) {
+  const all = scored(results);
+  if (!all.length) return none("No results yet");
+  const [latest] = exams(all);
+  const rows = all.filter((r) => r.exam === latest);
+  const list = shares(rows, (r) => r.subject);
+  const average = shares(rows, () => "all")[0].share;
+  const ends = list.length > 1 ? [["Best", list[0]], ["Lowest", list.at(-1)]] : [];
+  return {
+    // One decimal, as on the Results page
+    value: `${Math.round(average * 1000) / 10}%`,
+    text: `in ${latest}`,
+    art: ring(average, markTone(average)),
+    rows: ends.map(([word, x]) => ({ key: word, label: `${word}: ${x.key}`, value: pct(x.share, 1), share: x.share, tone: markTone(x.share) })),
+  };
+}
+
 export function subjectMarks(results) {
   const all = scored(results);
   if (!all.length) return none("No subject results yet");
@@ -155,7 +173,7 @@ export function needSupport(results, names) {
   const now = by(latest);
   const list = [...now].filter(([id, share]) => share < 0.4 || (last.has(id) && last.get(id) - share >= 0.15)).sort((a, b) => a[1] - b[1]);
   if (!list.length) return none(`No one needs support after ${latest}`, DONE);
-  return { value: list.length, text: `${s(list.length, "student needs", "students need")} support`, art: ring(list.length / now.size, "low"), rows: list.slice(0, 3).map(([id, share]) => ({ key: id, label: names.get(id), value: pct(share, 1), student: id, share, tone: markTone(share) })) };
+  return { value: list.length, text: `in ${latest}`, art: ring(list.length / now.size, "low"), rows: list.slice(0, 3).map(([id, share]) => ({ key: id, label: names.get(id), value: pct(share, 1), student: id, share, tone: markTone(share) })) };
 }
 
 // Each class's fees collected, the lowest first. rows: fee_class_summary
@@ -173,7 +191,7 @@ export function latestPayments(rows, money) {
   const name = (r) => r.student?.name ?? "a student";
   const amounts = rows.map((r) => Number(r.amount));
   const most = Math.max(...amounts);
-  return { value: money(rows[0].amount), text: `from ${name(rows[0])}, the latest payment`, art: bars([...amounts].reverse(), null, amounts.length - 1), rows: rows.slice(1, 4).map((r) => ({ key: r.id, label: name(r), value: money(r.amount), share: Number(r.amount) / most, tone: "soft" })) };
+  return { value: money(rows[0].amount), text: `from ${name(rows[0])}`, art: bars([...amounts].reverse(), null, amounts.length - 1), rows: rows.slice(1, 4).map((r) => ({ key: r.id, label: name(r), value: money(r.amount), share: Number(r.amount) / most, tone: "soft" })) };
 }
 
 // A child's next day. closed: why there's no school, if there isn't
@@ -185,8 +203,8 @@ export function tomorrow({ closed, periods, homework, exams: papers, events }) {
     events.length > 0 && { key: "event", label: "At school", value: list(events) },
   ].filter(Boolean);
   if (closed) return { ...none(`No school tomorrow: ${closed}`, steps(6, 0)), rows };
-  if (periods) return { value: periods, text: `${s(periods, "period")} tomorrow`, art: steps(periods, periods), rows };
-  return { ...none(rows.length ? "Tomorrow at school" : "Nothing set for tomorrow", steps(6, 0)), rows };
+  if (periods) return { value: periods, text: s(periods, "period"), art: steps(periods, periods), rows };
+  return { ...none(rows.length ? `${rows.length} ${s(rows.length, "thing")} to remember` : "Nothing set for tomorrow", steps(6, 0)), rows };
 }
 
 const ANSWER_TONE = { open: "mid", approved: "good", rejected: "low", resolved: "good" };
@@ -206,7 +224,7 @@ export function familyFees(children, dues, today, money) {
   const list = children.map((c) => ({ key: c.id, label: c.name, due: sum(c.id) }));
   const total = list.reduce((t, c) => t + c.due, 0);
   if (!total) return none("No fees due for the family", DONE);
-  return { value: money(total), text: "due for the family", rows: list.map((c) => ({ key: c.key, label: c.label, value: money(c.due), share: c.due / total })) };
+  return { value: money(total), text: "due now", rows: list.map((c) => ({ key: c.key, label: c.label, value: money(c.due), share: c.due / total })) };
 }
 
 // Whose birthday is today, or whose is next, then the ones after them in the
@@ -235,7 +253,7 @@ export function homeworkDue(homework, today) {
   const art = bars(week.map((d) => homework.filter((h) => h.due_date === d).length), week.map(weekday), 1);
   const list = homework.filter((h) => h.due_date === week[1]);
   if (!list.length) return none("No homework due tomorrow", art);
-  return { value: list.length, text: "homework due tomorrow", art, rows: list.slice(0, 3).map((h) => ({ key: h.id, label: h.label, value: h.klass })) };
+  return { value: list.length, text: "to hand in", art, rows: list.slice(0, 3).map((h) => ({ key: h.id, label: h.label, value: h.klass })) };
 }
 
 // Papers sat whose marks aren't all in. papers: [{ id, label, entered, total }]
@@ -264,7 +282,7 @@ export function paidToday(methods, money) {
   const tones = ["brand", "good", "mid", "soft"];
   return {
     value: money(methods[0][1]),
-    text: `by ${methods[0][0]} today`,
+    text: `by ${methods[0][0]}`,
     art: split(methods.map(([, sum], i) => [sum, tones[Math.min(i, 3)]])),
     rows: methods.slice(1, 4).map(([name, sum], i) => ({ key: name, label: name, value: money(sum), tone: tones[i + 1] })),
   };

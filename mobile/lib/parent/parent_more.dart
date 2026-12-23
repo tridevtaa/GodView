@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/api.dart';
 import '../data/format.dart';
+import '../widgets/school_pass.dart';
 import '../data/models.dart';
 import '../push.dart' as push;
 import '../screens/notices.dart';
@@ -543,48 +544,10 @@ class _ParentProfileState extends State<ParentProfile> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
               children: [
-                Row(
-                  children: [
-                    GestureDetector(
-                      onTap: photoBusy ? null : _photo,
-                      child: Stack(
-                        children: [
-                          CircleAvatar(
-                            radius: 36,
-                            backgroundColor: C.brandSoft,
-                            foregroundImage: photo == null ? null : NetworkImage(photo),
-                            child: Text(
-                              initials(name.isEmpty ? 'Parent' : name),
-                              style: TextStyle(color: C.brand, fontWeight: FontWeight.w600, fontSize: 22),
-                            ),
-                          ),
-                          Positioned(
-                            right: 0,
-                            bottom: 0,
-                            child: Container(
-                              padding: const EdgeInsets.all(5),
-                              decoration: BoxDecoration(
-                                color: C.surface,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: C.border),
-                              ),
-                              child: photoBusy ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.photo_camera_outlined, size: 14),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name.isEmpty ? 'Your name' : name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                          Text('Parent', style: const TextStyle(color: C.text3)),
-                        ],
-                      ),
-                    ),
-                  ],
+                ProfilePass(
+                  name: name.isEmpty ? 'Your name' : name,
+                  caption: ['Parent', if (st.child?.schoolName.isNotEmpty == true) st.child!.schoolName].join(' · '),
+                  url: photo, busy: photoBusy, onPhoto: _photo,
                 ),
                 const SectionLabel('Your details'),
                 Tile(

@@ -12,7 +12,7 @@ import * as more from "../data/homeFactsMore.js";
 import { METHODS, rupees, rupeesShort } from "../data/money.js";
 import { isLate } from "./CheckIn.jsx";
 import BirthdayCard from "./BirthdayCard.jsx";
-import FactCard from "./FactCard.jsx";
+import FactCard, { CardFrame } from "./FactCard.jsx";
 import { classText } from "./PersonCard.jsx";
 
 // The cards each role gets on top of the shared ones, as far as their
@@ -180,7 +180,7 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
       node: (
         <FactCard
           name="Fees this week"
-          fact={feeTrend?.failed ? null : week && { ...(weekTotal ? { value: rupees(weekTotal), text: "in the last 7 days", rows: [] } : none("No fees in the last 7 days")), art: facts.bars(week.map((d) => d.amount), week.map((d) => new Date(`${d.day}T12:00:00`).toLocaleDateString("en-IN", { weekday: "narrow" })), 6) }}
+          fact={feeTrend?.failed ? null : week && { ...(weekTotal ? { value: rupees(weekTotal), text: "in 7 days", rows: [] } : none("No fees in the last 7 days")), art: facts.bars(week.map((d) => d.amount), week.map((d) => new Date(`${d.day}T12:00:00`).toLocaleDateString("en-IN", { weekday: "narrow" })), 6) }}
           onClick={go("collection")}
         />
       ),
@@ -223,15 +223,12 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
       key: "staff",
       label: "Staff today",
       node: (
-        <section className="hc-card hc-fact is-none">
-          <span className="hc-fact-top hc-off">
-            <span className="hc-fact-text">Staff check-in is off</span>
-            <button type="button" className="hc-mini" onClick={go("checkin-setup")}>Turn on</button>
-          </span>
-        </section>
+        <CardFrame text="Staff check-in is off">
+          <button type="button" className="hc-mini" onClick={go("checkin-setup")}>Turn on</button>
+        </CardFrame>
       ),
     },
     studentAccess && { key: "birthdays", label: "Birthdays", node: <BirthdayCard born={facts.birthdays(students, date)} people={kids} onClick={go("students")} onStudent={onOpenStudent} /> },
   ].filter(Boolean);
-  return Object.fromEntries(cards.map((c) => [c.key, c]));
+  return { ...Object.fromEntries(cards.map((c) => [c.key, c])), people: kids };
 }

@@ -12,7 +12,7 @@ import Icon from "./Icon.jsx";
 // `inside` takes the school's colour.
 // art: "login" or "join" (the badge and key), or a picture's name.
 // lead: a step of a form, so the title sits left with a smaller picture.
-export default function JoinPage({ art, title, text, step, of = 3, lead = false, inside = false, account, children }) {
+export default function JoinPage({ art, pass, title, text, step, of = 3, lead = false, inside = false, account, children }) {
   return (
     <main data-clarity-mask="True" className={`join${inside ? "" : " is-onyx"}`}>
       <div className="join-card">
@@ -30,7 +30,7 @@ export default function JoinPage({ art, title, text, step, of = 3, lead = false,
           )}
         </div>
         <header className={`join-head${lead ? " is-lead" : ""}`}>
-          {art && !lead && <Art art={art} />}
+          {pass ?? (art && !lead && <Art art={art} />)}
           <div>
             <h1>{title}</h1>
             {text && <p>{text}</p>}
@@ -41,6 +41,28 @@ export default function JoinPage({ art, title, text, step, of = 3, lead = false,
         {account}
       </div>
     </main>
+  );
+}
+
+export function maskedPhone(phone) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.length < 7 ? "+91  ••••• •••••" : "+91  ••••• •" + digits.slice(-4);
+}
+
+export function SchoolPass({ name, caption, picture, checking = false }) {
+  return (
+    <div className="staff-badge school-pass" aria-busy={checking}>
+      <span className="wait-slot" aria-hidden="true" />
+      <div className="school-pass-row">
+        {!picture && <span className="wait-face" aria-hidden="true">{name?.[0]?.toUpperCase() || <UserCircle size={42} />}</span>}
+        <div>
+          <strong>{name || "School staff"}</strong>
+          <span>{caption}</span>
+        </div>
+        {picture && <img width="70" height="70" src={picUrl(picture)} alt="" />}
+      </div>
+      {checking && <span className="pass-progress" role="progressbar" aria-label="Checking access" />}
+    </div>
   );
 }
 

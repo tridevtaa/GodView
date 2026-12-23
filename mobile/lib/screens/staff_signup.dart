@@ -265,24 +265,23 @@ class _StaffSignupState extends State<StaffSignup> {
           _Stage.review => 3,
           _ => null,
         },
+        pass: switch (stage) {
+          _Stage.declined => SchoolPass(name: school, caption: email, picture: 'paper-plane'),
+          _Stage.unavailable => SchoolPass(name: 'School staff', caption: email, picture: 'telephone'),
+          _Stage.loading => SchoolPass(name: 'School staff', caption: email, scanning: true, picture: 'id-card'),
+          _ => null,
+        },
         pic: switch (stage) {
           _Stage.code => 'join',
-          _Stage.declined => 'paper-plane',
-          _Stage.unavailable => 'telephone',
           _ => null,
         },
         title: title,
         detail: detail,
         children: [
-          if (stage != _Stage.code && stage != _Stage.details && stage != _Stage.classes && stage != _Stage.more && !(stage == _Stage.pending && canFinish))
+          if (stage == _Stage.review || (stage == _Stage.pending && !canFinish))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(email, style: const TextStyle(fontSize: 13, color: C.text3)),
-            ),
-          if (stage == _Stage.loading)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(child: CircularProgressIndicator()),
             ),
           if (stage == _Stage.code) ...[
             const SizedBox(height: 30),

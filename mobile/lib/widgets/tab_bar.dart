@@ -78,7 +78,7 @@ class _PillTabBarState extends State<PillTabBar> with TickerProviderStateMixin {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           boxShadow: const [
-            BoxShadow(color: Color(0x241D2366), blurRadius: 30, offset: Offset(0, 12), spreadRadius: -6),
+            BoxShadow(color: Color(0x21020617), blurRadius: 30, offset: Offset(0, 12), spreadRadius: -6),
             BoxShadow(color: Color(0x0F000000), blurRadius: 6, offset: Offset(0, 2)),
           ],
         ),
@@ -150,7 +150,7 @@ class _PillTabBarState extends State<PillTabBar> with TickerProviderStateMixin {
     final item = widget.items[i];
     final on = widget.index == i;
     final near = (1 - away).clamp(0.0, 1.0); // 1 under the bubble
-    final color = Color.lerp(const Color(0xFF2F3445), C.vivid, near)!;
+    final color = Color.lerp(const Color(0xFF353944), Colors.white, near)!;
     // The chosen icon's spring: up and a little bigger, a wobble, then rest.
     final p = on ? pop.value : 1.0;
     final jump = math.sin(math.pi * Curves.easeOut.transform(p));
@@ -223,7 +223,7 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(999),
-      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color.lerp(C.brand, Colors.white, 0.94)!, Color.lerp(C.brand, Colors.white, 0.84)!]),
+      gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [C.brand, accent.value.deep]),
       border: Border.all(color: Colors.white, width: 1.2),
       boxShadow: [BoxShadow(color: C.vivid.withValues(alpha: 0.28), blurRadius: 14, offset: const Offset(0, 4), spreadRadius: -4)],
     ),
@@ -236,7 +236,7 @@ class _Bubble extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment(-1 + 4 * glint - 1.2, -1),
                   end: Alignment(-1 + 4 * glint, 1),
-                  colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.75 * math.sin(math.pi * glint)), Colors.white.withValues(alpha: 0)],
+                  colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.26 * math.sin(math.pi * glint)), Colors.white.withValues(alpha: 0)],
                 ),
               ),
             ),

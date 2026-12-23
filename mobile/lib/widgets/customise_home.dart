@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/home_layout.dart';
 import '../theme.dart';
-import 'fact_card.dart' show SmallCard;
+import 'fact_card.dart' show CardName, SmallCard;
 
 // One of Home's cards: its key (the website's too, where it has the same
 // card), its name in Customise Home, and the card.
@@ -52,7 +52,7 @@ mixin CustomisableHome<T extends StatefulWidget> on State<T> {
     final byKey = {for (final c in cards) c.key: c};
     final keys = layout.visible([for (final c in cards) c.key]);
     bool small(int i) => i < keys.length && layout.small(keys[i]) && !_wide.contains(keys[i]);
-    Widget card(int i) => KeyedSubtree(key: ValueKey('card-${keys[i]}'), child: byKey[keys[i]]!.card);
+    Widget card(int i) => KeyedSubtree(key: ValueKey('card-${keys[i]}'), child: CardName(keys[i], byKey[keys[i]]!.label, child: byKey[keys[i]]!.card));
     final shown = <Widget>[];
     for (var i = 0; i < keys.length; i++) {
       // Two small cards share a line; one on its own gets all of it

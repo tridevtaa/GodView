@@ -1,57 +1,20 @@
-import HomeArt from "./HomeArt.jsx";
 import { CountUp } from "./StatCards.jsx";
 import Icon from "./Icon.jsx";
 import { TrendPanel, TrendStat } from "./HomeTrend.jsx";
 
 // Home widgets, for the staff and parent Homes (styles: .hw in App.css).
-// Each has its own colour (tone: indigo, violet, teal, pink, orange,
-// amber, green, red).
-
-// A tile: one big number and its label, then what else there is to know,
-// side by side once the tile is wide enough, like the pages' tiles. badge:
-// what's waiting there (written out in facts too; it glows a little and
-// arrangeTiles puts it first); hot: something new, the same glow; urgent: it
-// needs this person now, so it turns red. facts: short lines that always
-// show; sub: the latest update there, for wide tiles. big: twice as wide
-// (Home makes the tiles that need attention big). art: its small chart
-// (HomeArt.jsx).
-export function Tile({ tone, label, value, format, badge = 0, hot = false, urgent = false, sub, facts = [], art = null, big = false, onClick, index = 0 }) {
-  const lines = facts.filter(Boolean);
-  const long = typeof value === "string" && value.length > 6;
-  const wordy = long && value.split(" ").some((w) => w.length > 9);
-  return (
-    <button className={`hw-tile t-${urgent ? "red" : tone}${urgent ? " is-urgent" : hot || badge > 0 ? " is-hot" : ""}${big ? " is-big" : ""}`} onClick={onClick} style={{ "--d": `${index * 60}ms` }}>
-      <span className="hw-split">
-        <span className="hw-main">
-          <strong className={`hw-value${long ? " is-long" : ""}${wordy ? " is-wordy" : ""}`}>{value === undefined ? "…" : typeof value === "number" ? <CountUp to={value} format={format} /> : value}</strong>
-          <span className="hw-label">{label}</span>
-          <HomeArt art={art} />
-        </span>
-        {(lines.length > 0 || sub) && (
-          <span className="hw-facts">
-            {sub && <span className="hw-sub">{sub}</span>}
-            {lines.map((f) => (
-              <span key={f}>{f}</span>
-            ))}
-          </span>
-        )}
-      </span>
-    </button>
-  );
-}
 
 // Home's tiles by what matters now: anything urgent first, then anything
 // waiting or new in the last day (fresh: when its latest update was), then
-// the rest as they were. Those are big, with their latest update (sub)
-// underneath; the rest stay small and quiet. Laid out in two even rows
-// (--half columns): with an odd count the last tile widens to fill.
+// the rest as they were. Those are big; the rest stay small. With an odd
+// count the last tile widens to fill.
 export function arrangeTiles(raw) {
   const dayAgo = Date.now() - 864e5;
   const weight = (t) => (t.urgent ? 3 : t.badge > 0 || t.hot ? 2 : t.fresh && new Date(t.fresh) > dayAgo ? 1 : 0);
   const tiles = raw
     .map((t, i) => ({ ...t, i, w: weight(t) }))
     .sort((a, b) => b.w - a.w || a.i - b.i)
-    .map(({ fresh, i, w, ...t }) => ({ ...t, big: w >= 1, sub: w >= 1 ? t.sub : null }));
+    .map(({ fresh, i, w, ...t }) => ({ ...t, big: w >= 1 }));
   let spans = tiles.reduce((n, t) => n + (t.big ? 2 : 1), 0);
   if (spans % 2) {
     // Big tiles sort first, so the last one is small

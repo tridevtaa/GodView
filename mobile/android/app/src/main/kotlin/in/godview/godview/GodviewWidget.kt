@@ -84,7 +84,7 @@ class GodviewWidget : HomeWidgetProvider() {
             val share = s("gv_ring").toDoubleOrNull() ?: 0.0
             v.setOnClickPendingIntent(R.id.ring_box, open("attendance"))
             v.setProgressBar(R.id.ring, 100, Math.round(share * 100).toInt(), false)
-            val color = try { Color.parseColor(s("gv_color")) } catch (e: Exception) { Color.parseColor("#4C5AF0") }
+            val color = try { Color.parseColor(s("gv_color")) } catch (e: Exception) { context.getColor(R.color.godview_accent) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 v.setColorStateList(R.id.ring, "setProgressTintList", ColorStateList.valueOf(color))
             }

@@ -139,14 +139,14 @@ class Push {
 }
 
 // Signs out, after taking this phone off the notification list.
-Future<void> signOut() async {
+Future<void> signOut({bool thisDeviceOnly = false}) async {
   // A slow network shouldn't keep the person signed in.
   await Push.stop().timeout(const Duration(seconds: 4), onTimeout: () {}).catchError((_) {});
   useMyAccent(null);
   WidgetSync.clear();
   final me = db.auth.currentUser?.id;
   try {
-    await db.auth.signOut();
+    await db.auth.signOut(scope: thisDeviceOnly ? SignOutScope.local : SignOutScope.global);
   } catch (_) {
     await db.auth.signOut(scope: SignOutScope.local);
   }

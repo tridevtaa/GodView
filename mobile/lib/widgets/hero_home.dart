@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -10,6 +11,7 @@ import 'package:video_player/video_player.dart';
 import '../data/api.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'school_pass.dart';
 import 'home_extras.dart';
 
 // Home for everyone (staff and parents): the school's film at the top, the
@@ -223,8 +225,7 @@ class AccountBubble extends StatelessWidget {
   );
 }
 
-// The main card: the brand blue, deepening to the bottom right, with a soft
-// light in the top right corner.
+// The school's colour with the engraved arcs of the staff ID.
 class IndigoCard extends StatelessWidget {
   const IndigoCard({super.key, required this.child});
   final Widget child;
@@ -233,22 +234,16 @@ class IndigoCard extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(28),
-      boxShadow: [BoxShadow(color: C.brand.withValues(alpha: 0.4), blurRadius: 32, offset: Offset(0, 14), spreadRadius: -10)],
+      boxShadow: [BoxShadow(color: C.brand.withValues(alpha: 0.23), blurRadius: 28, offset: Offset(0, 14), spreadRadius: -10)],
     ),
     child: ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [accent.value.main, accent.value.mid, accent.value.deep]),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.cardStart, accent.value.mid, accent.value.deep]),
         ),
         child: Stack(children: [
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(center: Alignment(0.9, -0.9), radius: 1.1, colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)]),
-              ),
-            ),
-          ),
+          const Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: Engraving()))),
           Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 18), child: child),
         ]),
       ),
@@ -306,7 +301,9 @@ class TilePair extends StatelessWidget {
 }
 
 // The school's film, looping without sound. It plays only while Home is
-// the screen in view; a still shows until it's ready. A school's own film
+// the screen in view; a still shows until it's ready. The phone pauses it for
+// a call, a lock or another app's sound and never starts it again, so while
+// it should be playing it's checked every two seconds. A school's own film
 // (video, poster: set from Godview admin) is kept on the phone after the
 // first download; without one, the built-in film plays.
 class HeroVideo extends StatefulWidget {
@@ -317,23 +314,38 @@ class HeroVideo extends StatefulWidget {
   State<HeroVideo> createState() => _HeroVideoState();
 }
 
-class _HeroVideoState extends State<HeroVideo> {
+class _HeroVideoState extends State<HeroVideo> with WidgetsBindingObserver {
   VideoPlayerController? video;
   bool ready = false;
   bool shown = true;
+  bool awake = true; // the app is on the screen
+  bool starting = false;
+  Timer? check;
+  Duration? last; // where the film was at the last check
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _start();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    awake = state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+    if (state == AppLifecycleState.resumed && !ready) _start(); // there was no internet before
+    _sync();
+  }
+
   Future<void> _start() async {
+    if (starting) return;
+    starting = true;
     final options = VideoPlayerOptions(mixWithOthers: true);
     try {
       final url = widget.video;
       final v = url == null ? VideoPlayerController.asset('assets/hero.mp4', videoPlayerOptions: options) : VideoPlayerController.file(await DefaultCacheManager().getSingleFile(url), videoPlayerOptions: options);
       if (!mounted) return await v.dispose();
+      unawaited(video?.dispose());
       video = v;
       await v.initialize();
       await v.setLooping(true);
@@ -343,6 +355,8 @@ class _HeroVideoState extends State<HeroVideo> {
       _sync();
     } catch (_) {
       // No player (a test, an old phone) or no internet yet: the still stays.
+    } finally {
+      starting = false;
     }
   }
 
@@ -357,12 +371,34 @@ class _HeroVideoState extends State<HeroVideo> {
   void _sync() {
     final v = video;
     if (!ready || v == null) return;
-    if (shown && !v.value.isPlaying) v.play();
-    if (!shown && v.value.isPlaying) v.pause();
+    if (shown && awake) {
+      if (!v.value.isPlaying) v.play();
+      check ??= Timer.periodic(const Duration(seconds: 2), (_) => _check());
+    } else {
+      check?.cancel();
+      check = last = null;
+      if (v.value.isPlaying) v.pause();
+    }
+  }
+
+  void _check() {
+    final v = video!;
+    if (v.value.hasError) {
+      // The player broke: back to the still, and open the film again.
+      check?.cancel();
+      check = last = null;
+      setState(() => ready = false);
+      _start();
+    } else if (!v.value.isPlaying || v.value.position == last) {
+      v.play();
+    }
+    last = v.value.position;
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    check?.cancel();
     video?.dispose();
     super.dispose();
   }

@@ -14,6 +14,7 @@ import '../data/api.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../widgets/school_pass.dart';
 import '../widgets/common.dart';
 import 'parent_api.dart';
 import 'parent_home.dart' show shortDay;
@@ -298,11 +299,11 @@ class _PaySheetState extends State<_PaySheet> {
   BoxDecoration _panel(bool amount) => BoxDecoration(
     borderRadius: BorderRadius.circular(21),
     color: amount ? null : C.brandSoft,
-    gradient: amount ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.brand, accent.value.deep]) : null,
+    gradient: amount ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [C.cardStart, accent.value.mid, accent.value.deep]) : null,
   );
 
   ButtonStyle _actionStyle({bool light = false}) => FilledButton.styleFrom(
-    backgroundColor: light ? Colors.white : C.brand,
+    backgroundColor: light ? Colors.white : C.action,
     foregroundColor: light ? accent.value.deep : Colors.white,
     minimumSize: const Size(0, 50),
     textStyle: const TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w600),
@@ -311,8 +312,18 @@ class _PaySheetState extends State<_PaySheet> {
   Widget _field(String what, String display, String value, {bool amount = false}) {
     final done = copied == what;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
       decoration: _panel(amount),
+      clipBehavior: Clip.antiAlias,
+      child: CustomPaint(
+        painter: amount ? const Engraving() : null,
+        child: _fieldBody(what, display, value, amount, done),
+      ),
+    );
+  }
+
+  Widget _fieldBody(String what, String display, String value, bool amount, bool done) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

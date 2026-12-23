@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+const DEFAULT_ACCENT = { key: "onyx", name: "Onyx", main: "#1e293b", deep: "#020617" };
+
 // The colours a school can pick (schools.theme_color), the same eight as the
 // phone app (mobile/lib/theme.dart). [deep] is where the main card's
 // gradient ends. Each passes 4.5:1 for white text on it, and for itself on
@@ -13,13 +15,13 @@ export const ACCENTS = [
   { key: "sunset", name: "Sunset", main: "#c2410c", deep: "#7c2d12" },
   { key: "emerald", name: "Emerald", main: "#047857", deep: "#064e3b" },
   { key: "ocean", name: "Ocean", main: "#0e7490", deep: "#164e63" },
-  { key: "onyx", name: "Onyx", main: "#1e293b", deep: "#020617" },
+  DEFAULT_ACCENT,
 ];
 
-export const accentFor = (key) => ACCENTS.find((a) => a.key === key) ?? ACCENTS[0];
+export const accentFor = (key) => ACCENTS.find((a) => a.key === key) ?? DEFAULT_ACCENT;
 
 const MINE = "godview.accent.mine";
-let school = ACCENTS[0].key;
+let school = DEFAULT_ACCENT.key;
 let mine = (() => {
   try {
     return localStorage.getItem(MINE);
@@ -45,8 +47,11 @@ function apply() {
   const a = currentAccent();
   const s = document.documentElement.style;
   s.setProperty("--brand", a.main);
+  s.setProperty("--action", a.key === "onyx" ? a.deep : a.main);
+  s.setProperty("--card-start", a.key === "onyx" ? "#424347" : a.main);
   s.setProperty("--brand-hover", mix(a.main, a.deep, 0.35));
   s.setProperty("--brand-deep", a.deep);
+  s.setProperty("--brand-edge", a.key === "onyx" ? a.deep : "#1d2366");
   s.setProperty("--brand-mid", mix(a.main, a.deep, 0.45));
   s.setProperty("--brand-light", mix(a.main, "#ffffff", 0.3));
   s.setProperty("--brand-soft", mix(a.main, "#ffffff", 0.92));

@@ -63,9 +63,15 @@ class Child {
 }
 
 Future<List<Child>> _parentFamily() async {
+  // Scope both reads to this session's linked children. Asking PostgREST for
+  // the entire student list used to evaluate access for every pupil.
+  // Those who have left are among them: their parents still see records and dues.
+  final ids = List<String>.from(await db.rpc('my_child_ids') as List);
+  if (ids.isEmpty) return [];
   final kids = await db
       .from('students')
       .select('id, name, admission_no, photo_path, school_id, enrolments:student_enrolments(class, section, status, session:academic_sessions(id, name, starts_on))')
+      .inFilter('id', ids)
       .order('name');
   final schoolIds = {for (final k in kids) '${k['school_id']}'}.toList();
   const fields = 'id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email';

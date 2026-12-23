@@ -306,12 +306,12 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
   }
 
   // Null while something they'd see is still loading.
-  List<RingData>? _rings() {
+  List<Goal>? _goals() {
     final today = localDay();
     final active = (app.students ?? const <Student>[]).where((s) => s.active).toList();
     if (app.students == null) return null;
     // (Attendance has its own card below.)
-    RingData? hw, res, fees;
+    Goal? hw, res, fees;
     if (app.givesHomework && app.session != null) {
       final list = homework;
       if (list == null) return null;
@@ -322,23 +322,22 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
             for (final c in classes)
               if (c.split('|').first == '${h['class']}' && (h['section'] == null || c.split('|').last == '${h['section']}')) c,
       };
-      if (classes.isNotEmpty) hw = RingData(label: 'Homework', done: given.length, total: classes.length, center: '${given.length}/${classes.length}', sub: 'classes today', onTap: () => Shell.goTo(context, 'academics', 'homework'));
+      if (classes.isNotEmpty) hw = Goal(label: 'Homework', done: given.length, total: classes.length, sub: '${given.length} of ${classes.length} classes today', onTap: () => Shell.goTo(context, 'academics', 'homework'));
     }
     if (app.seesResults && app.session != null) {
       if (!examLoaded) return null;
       final e = exam;
       if (e != null && active.isNotEmpty) {
         final done = active.where((s) => e.$2.contains(s.id)).length;
-        final frac = '$done/${active.length}';
-        res = RingData(label: 'Results', done: done, total: active.length, center: frac.length <= 5 ? frac : null, sub: '${e.$1} entered', onTap: () => Shell.goTo(context, 'academics', 'results'));
+        res = Goal(label: 'Results', done: done, total: active.length, sub: '${e.$1} entered', onTap: () => Shell.goTo(context, 'academics', 'results'));
       }
     }
     if (app.seesFees && app.session != null) {
       if (!feesLoaded) return null;
       final billed = (feeSum?['billed'] as num?) ?? 0, collected = (feeSum?['collected'] as num?) ?? 0;
-      if (billed > 0) fees = RingData(label: 'Fees', done: collected, total: billed, sub: '${short(collected)} of ${short(billed)}', onTap: () => Shell.goTo(context, 'fees'));
+      if (billed > 0) fees = Goal(label: 'Fees', done: collected, total: billed, sub: '${short(collected)} of ${short(billed)}', onTap: () => Shell.goTo(context, 'fees'));
     }
-    return [if (app.leads) fees else hw, res, if (app.leads) hw else fees].whereType<RingData>().take(3).toList();
+    return [if (app.leads) fees else hw, res, if (app.leads) hw else fees].whereType<Goal>().take(3).toList();
   }
 
   // Owners and admins: a pull past Home's left edge brings Goddess in from
@@ -387,7 +386,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
     final own = details.cards(context, results: results, resultsFailed: resultsFailed, marksToday: myMarks, classesToday: classesToday, homework: homework, timetable: timetable, daily: collected?.$3, dailyFailed: collectionFailed);
     final rings = app.seesFees || app.seesResults || app.givesHomework;
     return [
-      if (rings) (key: 'rings', label: 'Progress rings', card: RingsCard(rings: _rings())),
+      if (rings) (key: 'rings', label: 'Progress', card: ProgressCard(goals: _goals())),
       if (app.seesAttendance) (key: 'attendance', label: 'Attendance today', card: _attendance()),
       ?own['schools'],
       ?own['attendance-trend'],
@@ -447,7 +446,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
           ? null
           : list.isEmpty
           ? const Fact.none('No periods today', [], StepsArt(6, 0))
-          : Fact('${list.length}', '${list.length == 1 ? 'period' : 'periods'} today', [for (final p in list.take(4)) row('${p.no}. ${p.subject}', p.sub)], StepsArt(list.length, list.length)),
+          : Fact('${list.length}', list.length == 1 ? 'lesson' : 'lessons', [for (final p in list.take(4)) row('${p.no}. ${p.subject}', p.sub)], StepsArt(list.length, list.length)),
       onTap: () => openPlanner(context, app, 'timetable'),
     );
   }
@@ -459,10 +458,10 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
 
   // This month's fees, beside last month's by the same day.
   Widget _month() => FactCard(
-    collected == null ? null : Fact(short(collected!.$1), 'collected in ${DateFormat('MMMM').format(DateTime.now())}', [row('This time last month', short(collected!.$2))]),
+    collected == null ? null : Fact(short(collected!.$1), 'in ${DateFormat('MMMM').format(DateTime.now())}', [row('This time last month', short(collected!.$2))]),
     failed: collectionFailed ? 'this month’s fees' : null,
     onTap: () => Shell.goTo(context, 'fees'),
-    child: collected == null ? null : MonthLine(now: collected!.$3, last: collected!.$4),
+    child: collected == null ? null : Builder(builder: (context) => MonthLine(now: collected!.$3, last: collected!.$4, color: CardFrame.hueOf(context).main)),
   );
 
   Widget _week() {
@@ -473,7 +472,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
           ? null
           : total == 0
           ? Fact.none('No fees in the last 7 days', const [], art)
-          : Fact(rupees(total), 'in the last 7 days', const [], art),
+          : Fact(rupees(total), 'in 7 days', const [], art),
       failed: collectionFailed ? 'this week’s fees' : null,
       onTap: () => Shell.goTo(context, 'fees'),
     );

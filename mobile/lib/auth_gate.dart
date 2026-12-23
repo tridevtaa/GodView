@@ -136,7 +136,7 @@ class _AuthGateState extends State<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    final splash = status == _Status.loading || status == _Status.checking || (!introDone && status != _Status.stuck && status != _Status.denied);
+    final splash = status == _Status.loading || (!introDone && status != _Status.stuck && status != _Status.denied);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 450),
       switchInCurve: Curves.easeOut,
@@ -145,7 +145,7 @@ class _AuthGateState extends State<AuthGate> {
         // The welcome screen carries on from the splash's last frame, so no fade.
         // Each account gets its own screens (switching between two parents).
         key: ValueKey(splash || status == _Status.signedOut ? 'splash' : (status, current)),
-        child: splash ? LogoSplash(text: status == _Status.checking ? 'Checking access…' : null) : _screen(),
+        child: splash ? const LogoSplash() : _screen(),
       ),
     );
   }
@@ -168,7 +168,12 @@ class _AuthGateState extends State<AuthGate> {
         );
       case _Status.loading:
       case _Status.checking:
-        return const LogoSplash(intro: false, text: 'Checking access…');
+        return CheckingAccess(
+          email: db.auth.currentUser?.email ?? '',
+          name: db.auth.currentUser?.userMetadata?['full_name']?.toString() ?? '',
+          onSwitch: () => showAccounts(context, signOut),
+          onSignOut: () => push.signOut(thisDeviceOnly: true),
+        );
       case _Status.denied:
         return StaffSignup(
           key: ValueKey(current),
@@ -183,18 +188,44 @@ class _AuthGateState extends State<AuthGate> {
         return ParentScope(state: parent!, child: const ParentShell());
       case _Status.stuck:
         return AccessPanel(
-          pic: 'telephone',
+          pass: SchoolPass(name: 'Staff', caption: db.auth.currentUser?.email ?? '', picture: 'telephone'),
           title: 'Couldn’t reach Godview',
           detail: 'Check your internet and try again.',
           children: [
             const SizedBox(height: 26),
             FilledButton(onPressed: () => resolve(db.auth.currentSession), child: const Text('Try again')),
             const SizedBox(height: 8),
-            TextButton(onPressed: signOut, child: const Text('Sign out')),
+            OutlinedButton(onPressed: () => showAccounts(context, signOut), child: const Text('Switch account')),
+            TextButton(onPressed: () => push.signOut(thisDeviceOnly: true), child: const Text('Sign out')),
           ],
         );
     }
   }
+}
+
+class CheckingAccess extends StatelessWidget {
+  const CheckingAccess({super.key, this.name = '', required this.email, required this.onSwitch, required this.onSignOut});
+  final String name, email;
+  final VoidCallback onSwitch, onSignOut;
+
+  @override
+  Widget build(BuildContext context) => AccessPanel(
+    pass: SchoolPass(
+      name: name.trim().isEmpty ? 'School staff' : name,
+      caption: email,
+      face: CircleAvatar(radius: 28, backgroundColor: Colors.white24, child: name.trim().isEmpty
+          ? const Icon(Icons.person_rounded, size: 38, color: Colors.white)
+          : Text(name.trim().characters.first.toUpperCase(), style: const TextStyle(fontSize: 24, color: Colors.white, fontWeight: FontWeight.w700))),
+      scanning: true,
+    ),
+    title: 'Checking access',
+    detail: 'Finding your school and permissions…',
+    children: [
+      const SizedBox(height: 26),
+      OutlinedButton(onPressed: onSwitch, child: const Text('Switch account')),
+      TextButton(onPressed: onSignOut, child: const Text('Sign out and go back')),
+    ],
+  );
 }
 
 // Google, for staff. [hint]: the account to start with (logging in again).

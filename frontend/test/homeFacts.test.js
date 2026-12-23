@@ -9,7 +9,7 @@ const lines = (x) => x.rows.map((r) => `${r.label}|${r.value}`);
 test("Fees by how long they have waited", () => {
   const x = f.feeAgeing([{ due: 100, since: "2026-12-10" }, { due: 200, since: "2026-11-10" }, { due: 300, since: "2026-10-01" }, { due: 400, since: "2026-06-01" }, { due: 9 }], "2026-12-22", money);
   assert.equal(x.value, "₹900");
-  assert.deepEqual(lines(x), ["30 to 60 days|₹200", "60 to 90 days|₹300", "Over 90 days|₹400"]);
+  assert.deepEqual(lines(x), ["30-60 days|₹200", "60-90 days|₹300", "90+ days|₹400"]);
   assert.equal(f.feeAgeing([], "2026-12-22", money).value, null);
 });
 
@@ -20,7 +20,7 @@ test("Admissions: stages, callbacks and seats", () => {
     { id: 3, stage: "enquiry", name: "Z", follow_up: "2026-12-23" },
     { id: 4, stage: "lost", name: "L", follow_up: "2026-12-01" },
   ];
-  assert.deepEqual(lines(f.funnel(rows)), ["Still enquiring|2", "Registered|1", "Admitted|0"]);
+  assert.deepEqual(lines(f.funnel(rows)), ["Enquired|2", "Registered|1", "Admitted|0"]);
   const due = f.callbacks(rows, "2026-12-22");
   assert.equal(due.value, 2);
   assert.deepEqual(due.rows.map((r) => [r.label, r.phone]), [["Y", null], ["X", "98"]]);
@@ -54,7 +54,7 @@ test("Results cards use the exam marked last", () => {
 test("Class fees and latest payments", () => {
   const x = f.classFees([{ class: "4", billed: 100, collected: 90 }, { class: "5", billed: 100, collected: 20 }, { class: "6", billed: 0, collected: 0 }], (c) => `Grade ${c}`);
   assert.equal(`${x.value} ${x.text}`, "20% collected in Grade 5, the lowest class");
-  assert.equal(f.latestPayments([{ id: 1, amount: 5, student: { name: "Asha" } }], money).text, "from Asha, the latest payment");
+  assert.equal(f.latestPayments([{ id: 1, amount: 5, student: { name: "Asha" } }], money).text, "from Asha");
 });
 
 test("Parent cards", () => {
@@ -90,5 +90,5 @@ test("The charts", () => {
   assert.equal(gone.art.share, 0.5);
   assert.deepEqual(lines(f.paidToday([["UPI", 300], ["Cash", 100]], money)), ["Cash|₹100"]);
   assert.equal(f.staffIn(2, 4).art.tone, "mid");
-  assert.equal(f.absentToday([{ student_id: "a", status: "absent" }, { student_id: "b", status: "present" }], names).text, "absent of 2 marked today");
+  assert.equal(f.absentToday([{ student_id: "a", status: "absent" }, { student_id: "b", status: "present" }], names).text, "of 2 marked");
 });

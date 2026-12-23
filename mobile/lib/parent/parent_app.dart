@@ -13,7 +13,6 @@ import '../data/widget_sync.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kept_nav.dart';
-import '../widgets/logo_splash.dart';
 import '../widgets/tab_bar.dart';
 import 'parent_api.dart';
 import 'parent_home.dart';
@@ -184,6 +183,8 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       );
   }
 
+  Future<void> _leave() => push.signOut(thisDeviceOnly: true);
+
   static Widget _screen(String k) => switch (k) {
     'fees' => const ParentFees(),
     'results' => const ParentResults(),
@@ -202,18 +203,12 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _enter() : null);
     }
     final child = st.child;
-    if (child == null && st.error == null && st.children == null) return const LogoSplash(intro: false);
-    if (child == null && st.error == null) return _NotLinked(phone: st.me);
     if (child == null) {
-      return Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: ErrorNote(st.error!, onRetry: st.load),
-            ),
-          ),
-        ),
+      if (st.children != null && st.error == null && !st.loading) return _NotLinked(phone: st.me);
+      return FamilyAccess(
+        phone: st.me, error: st.error, loading: st.loading, onRetry: st.load,
+        onSwitch: () => showAccounts(context, _leave),
+        onLeave: _leave,
       );
     }
     final pending = pendingTarget;
@@ -248,18 +243,50 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
 
 String showPhone(String p) => p.replaceFirstMapped(RegExp(r'^\+?91(\d{5})(\d{5})$'), (m) => '+91 ${m[1]} ${m[2]}');
 
+// Account actions stay available even if loading or retrying never succeeds.
+class FamilyAccess extends StatelessWidget {
+  const FamilyAccess({super.key, required this.phone, required this.error, required this.loading, required this.onRetry, required this.onSwitch, required this.onLeave});
+  final String phone;
+  final String? error;
+  final bool loading;
+  final VoidCallback onRetry, onSwitch, onLeave;
+
+  @override
+  Widget build(BuildContext context) => AccessPanel(
+    pass: SchoolPass(
+      name: 'Family access',
+      caption: maskedPhone(phone),
+      picture: error == null ? 'backpack' : 'magnifier',
+      scanning: loading || error == null,
+    ),
+    title: error == null ? 'Opening your family account' : 'Couldn’t load your children’s details',
+    detail: error == null ? 'Checking your school records…' : error!.startsWith('Couldn’t load your children') ? 'Try again or choose another account.' : error!,
+    children: [
+      const SizedBox(height: 24),
+      if (error != null) ...[
+        AccessButton('Try again', busy: loading, onPressed: onRetry),
+        const SizedBox(height: 10),
+      ],
+      OutlinedButton(onPressed: onSwitch, child: const Text('Switch account')),
+      const SizedBox(height: 6),
+      TextButton(onPressed: onLeave, child: const Text('Sign out and go back')),
+    ],
+  );
+}
+
 class _NotLinked extends StatelessWidget {
   const _NotLinked({required this.phone});
   final String phone;
 
   @override
   Widget build(BuildContext context) => AccessPanel(
-    pic: 'magnifier',
+    pass: SchoolPass(name: 'Family access', caption: maskedPhone(phone), picture: 'magnifier'),
     title: 'We couldn’t find your child',
-    detail: '${showPhone(phone)} isn’t linked to a current student. Ask the school office to add it, then log in again.',
+    detail: 'This number isn’t linked to a current student. Ask the school office to add it, then log in again.',
     children: [
       const SizedBox(height: 26),
-      FilledButton(onPressed: push.signOut, child: const Text('Use a different number')),
+      AccessButton('Use a different number', busy: false, onPressed: () => push.signOut(thisDeviceOnly: true)),
+      TextButton(onPressed: () => showAccounts(context, () => push.signOut(thisDeviceOnly: true)), child: const Text('Switch account')),
     ],
   );
 }
@@ -278,13 +305,13 @@ void showParentAccount(BuildContext context, ParentState st) {
        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ListTile(
-            leading: CircleAvatar(
-              backgroundColor: C.brandSoft,
-              child: Icon(Icons.phone_iphone_rounded, color: C.brand, size: 20),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+            child: SchoolPass(
+              name: st.children?.map((c) => c.first).join(', ') ?? 'Parent',
+              caption: showPhone(st.me),
+              face: st.child == null ? null : Photo(student: st.child!.student, size: 62),
             ),
-            title: Text(showPhone(st.me), style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: Text(st.children?.map((c) => c.first).join(', ') ?? ''),
           ),
           const Divider(),
           ListTile(
@@ -396,8 +423,9 @@ class _ParentSignInState extends State<ParentSignIn> {
   @override
   Widget build(BuildContext context) => AccessPanel(
     pic: 'backpack',
+    pass: SchoolPass(name: 'Family access', caption: maskedPhone(phone.text), picture: 'backpack'),
     title: 'Parent login',
-    detail: 'Use the mobile number your child’s school has.',
+    detail: 'Use the mobile number on file at school.',
     children: [
       const SizedBox(height: 26),
       AutofillGroup(
@@ -441,7 +469,7 @@ class _ParentSignInState extends State<ParentSignIn> {
         ErrorNote(error)
       else
         const Text(
-          'First time? Use the code the school sent you, like K7M2-Q9XP.',
+          'First time? Enter the code from your school.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, height: 1.5, color: C.text3),
         ),

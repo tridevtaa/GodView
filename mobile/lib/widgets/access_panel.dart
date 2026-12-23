@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/empty_pics.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'logo_splash.dart';
+import 'school_pass.dart';
+
+export 'school_pass.dart' show StaffBadge, SchoolPass, maskedPhone;
 
 // Sign-in precedes school selection. Keep the neutral palette local.
 // pic: 'login' or 'join' (the badge and key), or one of our pictures by name.
@@ -21,23 +25,33 @@ class AccessPanel extends StatelessWidget {
     this.step,
     this.compact = false,
     this.pic,
+    this.pass,
   });
   final String title, detail;
   final List<Widget> children;
   final int? step;
   final bool compact;
   final String? pic;
+  final Widget? pass;
 
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context);
     final height = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom - MediaQuery.paddingOf(context).vertical;
-    final short = height < 600;
+    final short = height < 640;
     final edge = OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
       borderSide: const BorderSide(color: C.border),
     );
     final theme = base.copyWith(
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: accessInk,
+          side: const BorderSide(color: C.border),
+          minimumSize: const Size(0, 50),
+          textStyle: _weight.copyWith(fontSize: 15),
+        ),
+      ),
       colorScheme: base.colorScheme.copyWith(
         primary: accessInk,
         onPrimary: Colors.white,
@@ -71,92 +85,99 @@ class AccessPanel extends StatelessWidget {
     );
     return Theme(
       data: theme,
-      child: Scaffold(
-        backgroundColor: C.surface,
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 490),
-              child: CustomScrollView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
-                      child: Row(
-                        children: [
-                          const GodviewMark(),
-                          const SizedBox(width: 8),
-                          const Text('Godview', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, letterSpacing: -.6)),
-                          const Spacer(),
-                          if (step != null)
-                            Semantics(
-                              label: 'Staff signup, step $step of 3',
-                              child: Row(
-                                children: [
-                                  for (var i = 1; i <= 3; i++)
-                                    AnimatedContainer(
-                                      duration: const Duration(milliseconds: 240),
-                                      width: i == step ? 24 : 7,
-                                      height: 7,
-                                      margin: const EdgeInsets.only(left: 5),
-                                      decoration: BoxDecoration(
-                                        color: i <= step! ? accessInk : C.border,
-                                        borderRadius: BorderRadius.circular(9),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Scaffold(
+          backgroundColor: C.surface,
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 490),
+                child: CustomScrollView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
+                        child: Row(
+                          children: [
+                            const GodviewMark(),
+                            const SizedBox(width: 8),
+                            const Text('Godview', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18, letterSpacing: -.6)),
+                            const Spacer(),
+                            if (step != null)
+                              Semantics(
+                                label: 'Staff signup, step $step of 3',
+                                child: Row(
+                                  children: [
+                                    for (var i = 1; i <= 3; i++)
+                                      AnimatedContainer(
+                                        duration: const Duration(milliseconds: 240),
+                                        width: i == step ? 24 : 7,
+                                        height: 7,
+                                        margin: const EdgeInsets.only(left: 5),
+                                        decoration: BoxDecoration(
+                                          color: i <= step! ? accessInk : C.border,
+                                          borderRadius: BorderRadius.circular(9),
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(24, short ? 0 : 14, 24, short ? 12 : 38),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (!compact && pic != null && height >= 460) ...[
-                            if (pic == 'login' || pic == 'join')
-                              SizedBox(
-                                height: short ? 68 : 138,
-                                child: FittedBox(child: _BadgeArt(login: pic == 'login')),
-                              )
-                            else
-                              Padding(
-                                padding: EdgeInsets.symmetric(vertical: short ? 26 : 38),
-                                child: Center(child: ScenePic(lookOf(pic!), size: short ? 64 : 104)),
-                              ),
-                            SizedBox(height: short ? 12 : 26),
                           ],
-                          Semantics(
-                            header: true,
-                            liveRegion: true,
-                            child: Text(
-                              title,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -1.1),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Text(
-                              detail,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(fontSize: 15, height: 1.48, color: C.text3),
-                            ),
-                          ),
-                          ...children,
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(24, short ? 0 : 14, 24, short ? 12 : 38),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (pass != null && (!short || height >= 540 || pic == null)) ...[
+                              pass!,
+                              SizedBox(height: short ? 18 : 30),
+                            ] else if (!compact && pic != null && pass == null && height >= 460) ...[
+                              if (pic == 'login' || pic == 'join')
+                                SizedBox(
+                                  height: short ? 68 : 138,
+                                  child: FittedBox(child: _BadgeArt(login: pic == 'login')),
+                                )
+                              else
+                                Padding(
+                                  padding: EdgeInsets.symmetric(vertical: short ? 26 : 38),
+                                  child: Center(child: ScenePic(lookOf(pic!), size: short ? 64 : 104)),
+                                ),
+                              SizedBox(height: short ? 12 : 26),
+                            ],
+                            Semantics(
+                              header: true,
+                              liveRegion: true,
+                              child: Text(
+                                title,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(fontSize: short ? 25 : 30, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -1.1),
+                              ),
+                            ),
+                            if (detail.isNotEmpty) const SizedBox(height: 10),
+                            if (detail.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(
+                                  detail,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 15, height: 1.48, color: C.text3),
+                                ),
+                              ),
+                            ...children,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -185,40 +206,6 @@ class AccessButton extends StatelessWidget {
             ],
           ),
   );
-}
-
-class StaffBadge extends StatelessWidget {
-  const StaffBadge({super.key, required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [const Color(0xFF424347), accessInk]),
-      borderRadius: BorderRadius.circular(21),
-      boxShadow: const [BoxShadow(color: Color(0x34000000), offset: Offset(0, 12), blurRadius: 22, spreadRadius: -8)],
-    ),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(21),
-      child: CustomPaint(painter: const _Rings(), child: child),
-    ),
-  );
-}
-
-class _Rings extends CustomPainter {
-  const _Rings();
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..color = const Color(0x24FFFFFF)
-      ..strokeWidth = .8;
-    for (var i = 0; i < 18; i++) {
-      canvas.drawCircle(Offset(size.width * .99 + i * .9, size.height * .96), size.height * .28 + i * 5, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Rings oldDelegate) => false;
 }
 
 // A miniature version of the badge that fills in on the profile step.
@@ -268,10 +255,7 @@ class _BadgeArt extends StatelessWidget {
                               child: Container(
                                 width: i == 0 ? 46 : 29,
                                 height: 6,
-                                decoration: BoxDecoration(
-                                  color: i == 0 ? Colors.white : Colors.white54,
-                                  borderRadius: BorderRadius.circular(9),
-                                ),
+                                decoration: BoxDecoration(color: i == 0 ? Colors.white : Colors.white54, borderRadius: BorderRadius.circular(9)),
                               ),
                             ),
                         ],
