@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useDismiss } from "./useDismiss.js";
 import {
@@ -54,6 +55,7 @@ import { useSchoolBranding } from "../pwa/branding.js";
 import StudentAwards from "./StudentAwards.jsx";
 import UpdatePrompt from "./UpdatePrompt.jsx";
 import { useSwipeTabs } from "../pwa/swipeTabs.js";
+import { usePageHistory } from "../pwa/pageHistory.js";
 import { attendanceRate, familyGrades, parentDestination } from "../data/parentHome.js";
 import { saveReport } from "../data/saveReport.js";
 import ParentAgenda from "./ParentAgenda.jsx";
@@ -100,6 +102,7 @@ export default function ParentApp({ phone }) {
   const [childId, setChildId] = useState(null);
   // Parents land on Home: everything about the child at a glance.
   const [tab, setTab] = useState("home");
+  usePageHistory({ tab }, (p) => setTab(p.tab));
   // A new tab (or child) opens at the top, with the bars back to full size:
   // keeping Home's scroll left a short tab scrolled under the top bar.
   useLayoutEffect(() => {
@@ -899,7 +902,7 @@ function ChildAttendance({ child }) {
       </header>
       {days === false ? <p role="alert">Couldn’t load attendance. {retryButton}</p> :
        !days ? <p role="status">Loading attendance…</p> :
-       !days.length ? <p>No attendance recorded this month.</p> : (
+       !days.length ? <Empty small about="attendance" title="No attendance this month" /> : (
         <>
           <strong>{attendanceRate(days)}% present</strong>
           <progress value={attendanceRate(days)} max="100" aria-label="Attendance percentage" />
@@ -908,7 +911,7 @@ function ChildAttendance({ child }) {
           {months[previous] === false && <p>Previous month unavailable. {retryButton}</p>}
           <p className="row-sub">Late arrivals count as present.</p>
           <label><input type="checkbox" checked={absent} onChange={(e) => setAbsent(e.target.checked)} /> Absences only</label>
-          {!rows.length && <p>No absences this month.</p>}
+          {!rows.length && <Empty small done about="absences" title="No absences this month" />}
           {rows.map((d) => <div key={d.day} className="pa-history-row">
             <time dateTime={d.day}>{dateText(d.day + "T12:00:00", { weekday: "short", day: "numeric", month: "short" })}</time>
             <strong><i className={`att-dot att-${d.status}`} /> {MARK_TEXT[d.status] ?? d.status}</strong>
@@ -1178,9 +1181,7 @@ function FeesTab({ child, family, onPick, since }) {
         </>
       ) : (
         <>
-          <section className="pa-card pa-clear">
-            <Icon name="check" size={16} /> Nothing due right now
-          </section>
+          <Empty small done about="payment" title="Nothing due right now" />
           {/* Still shows UPI payments the school is checking */}
           {child.school?.upi_id && <UpiPay onRefresh={refresh} child={child} due={0} />}
         </>
@@ -1272,7 +1273,7 @@ function ResultsTab({ child, since }) {
 
   if (error) return <p className="notice notice-error">{error}</p>;
   if (!data) return <div className="pa-card pa-skeleton" aria-busy="true" />;
-  if (!exams.length) return <Empty icon="edit" title="No results yet" text="Marks appear here once the school enters them." />;
+  if (!exams.length) return <Empty title="No results yet" text="Marks appear here once the school enters them." />;
 
   return exams.map(([exam, rows]) => {
     const scored = rows.filter((r) => r.marks != null && r.max_marks);
@@ -1363,9 +1364,9 @@ function HomeworkTab({ child, since }) {
         <div className="pa-card pa-skeleton" aria-busy="true" />
       ) : !data.length ? (
         view === "homework" ? (
-          <Empty icon="book" title="No homework yet" text="Homework from the teachers appears here as soon as it’s given." />
+          <Empty title="No homework yet" text="Homework from the teachers appears here." />
         ) : (
-          <Empty icon="academics" title="No syllabus posted yet" text="The syllabus appears here as soon as the teacher posts it." />
+          <Empty title="No syllabus posted yet" text="The syllabus appears here." />
         )
       ) : view === "homework" ? (
         <ul className="pa-hw">
@@ -1465,9 +1466,9 @@ function DatesheetTab({ child, since }) {
         <div className="pa-card pa-skeleton" aria-busy="true" />
       ) : !data.length ? (
         view === "datesheet" ? (
-          <Empty icon="exam" title="No exams on the datesheet yet" text="The exam schedule appears here as soon as the school sets it." />
+          <Empty title="No exams on the datesheet yet" text="The exam schedule appears here." />
         ) : (
-          <Empty icon="table" title="No timetable set yet" text="The weekly timetable appears here as soon as the school sets it." />
+          <Empty title="No timetable set yet" text="The weekly timetable appears here." />
         )
       ) : view === "datesheet" ? (
         <ul className="pa-hw">
@@ -1645,17 +1646,5 @@ function RequestForm({ child, kind, onCancel, onSent }) {
       </div>
     </form>
     </div>
-  );
-}
-
-function Empty({ icon, title, text }) {
-  return (
-    <section className="pa-card pa-empty">
-      <span className="pa-empty-icon">
-        <Icon name={icon} size={20} />
-      </span>
-      <strong>{title}</strong>
-      <p className="row-sub">{text}</p>
-    </section>
   );
 }

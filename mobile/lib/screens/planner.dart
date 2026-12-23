@@ -131,7 +131,6 @@ class _CalendarState extends State<_Calendar> {
   Future<void> _edit([DbRow? row]) async {
     final got = await Navigator.of(context).push<(DbRow, bool)>(
       MaterialPageRoute(
-        fullscreenDialog: true,
         builder: (_) => EventEditor(schoolId: widget.app.school.id, entry: row),
       ),
     );
@@ -404,7 +403,6 @@ class _DatesheetState extends State<_Datesheet> {
   Future<void> _add() async {
     final added = await Navigator.of(context).push<List<DbRow>>(
       MaterialPageRoute(
-        fullscreenDialog: true,
         builder: (_) => _AddExams(app: widget.app, groups: widget.groups, initial: widget.group?.key),
       ),
     );

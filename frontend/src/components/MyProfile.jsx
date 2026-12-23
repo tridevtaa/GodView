@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useRef, useState } from "react";
 import { listGrades, requestClassAllocation } from "../data/api.js";
 import { loadMyProfile, saveMyPhoto, saveMyProfile } from "../data/profile.js";
@@ -339,7 +340,7 @@ function MyClasses({ school, session, classes, request: initialRequest }) {
           ))}
         </div>
       ) : (
-        <p className="row-sub">No classes yet this session.</p>
+        <Empty small title="No classes yet" />
       )}
 
       {pending && !editing && (

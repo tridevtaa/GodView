@@ -59,12 +59,12 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
   }
 
   Future<void> _edit() async {
-    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditProfile(app: app, me: me!)));
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _EditProfile(app: app, me: me!)));
     if (saved == true && mounted) _load();
   }
 
   Future<void> _classes() async {
-    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditClasses(app: app, me: me!)));
+    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => _EditClasses(app: app, me: me!)));
     if (sent == true && mounted) _load();
   }
 

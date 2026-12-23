@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { staffInbox } from "../data/api.js";
 import { peek, swr } from "../data/cache.js";
@@ -125,9 +126,7 @@ export default function InboxPage({ filter, onFilter, school, students, me, read
         {error && <p className="notice notice-error">{error}</p>}
         {threads === null && !error && <div className="card card-skeleton inbox-skeleton" />}
         {threads && shown.length === 0 && (
-          <p className="row-sub inbox-empty">
-            {filter === "all" ? "No conversations yet. Parents and staff write to each other here." : "Nothing here."}
-          </p>
+          <Empty about="conversation" title={filter === "all" ? "No conversations yet" : "Nothing here"} text={filter === "all" ? "Parents and staff write to each other here." : undefined} />
         )}
         <ul className="inbox-threads">
           {shown.map((t) => {

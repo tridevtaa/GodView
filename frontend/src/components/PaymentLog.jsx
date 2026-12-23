@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listPaymentLog } from "../data/api.js";
 import { deviceName } from "../data/device.js";
@@ -139,7 +140,7 @@ export default function PaymentLog({ school, header }) {
         </div>
 
         {error && <p className="notice notice-error">{error}</p>}
-        {!error && !loading && !shown.length && <p className="row-sub plog-empty">{rows.length ? "Nothing matches." : "No payments logged yet."}</p>}
+        {!error && !loading && !shown.length && <Empty about={rows.length ? "matches" : "payment"} title={rows.length ? "No matches" : "No payments yet"} />}
 
         {days.map((d) => (
           <section key={d.day} className="plog-day">

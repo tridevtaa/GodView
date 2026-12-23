@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'widgets/swipe_back.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // The web app's colours (frontend/src/App.css :root), so both feel the same.
@@ -101,6 +103,7 @@ ThemeData godviewTheme() {
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(bodyColor: C.text, displayColor: C.text),
+    pageTransitionsTheme: PageTransitionsTheme(builders: {...const PageTransitionsTheme().builders, TargetPlatform.iOS: const SwipeBackTransitions()}),
     appBarTheme: const AppBarTheme(
       backgroundColor: C.surface,
       surfaceTintColor: Colors.transparent,

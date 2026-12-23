@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useMemo, useState } from "react";
 import { gradeRank } from "./GradeFilter.jsx";
 import { gradeLabel } from "./PersonCard.jsx";
@@ -72,7 +73,7 @@ export default function StudentPicker({ people, picked, onChange, presets = [] }
           ))}
         </ul>
       ) : (
-        <p className="row-sub export-none">{q ? "No student matches that." : "Pick a class, or find a student."}</p>
+        <Empty small about={q ? "matches" : "student"} title={q ? "No matches" : "Pick a class, or find a student"} />
       )}
       {matches.length > LIST_MAX && (
         <p className="row-sub export-none">

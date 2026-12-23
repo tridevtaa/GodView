@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { duesUpTo } from "../data/api.js";
 import { downloadCsv } from "../data/exportCsv.js";
@@ -138,7 +139,7 @@ export default function FeeDuesReport({ school, role, session, students, header,
         ) : rows === null ? (
           <div className="card card-skeleton att-skeleton" aria-busy="true" />
         ) : !list.length ? (
-          <p className="row-sub panel-empty">Nobody owes anything up to {label}. 🎉</p>
+          <Empty small done about="payment" title={`Nobody owes anything up to ${label}`} />
         ) : (
           <div className="md-scroll">
             <table className="ci-table md-table">

@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import {
   addEnquiry,
@@ -770,7 +771,7 @@ export default function AdmissionsPage({ school, grades, sessions, current, stud
       {loadError && rows === null && <p className="notice notice-error">Couldn’t load admissions. Reload to try again.</p>}
       {rows === null && !loadError && <div className="card card-skeleton" aria-busy="true" />}
 
-      {rows !== null && shown.length === 0 && <p className="row-sub adm-empty">{q ? `Nothing matches “${find}”.` : view === "enquiry" ? "No enquiries yet. Add one when a parent calls or walks in." : `Nobody in ${title.toLowerCase()} yet.`}</p>}
+      {rows !== null && shown.length === 0 && <Empty about={q ? "matches" : view === "enquiry" ? "enquiry" : "admissions"} title={q ? "No matches" : view === "enquiry" ? "No enquiries yet" : `Nobody in ${title.toLowerCase()} yet`} text={!q && view === "enquiry" ? "Add one when a parent calls or walks in." : undefined} />}
 
       {shown.length > 0 && (
         <ul className="adm-list">

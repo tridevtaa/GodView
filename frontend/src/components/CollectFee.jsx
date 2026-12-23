@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { listFeeHeads, recordPayment, studentLedger } from "../data/api.js";
 import { rupees } from "../data/money.js";
@@ -184,7 +185,7 @@ function StudentPicker({ students, onPick }) {
             </button>
           </li>
         ))}
-        {q && matches.length === 0 && <li className="row-sub picker-empty">No student found.</li>}
+        {q && matches.length === 0 && <li><Empty small title="No matches" /></li>}
       </ul>
     </div>
   );

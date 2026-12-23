@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { gradeLabel } from "./PersonCard.jsx";
 import { gradeRank } from "./GradeFilter.jsx";
 
@@ -22,7 +23,7 @@ export default function ClassPicker({ options, value, onChange }) {
     onChange(next);
   }
 
-  if (!ordered.length) return <p className="row-sub">This school hasn’t added any classes yet.</p>;
+  if (!ordered.length) return <Empty small title="This school has no classes yet" />;
 
   return (
     <div className="class-picker">

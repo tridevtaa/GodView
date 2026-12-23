@@ -7,6 +7,7 @@ import '../data/app_state.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../widgets/swipe_back.dart';
 import '../widgets/common.dart';
 import '../widgets/hero_home.dart';
 import '../widgets/list_page.dart';
@@ -126,7 +127,7 @@ class _FeesScreenState extends State<FeesScreen> {
     return PopScope(
       canPop: open == null,
       onPopInvokedWithResult: (didPop, _) => didPop ? null : _show('classes'),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
+      child: SwipeBack(on: () => open != null, onBack: () => _show('classes'), child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
         child: Scaffold(
           body: SafeArea(
@@ -328,7 +329,7 @@ class _FeesScreenState extends State<FeesScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 

@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { checkinRegister, checkinSettings, setCheckinSettings, setSchoolLocation } from "../data/api.js";
 import { hoursText, isLate, timeText } from "./CheckIn.jsx";
@@ -99,7 +100,7 @@ export default function StaffCheckins({ school, canEdit, canLocate, canDownload,
       {rows === null ? (
         <div className="card card-skeleton" aria-busy="true" />
       ) : people.length === 0 ? (
-        <p className="row-sub">No staff sign in to Godview yet. Add them in App access.</p>
+        <Empty about="class" title="No staff yet" text="Add them in App access." />
       ) : view === "today" ? (
         <Today people={people} lateAfter={lateAfter} />
       ) : (

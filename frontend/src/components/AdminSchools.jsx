@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   adminAddOwner,
@@ -159,7 +160,7 @@ export default function AdminSchools({ user, inSchool }) {
                 <Icon name="chevronRight" size={16} />
               </button>
             ))}
-            {shown.length === 0 && <p className="row-sub gva-empty">{query ? "No school matches." : "No schools yet."}</p>}
+            {shown.length === 0 && <Empty about={query ? "matches" : "school"} title={query ? "No matches" : "No schools yet"} />}
           </div>
         )}
       </section>

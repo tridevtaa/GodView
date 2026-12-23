@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { addHomework, addSyllabusEntry, deleteHomework, deleteSyllabusEntry, listHandIns, listHomework, listSyllabus, setSyllabusDone } from "../data/api.js";
 import { peek, remember, swr } from "../data/cache.js";
@@ -225,7 +226,7 @@ export default function HomeworkPage({ school, session, students, me, isAdmin, r
       ) : (
       <>
       {error && <p className="notice notice-error">{error}</p>}
-      {!groups.length && <p className="notice">You don’t have any classes this session yet. Ask the school’s owner to assign your classes.</p>}
+      {!groups.length && <Empty title="No classes yet" text="Ask the school’s owner to give you your classes." />}
 
       {writing && view === "homework" && (
         <HomeworkForm
@@ -261,25 +262,13 @@ export default function HomeworkPage({ school, session, students, me, isAdmin, r
         <ClassSwitcher groups={groups} value={filter} onChange={setFilter} allLabel={view === "homework" ? "All classes" : undefined} />
       )}
 
-      {writing ? null : items === null ? (
+      {writing || !groups.length ? null : items === null ? (
         <div className="card card-skeleton hw-skeleton" />
       ) : view === "syllabus" && !filter && groups.length > 1 ? (
-        <section className="hw-empty">
-          <span className="hw-empty-icon">
-            <Icon name="academics" size={22} />
-          </span>
-          <strong>Choose a class</strong>
-          <p className="row-sub">Pick a class above to see its syllabus.</p>
-        </section>
+        <Empty about="class" title="Choose a class" text="Pick one above to see its syllabus." />
       ) : view === "homework" ? (
         !byDay.length ? (
-          <section className="hw-empty">
-            <span className="hw-empty-icon">
-              <Icon name="book" size={22} />
-            </span>
-            <strong>No homework yet</strong>
-            <p className="row-sub">{readOnly ? "Homework teachers give appears here." : "Homework you give appears here and in parents’ Godview app the moment you send it."}</p>
-          </section>
+          <Empty title="No homework yet" text={readOnly ? "Homework teachers give appears here." : "Homework you give goes to parents right away."} />
         ) : (
           byDay.map(([d, list]) => (
             <section key={d} className="hw-day">
@@ -314,13 +303,7 @@ export default function HomeworkPage({ school, session, students, me, isAdmin, r
           ))
         )
       ) : !shownSyllabus.length ? (
-        <section className="hw-empty">
-          <span className="hw-empty-icon">
-            <Icon name="academics" size={22} />
-          </span>
-          <strong>No syllabus posted yet</strong>
-          <p className="row-sub">{readOnly ? "The syllabus teachers post appears here." : "Syllabus you post appears here and in parents’ Godview app right away."}</p>
-        </section>
+        <Empty title="No syllabus posted yet" text={readOnly ? "The syllabus teachers post appears here." : "Syllabus you post goes to parents right away."} />
       ) : (
         <ul className="syll-list">
           {syllabusGroups.map((g) => {

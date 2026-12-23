@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { sessionConcessions, sessionFeeLines } from "../data/api.js";
 import { downloadCsv } from "../data/exportCsv.js";
@@ -141,7 +142,7 @@ export default function FeeClassReport({ school, session, students, header, onOp
       {lines === null ? (
         <div className="card card-skeleton att-skeleton" aria-busy="true" />
       ) : !grades.length ? (
-        <p className="notice">No fees set up for this session yet.</p>
+        <Empty about="class fees" title="No fees set up yet" text="Set them in Fee structure." />
       ) : (
         <section className="panel report-panel">
           <div className="panel-title panel-title-row">

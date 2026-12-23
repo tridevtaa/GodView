@@ -1,10 +1,10 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { confirmUpiClaim, statementRecords } from "../data/api.js";
 import { readStatement, reconcile } from "../data/statement.js";
 import { rupees } from "../data/money.js";
 import { picUrl } from "../data/icons.js";
 import { useAuth } from "./AuthGate.jsx";
-import { EmptyPic } from "./FactCard.jsx";
 
 const filters = { review: "Needs review", matched: "Matched", recorded: "Already recorded" };
 
@@ -122,7 +122,7 @@ export default function StatementReview({ school, students, onChanged, onActive 
             {label} <span>{results.filter(r => r.kind === key).length}</span>
           </button>)}
         </div>
-        {!visible.length && <div className="st-none">{search ? "No payment matches" : { review: "Nothing to review", matched: "No new matches", recorded: "None recorded yet" }[filter]}<EmptyPic text={search ? "matches" : "payment"} done={filter === "review" && !search} /></div>}
+        {!visible.length && <Empty small done={filter === "review" && !search} about={search ? "matches" : "payment"} title={search ? "No matches" : { review: "Nothing to review", matched: "No new matches", recorded: "None recorded yet" }[filter]} />}
         {visible.slice(0, limit).map(r => {
           const student = r.record?.student;
           return <article key={r.row ?? r.claim.id} className="st-row">

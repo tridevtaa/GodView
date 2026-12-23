@@ -1,3 +1,4 @@
+import Empty from "./components/Empty.jsx";
 import StudentActions from "./components/StudentActions.jsx";
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import InstallPrompt from "./components/InstallPrompt.jsx";
@@ -29,6 +30,7 @@ import { onFresh } from "./pwa/fresh.js";
 import { useSchoolBranding } from "./pwa/branding.js";
 import UpdatePrompt from "./components/UpdatePrompt.jsx";
 import { useSwipeTabs } from "./pwa/swipeTabs.js";
+import { usePageHistory } from "./pwa/pageHistory.js";
 import { usePullRefresh } from "./pwa/pullRefresh.js";
 import { useGoddessSwipe } from "./pwa/goddessSwipe.js";
 import { PermsContext, useMyPermissions } from "./data/permissions.js";
@@ -285,6 +287,17 @@ export default function App() {
   const [routes, setRoutes] = useState([]);
   // Staff: the people (employees) and, for the owner, who can sign in.
   const [staffTab, setStaffTab] = useState(lastPage.staffTab ?? "people");
+  const page = { mode, academicsView, feesView, plannerView, inboxView, admissionsView, certKind, staffTab };
+  usePageHistory(page, (p) => {
+    setMode(p.mode);
+    setAcademicsView(p.academicsView);
+    setFeesView(p.feesView);
+    setPlannerView(p.plannerView);
+    setInboxView(p.inboxView);
+    setAdmissionsView(p.admissionsView);
+    setCertKind(p.certKind);
+    setStaffTab(p.staffTab);
+  });
   useEffect(() => {
     try {
       sessionStorage.setItem(PAGE_KEY, JSON.stringify({ mode, academicsView, feesView, plannerView, inboxView, admissionsView, certKind, staffTab }));
@@ -456,7 +469,7 @@ export default function App() {
     if (window.history.state?.student) window.history.back();
     else {
       setOpenId(null);
-      if (window.location.pathname.startsWith("/students/")) window.history.replaceState(null, "", "/");
+      if (window.location.pathname.startsWith("/students/")) window.history.replaceState({ page: window.history.state?.page }, "", "/");
     }
   }, []);
   const openStudent = useCallback(
@@ -465,8 +478,8 @@ export default function App() {
       if (dataMode === "students") {
         if (!window.history.state?.student) listScroll.current = window.scrollY;
         const url = `/students/${id}`;
-        if (window.history.state?.student) window.history.replaceState({ student: id }, "", url);
-        else window.history.pushState({ student: id }, "", url);
+        if (window.history.state?.student) window.history.replaceState({ page: window.history.state.page, student: id }, "", url);
+        else window.history.pushState({ page: window.history.state?.page, student: id }, "", url);
       }
       setOpenId(id);
     },
@@ -489,15 +502,16 @@ export default function App() {
       // entry that isn't the student and closes the page.
       if (!window.history.state?.student) {
         const url = window.location.pathname + window.location.search;
-        window.history.replaceState(null, "", "/");
-        window.history.pushState({ student: m[1] }, "", url);
+        const list = { ...page, mode: "students" };
+        window.history.replaceState({ page: list }, "", "/");
+        window.history.pushState({ page: list, student: m[1] }, "", url);
       }
     }
     // A link straight to /avatar: Home underneath, so Back closes it.
     if (window.location.pathname === "/avatar") {
-      window.history.replaceState(null, "", "/");
+      window.history.replaceState({ page }, "", "/");
       if (canAsk) {
-        window.history.pushState({ avatar: true }, "", "/avatar");
+        window.history.pushState({ page, avatar: true }, "", "/avatar");
         setAsking(true);
       }
     }
@@ -525,8 +539,10 @@ export default function App() {
     const first = { homework: seesAttendance ? "attendance" : classroom ? "homework" : "results", fees: "overview", calendar: "calendar", employees: "people", requests: "all" }[page];
     if (page === mode) {
       // The lit section again: out of a profile, or back to its first tab
-      if (openId !== null) closeProfile();
-      if (tab || openId === null) setTab?.(tab ?? first);
+      const now = { homework: academicsView, fees: feesView, calendar: plannerView, employees: staffTab, requests: inboxView }[page];
+      if (openId !== null && tab && tab !== now) setOpenId(null);
+      else if (openId !== null) return closeProfile();
+      setTab?.(tab ?? first);
       return;
     }
     setMode(page);
@@ -844,7 +860,7 @@ export default function App() {
     // This tap unlocks sound on phones, so her greeting can be heard.
     primeVoice();
     setAskPulled(false);
-    if (!window.history.state?.avatar) window.history.pushState({ avatar: true }, "", "/avatar");
+    if (!window.history.state?.avatar) window.history.pushState({ page: window.history.state?.page, avatar: true }, "", "/avatar");
     setAsking(true);
   }, []);
   const closeAsk = useCallback(() => {
@@ -856,7 +872,7 @@ export default function App() {
   const askAct = useRef(null);
   askAct.current = ({ type, target, id }) => {
     setAsking(false);
-    if (window.history.state?.avatar) window.history.replaceState(null, "", "/");
+    if (window.history.state?.avatar) window.history.replaceState({ page: window.history.state.page }, "", "/");
     if (type === "student") {
       switchMode("students");
       return openStudent(id);
@@ -878,7 +894,7 @@ export default function App() {
       if (on) setAskPulled(true);
     },
     onOpen: () => {
-      if (!window.history.state?.avatar) window.history.pushState({ avatar: true }, "", "/avatar");
+      if (!window.history.state?.avatar) window.history.pushState({ page: window.history.state?.page, avatar: true }, "", "/avatar");
       setAsking(true);
       setAskPeek(false);
     },
@@ -1360,9 +1376,7 @@ export default function App() {
         )}
 
         {!loading && isStudents && !leads && current.length === 0 && (
-          <p className="notice">
-            You haven’t been given any classes for this session yet. Ask the school’s owner to assign your classes.
-          </p>
+          <Empty title="No classes yet" text="Ask the school’s owner to give you your classes." />
         )}
 
         {/* The numbers and her insights first; the toolbar under them stays
@@ -1472,13 +1486,11 @@ export default function App() {
             onPatch={patch}
           />
         ) : visible.length === 0 ? (
-          <div className="empty">
-            <p className="empty-title">No {mode} found</p>
-            <p>
-              {query ? `Nothing matches “${query}”` : feePick && monthDue instanceof Map ? `No ${monthName} fees left to collect` : `No ${statusPick} students`}
-              {pickedGrades.length ? ` in ${gradesText(pickedGrades)}` : ""}.
-            </p>
-          </div>
+          <Empty
+            about={query ? "matches" : isStudents ? (feePick ? "payment" : "student") : "class"}
+            title={query ? "No matches" : feePick && monthDue instanceof Map ? `No ${monthName} fees left to collect` : `No ${statusPick} ${isStudents ? "students" : "staff"}`}
+            text={pickedGrades.length ? `In ${gradesText(pickedGrades)}` : undefined}
+          />
         ) : (
           <Grid
             items={ordered}

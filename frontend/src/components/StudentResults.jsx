@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteResult, listResults, saveResult } from "../data/api.js";
 import Icon from "./Icon.jsx";
@@ -83,7 +84,7 @@ export default function StudentResults({ school, person, sessionId, me, isAdmin,
       {results === null ? (
         <p className="row-sub">Loading…</p>
       ) : byExam.length === 0 ? (
-        <p className="row-sub">No results for this session yet.</p>
+        <Empty title="No results yet" />
       ) : (
         byExam.map(([exam, rows]) => {
           const scored = rows.filter((r) => r.marks !== null && r.max_marks);

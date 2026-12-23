@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useState } from "react";
 import { addAward, deleteAward, listAwards } from "../data/api.js";
 import { localDay } from "../data/dates.js";
@@ -83,7 +84,7 @@ export default function StudentAwards({ schoolId, studentId, me, canAdd = false,
           ))}
         </ul>
       ) : (
-        !form && <p className="row-sub">No awards yet.</p>
+        !form && <Empty small title="No awards yet" />
       )}
     </section>
   );

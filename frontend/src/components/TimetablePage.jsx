@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { deleteTimetableSlot, listAssignments, listTimetable, saveTimetableSlot } from "../data/api.js";
 import { usePeople } from "../data/usePeople.js";
@@ -139,7 +140,7 @@ export default function TimetablePage({ school, session, students, me, isAdmin, 
   return (
     <>
       {error && <p className="notice notice-error">{error}</p>}
-      {!groups.length && <p className="notice">You don’t have any classes this session yet. Ask the school’s owner to assign your classes.</p>}
+      {!groups.length && <Empty title="No classes yet" text="Ask the school’s owner to give you your classes." />}
 
       {groups.length > 1 && <ClassSwitcher groups={groups} value={group?.key ?? ""} onChange={setFilter} ariaLabel="Timetable for" />}
 

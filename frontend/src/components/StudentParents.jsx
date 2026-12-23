@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useState } from "react";
 import { addGuardian, listGuardians, loginCodeText, parentLoginCodes, removeGuardianLink } from "../data/api.js";
 import Icon, { WhatsAppLogo } from "./Icon.jsx";
@@ -81,7 +82,7 @@ export default function StudentParents({ person, canEdit }) {
       {links === null ? (
         <p className="row-sub">Loading…</p>
       ) : links.length === 0 ? (
-        <p className="row-sub">No numbers yet</p>
+        <Empty small about="callback" title="No numbers yet" />
       ) : (
         <ul className="parent-list">
           {links.map((l) => (

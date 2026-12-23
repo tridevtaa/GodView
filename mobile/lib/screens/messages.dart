@@ -102,7 +102,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 
   Future<void> _bulk(AppState app) async {
-    final sent = await Navigator.of(context).push<int>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => BulkMessage(app: app)));
+    final sent = await Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => BulkMessage(app: app)));
     if (sent == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sent to ${plural(sent, 'family', 'families')}')));
     _load(app);

@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { transportBalances } from "../data/api.js";
 import { peek, swr } from "../data/cache.js";
@@ -72,7 +73,7 @@ export default function FeesTransport({ pending, routes, filtered = false, scope
         <div className="panel-title">
           <h2>Transport fees pending</h2>
         </div>
-        <p className="row-sub panel-empty">{!pending ? "Loading…" : filtered ? "Nobody matches the filter." : "No transport fees pending. 🎉"}</p>
+        {pending ? <Empty small done={!filtered} about={filtered ? "matches" : "transport fee"} title={filtered ? "Nobody matches the filter" : "No transport fees pending"} /> : <p className="row-sub panel-empty">Loading…</p>}
       </section>
     );
 
@@ -124,7 +125,7 @@ export default function FeesTransport({ pending, routes, filtered = false, scope
       )}
 
       {shown.length === 0 ? (
-        <p className="row-sub panel-empty">Nothing due {scope === "now" ? "right now" : "on transport"}.</p>
+        <Empty small done about="transport fee" title={scope === "now" ? "Nothing due right now" : "Nothing due on transport"} />
       ) : (
         <>
           <ul className="dues-list">

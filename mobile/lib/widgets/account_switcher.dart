@@ -91,7 +91,7 @@ class _AccountRowsState extends State<AccountRows> {
       ListTile(
         leading: const SizedBox(width: 36, child: Icon(Icons.add_rounded)),
         title: const Text('Add account'),
-        onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const _AddAccount())),
+        onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const _AddAccount())),
       ),
     ],
   );

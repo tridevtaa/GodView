@@ -461,7 +461,7 @@ class _ParentProfileState extends State<ParentProfile> {
   }
 
   Future<void> _edit() async {
-    final saved = await Navigator.of(context).push<DbRow>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _EditDetails(me: me!)));
+    final saved = await Navigator.of(context).push<DbRow>(MaterialPageRoute(builder: (_) => _EditDetails(me: me!)));
     if (saved != null && mounted) setState(() => me = {...me!, ...saved});
   }
 

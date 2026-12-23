@@ -1,3 +1,4 @@
+import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useState } from "react";
 import { addMiscCharge, applyFeeCredit, cancelPayment, listFeeHeads, listSessions, recordPayment, removeDue, setConcession, setEarlierPending, makeStudentDues, setTransportConcession, studentLedger, transportConcession } from "../data/api.js";
 import { METHODS, rupees } from "../data/money.js";
@@ -191,7 +192,7 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
       <section className="fees2-block">
         <h3 className="fees2-title">Payments</h3>
         {payments.length === 0 ? (
-          <p className="row-sub fees2-empty">No payments yet.</p>
+          <Empty small title="No payments yet" />
         ) : (
           <PaymentHistory
             schoolId={school.id}
@@ -804,17 +805,14 @@ function NoDues({ canEdit, onMake }) {
     }
   }
   return (
-    <div className="fees2-empty">
-      <p className="row-sub">No dues yet for this year.</p>
-      {canEdit ? (
-        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={make}>
+    <Empty about="fee" title="No dues yet for this year" text={canEdit ? undefined : "The school office creates them in Fees."}>
+      {canEdit && (
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={make}>
           {busy ? "Creating…" : "Create this year’s dues"}
         </button>
-      ) : (
-        <p className="row-sub">Set up the fee structure in Fees and create the dues for the session.</p>
       )}
-      {msg && <p className="row-sub">{msg}</p>}
-    </div>
+      {msg && <p>{msg}</p>}
+    </Empty>
   );
 }
 
