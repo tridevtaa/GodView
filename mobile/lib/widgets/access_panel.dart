@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../data/empty_pics.dart';
 import '../theme.dart';
+import 'common.dart';
 import 'logo_splash.dart';
 
 // Sign-in precedes school selection. Keep the neutral palette local.
+// pic: 'login' or 'join' (the badge and key), or one of our pictures by name.
+// The website's JoinPage.jsx is the same page.
 final accessInk = accentFor('onyx').deep;
 const _surface = Color(0xFFF5F5F6);
 const _weight = TextStyle(fontFamily: 'Montserrat', fontSize: 16, fontWeight: FontWeight.w600);
@@ -16,13 +20,13 @@ class AccessPanel extends StatelessWidget {
     required this.children,
     this.step,
     this.compact = false,
-    this.icon,
+    this.pic,
   });
   final String title, detail;
   final List<Widget> children;
   final int? step;
   final bool compact;
-  final IconData? icon;
+  final String? pic;
 
   @override
   Widget build(BuildContext context) {
@@ -116,14 +120,17 @@ class AccessPanel extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          if (!compact && height >= 460) ...[
-                            if (step == 1 || icon == Icons.lock_outline_rounded)
+                          if (!compact && pic != null && height >= 460) ...[
+                            if (pic == 'login' || pic == 'join')
                               SizedBox(
                                 height: short ? 68 : 138,
-                                child: FittedBox(child: _BadgeArt(login: step == null)),
+                                child: FittedBox(child: _BadgeArt(login: pic == 'login')),
                               )
-                            else if (icon != null)
-                              Icon(icon, size: 54, color: accessInk),
+                            else
+                              Padding(
+                                padding: EdgeInsets.symmetric(vertical: short ? 26 : 38),
+                                child: Center(child: ScenePic(lookOf(pic!), size: short ? 64 : 104)),
+                              ),
                             SizedBox(height: short ? 12 : 26),
                           ],
                           Semantics(

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { supabase } from "../supabase.js";
 import { forgetAccount, listAccounts } from "../data/accounts.js";
 import { parentLoginLive } from "../pwa/install.js";
-import { LogoMark } from "./Logo.jsx";
+import JoinPage, { GoogleG } from "./JoinPage.jsx";
 import Icon from "./Icon.jsx";
 
 export function Face({ account }) {
@@ -35,37 +35,33 @@ export default function ChooseAccount({ onOpen, onStaff, onParent, error }) {
   }
 
   return (
-    <main data-clarity-mask="True" className="auth-screen">
-      <div className="auth-card choose-account">
-        <LogoMark size={44} />
-        <h1>Choose an account</h1>
-        <ul className="account-list">
-          {accounts.map((a) => (
-            <li key={a.id}>
-              <button type="button" className="account-row" onClick={() => open(a)} disabled={busy}>
-                <Face account={a} />
-                <span className="menu-item-text">
-                  {a.name}
-                  <span className="menu-item-sub">{a.session ? a.sub : "Log in again"}</span>
-                </span>
-              </button>
-              <button type="button" className="account-remove" aria-label={`Remove ${a.name} from this device`} title="Remove from this device" onClick={() => remove(a)}>
-                <Icon name="x" size={14} />
-              </button>
-            </li>
-          ))}
-        </ul>
-        <span className="choose-or">Add another</span>
-        <button className="btn btn-secondary btn-block" onClick={() => onStaff()}>
-          School staff: log in with Google
+    <JoinPage art="door" title="Choose an account">
+      <ul className="account-list">
+        {accounts.map((a) => (
+          <li key={a.id}>
+            <button type="button" className="account-row" onClick={() => open(a)} disabled={busy}>
+              <Face account={a} />
+              <span className="menu-item-text">
+                {a.name}
+                <span className="menu-item-sub">{a.session ? a.sub : "Log in again"}</span>
+              </span>
+            </button>
+            <button type="button" className="account-remove" aria-label={`Remove ${a.name} from this device`} title="Remove from this device" onClick={() => remove(a)}>
+              <Icon name="x" size={14} />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <span className="choose-or">Add another</span>
+      <button className="btn btn-secondary btn-block" onClick={() => onStaff()}>
+        <GoogleG /> School staff
+      </button>
+      {parentLoginLive && (
+        <button className="btn btn-secondary btn-block" onClick={onParent}>
+          <Icon name="phone" size={18} /> Parent
         </button>
-        {parentLoginLive && (
-          <button className="btn btn-secondary btn-block" onClick={onParent}>
-            I’m a parent
-          </button>
-        )}
-        {error && <p className="field-error">{error}</p>}
-      </div>
-    </main>
+      )}
+      {error && <p className="field-error">{error}</p>}
+    </JoinPage>
   );
 }

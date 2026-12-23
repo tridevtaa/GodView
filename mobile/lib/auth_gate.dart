@@ -16,7 +16,7 @@ import 'push.dart' as push;
 import 'screens/shell.dart';
 import 'screens/two_step.dart';
 import 'screens/staff_signup.dart';
-import 'theme.dart';
+import 'widgets/access_panel.dart';
 import 'widgets/account_switcher.dart';
 import 'widgets/logo_splash.dart';
 
@@ -182,14 +182,16 @@ class _AuthGateState extends State<AuthGate> {
       case _Status.parent:
         return ParentScope(state: parent!, child: const ParentShell());
       case _Status.stuck:
-        return _Message(
+        return AccessPanel(
+          pic: 'telephone',
           title: 'Couldn’t reach Godview',
-          text: 'Check your internet and try again.',
-          action: Column(mainAxisSize: MainAxisSize.min, children: [
+          detail: 'Check your internet and try again.',
+          children: [
+            const SizedBox(height: 26),
             FilledButton(onPressed: () => resolve(db.auth.currentSession), child: const Text('Try again')),
             const SizedBox(height: 8),
             TextButton(onPressed: signOut, child: const Text('Sign out')),
-          ]),
+          ],
         );
     }
   }
@@ -340,30 +342,4 @@ class _GPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GPainter o) => false;
-}
-
-class _Message extends StatelessWidget {
-  const _Message({this.title, required this.text, this.action});
-  final String? title;
-  final String text;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (title != null) Text(title!, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-              if (title != null) const SizedBox(height: 8),
-              Text(text, textAlign: TextAlign.center, style: const TextStyle(color: C.text3, height: 1.4)),
-              if (action != null) ...[const SizedBox(height: 20), action!],
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
 }

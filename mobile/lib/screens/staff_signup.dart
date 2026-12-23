@@ -232,17 +232,17 @@ class _StaffSignupState extends State<StaffSignup> {
             : null),
       );
     }
-    final (title, detail, icon) = switch (stage) {
-      _Stage.loading => ('Staff access', 'Checking your requests…', Icons.school_outlined),
-      _Stage.unavailable => ('Can’t check access', 'Check your connection and try again.', Icons.cloud_off_outlined),
-      _Stage.code => ('Join your school', 'Use the code from your school office.', Icons.school_outlined),
-      _Stage.details => ('Your profile', school, Icons.person_outline),
-      _Stage.review => ('Review request', school, Icons.fact_check_outlined),
-      _Stage.classes => ('Your classes', 'Request sent. Which classes do you teach at $school?', Icons.school_outlined),
-      _Stage.pending when needsDocs => ('Add your documents', '$school can approve you once all three are in.', Icons.description_outlined),
-      _Stage.pending => ('Your documents', request?['needs_kyc'] == true ? 'All three are in.' : 'Add any you have for $school.', Icons.description_outlined),
-      _Stage.more => ('Your details', 'For your staff record at $school.', Icons.person_outline),
-      _Stage.declined => ('Request declined', 'Check with $school before applying again.', Icons.info_outline),
+    final (title, detail) = switch (stage) {
+      _Stage.loading => ('Staff access', 'Checking your requests…'),
+      _Stage.unavailable => ('Can’t check access', 'Check your connection and try again.'),
+      _Stage.code => ('Join your school', 'Use the code from your school office.'),
+      _Stage.details => ('Your profile', school),
+      _Stage.review => ('Review request', school),
+      _Stage.classes => ('Your classes', 'Request sent. Which classes do you teach at $school?'),
+      _Stage.pending when needsDocs => ('Add your documents', '$school can approve you once all three are in.'),
+      _Stage.pending => ('Your documents', request?['needs_kyc'] == true ? 'All three are in.' : 'Add any you have for $school.'),
+      _Stage.more => ('Your details', 'For your staff record at $school.'),
+      _Stage.declined => ('Request not approved', 'Check with $school, then ask again.'),
     };
     final back = switch (stage) {
       _Stage.details => _Stage.code,
@@ -264,7 +264,12 @@ class _StaffSignupState extends State<StaffSignup> {
           _Stage.review => 3,
           _ => null,
         },
-        icon: icon,
+        pic: switch (stage) {
+          _Stage.code => 'join',
+          _Stage.declined => 'paper-plane',
+          _Stage.unavailable => 'telephone',
+          _ => null,
+        },
         title: title,
         detail: detail,
         children: [
@@ -486,7 +491,7 @@ class _StaffSignupState extends State<StaffSignup> {
             ),
             _Stage.pending => _action('Next', () => _go(_Stage.more)),
             _Stage.classes || _Stage.more => const SizedBox.shrink(),
-            _Stage.declined => _action('Apply again', () => _go(_Stage.code)),
+            _Stage.declined => _action('Ask again', () => _go(_Stage.code)),
             _Stage.unavailable => _action('Try again', widget.onRefresh),
             _Stage.loading => const SizedBox.shrink(),
           },

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { heroUrl, logoUrl, myAccessRequests } from "../data/api.js";
+import { heroUrl, logoUrl } from "../data/api.js";
 import { joinPhoto } from "../data/photos.js";
 import { picUrl } from "../data/icons.js";
 import { useDismiss } from "./useDismiss.js";
+import { useRequestAnswer } from "./useRequestAnswer.js";
 import Icon from "./Icon.jsx";
 
-const EVERY = 20000;
 const STARS = [[8, 12, 2], [21, 5, 1.5], [34, 17, 1.5], [47, 7, 2], [58, 21, 1.5], [68, 9, 2], [77, 25, 1.5], [94, 31, 1.5], [14, 29, 1.5], [41, 28, 1.5]];
 
 // All they see once their documents and details are in: their school at dusk,
@@ -18,40 +18,18 @@ export default function WaitingScreen({ request, user, onAnswer, onEdit, onSwitc
   const [menu, setMenu] = useState(false);
   const menuRef = useDismiss(menu, () => setMenu(false));
   const scene = useRef(null);
-  const answer = useRef(onAnswer);
-  answer.current = onAnswer;
 
   useEffect(() => {
     joinPhoto().then(setPhoto, () => {});
   }, []);
 
   useEffect(() => {
-    if (approved) {
-      const t = setTimeout(() => window.location.reload(), 3200);
-      return () => clearTimeout(t);
-    }
-    let busy = false;
-    const look = async () => {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        const rows = await myAccessRequests();
-        const mine = rows.find((r) => r.id === request.id);
-        if (mine?.status === "approved") setApproved(true);
-        else if (mine?.status !== "pending") answer.current(rows);
-      } catch {
-        // No internet for a moment: the next look will do
-      }
-      busy = false;
-    };
-    look();
-    const t = setInterval(look, EVERY);
-    document.addEventListener("visibilitychange", look);
-    return () => {
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", look);
-    };
-  }, [approved, request.id]);
+    if (!approved) return;
+    const t = setTimeout(() => window.location.reload(), 3200);
+    return () => clearTimeout(t);
+  }, [approved]);
+
+  useRequestAnswer(request.id, !approved, (mine, rows) => (mine?.status === "approved" ? setApproved(true) : onAnswer(rows)));
 
   // The badge leans a little towards the pointer
   const lean = (e) => e.pointerType === "mouse" && scene.current?.style.setProperty("--lean", `${((e.clientX / window.innerWidth) * 2 - 1) * -4}deg`);
@@ -93,7 +71,7 @@ export default function WaitingScreen({ request, user, onAnswer, onEdit, onSwitc
 
       <div className="wait-hang">
         <div className="wait-strap" aria-hidden="true" />
-        <section className="wait-badge" aria-label="Your staff badge">
+        <section className="wait-badge staff-badge" aria-label="Your staff badge">
           <span className="wait-slot" aria-hidden="true" />
           <span className="wait-name">
             {request.logo_path && <img src={logoUrl(request.logo_path)} alt="" />}

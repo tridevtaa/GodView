@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:flutter/material.dart';
 
+import '../widgets/access_panel.dart';
 import '../widgets/account_switcher.dart';
 import '../widgets/ph.dart';
 
@@ -202,18 +203,15 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
     }
     final child = st.child;
     if (child == null && st.error == null && st.children == null) return const LogoSplash(intro: false);
+    if (child == null && st.error == null) return _NotLinked(phone: st.me);
     if (child == null) {
       return Scaffold(
         body: SafeArea(
           child: Center(
-            child: st.error != null
-                ? Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: ErrorNote(st.error!, onRetry: st.load),
-                  )
-                : st.children == null
-                ? const CircularProgressIndicator(strokeWidth: 2.5)
-                : _NotLinked(phone: st.me),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ErrorNote(st.error!, onRetry: st.load),
+            ),
           ),
         ),
       );
@@ -255,22 +253,14 @@ class _NotLinked extends StatelessWidget {
   final String phone;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(28),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Text('We couldn’t find your child', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        Text(
-          '${showPhone(phone)} isn’t linked to a current student. If your child is at the school, ask the office to add this number as a parent in their profile, then log in again.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: C.text3, height: 1.4),
-        ),
-        const SizedBox(height: 20),
-        OutlinedButton(onPressed: push.signOut, child: const Text('Use a different number')),
-      ],
-    ),
+  Widget build(BuildContext context) => AccessPanel(
+    pic: 'magnifier',
+    title: 'We couldn’t find your child',
+    detail: '${showPhone(phone)} isn’t linked to a current student. Ask the school office to add it, then log in again.',
+    children: [
+      const SizedBox(height: 26),
+      FilledButton(onPressed: push.signOut, child: const Text('Use a different number')),
+    ],
   );
 }
 
@@ -404,61 +394,63 @@ class _ParentSignInState extends State<ParentSignIn> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(backgroundColor: C.appBg),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
-          children: [
-            const Text('Parent login', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.4)),
-            const SizedBox(height: 6),
-            const Text('Use the mobile number the school has for you.', style: TextStyle(color: C.text3)),
-            const SizedBox(height: 28),
-            TextField(
-              controller: phone,
-              keyboardType: TextInputType.phone,
-              autofillHints: const [AutofillHints.telephoneNumberNational],
-              maxLength: 14,
-              decoration: const InputDecoration(
-                labelText: 'Mobile number',
-                counterText: '',
-                prefixIcon: Padding(
-                  padding: EdgeInsets.only(left: 18, right: 6),
-                  child: Text('+91', style: TextStyle(fontSize: 16, color: C.text2)),
-                ),
-                prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
+  Widget build(BuildContext context) => AccessPanel(
+    pic: 'backpack',
+    title: 'Parent login',
+    detail: 'Use the mobile number your child’s school has.',
+    children: [
+      const SizedBox(height: 26),
+      AutofillGroup(
+        child: Column(children: [
+          TextField(
+            controller: phone,
+            keyboardType: TextInputType.phone,
+            textInputAction: TextInputAction.next,
+            autofillHints: const [AutofillHints.telephoneNumberNational],
+            maxLength: 14,
+            decoration: const InputDecoration(
+              labelText: 'Mobile number',
+              counterText: '',
+              prefixIcon: Padding(
+                padding: EdgeInsets.only(left: 17, right: 8),
+                child: Text('+91', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.text2)),
               ),
-              onChanged: (_) => setState(() {}),
+              prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: password,
-              obscureText: !show,
-              autofillHints: const [AutofillHints.password],
-              decoration: InputDecoration(
-                labelText: 'Password or login code',
-                suffixIcon: IconButton(
-                  tooltip: show ? 'Hide password' : 'Show password',
-                  onPressed: () => setState(() => show = !show),
-                  icon: Icon(show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                ),
+            onChanged: (_) => setState(() => error = ''),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: password,
+            obscureText: !show,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(
+              labelText: 'Password or code',
+              suffixIcon: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: TextButton(onPressed: () => setState(() => show = !show), child: Text(show ? 'Hide' : 'Show')),
               ),
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _submit(),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text('First time? Use the login code your school sent you, like K7M2-Q9XP.', style: TextStyle(fontSize: 13, color: C.text3)),
-            ),
-            if (error.isNotEmpty) ...[const SizedBox(height: 16), ErrorNote(error)],
-            const SizedBox(height: 24),
-            FilledButton(onPressed: valid && !busy ? _submit : null, child: Text(busy ? 'Logging in…' : 'Log in')),
-          ],
-        ),
+            onChanged: (_) => setState(() => error = ''),
+            onSubmitted: (_) => _submit(),
+          ),
+        ]),
       ),
-    );
-  }
+      const SizedBox(height: 14),
+      if (error.isNotEmpty)
+        ErrorNote(error)
+      else
+        const Text(
+          'First time? Use the code the school sent you, like K7M2-Q9XP.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, height: 1.5, color: C.text3),
+        ),
+      const SizedBox(height: 20),
+      AccessButton('Log in', onPressed: valid ? _submit : null, busy: busy),
+      const SizedBox(height: 8),
+      TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('Back')),
+    ],
+  );
 }
 
 // ------------------------------------------------------------- password ---
@@ -477,7 +469,7 @@ class SetPassword extends StatefulWidget {
 class _SetPasswordState extends State<SetPassword> {
   final pw = TextEditingController();
   final again = TextEditingController();
-  bool busy = false, done = false;
+  bool busy = false;
   String error = '';
 
   @override
@@ -496,65 +488,70 @@ class _SetPasswordState extends State<SetPassword> {
     });
     try {
       await setParentPassword(pw.text);
-      if (mounted) setState(() => done = true);
+      if (!mounted) return;
+      if (!widget.required) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password changed')));
+      widget.onDone();
     } catch (_) {
-      if (mounted) setState(() => error = 'Couldn’t change the password. Please try again.');
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        error = 'Couldn’t change the password. Please try again.';
+      });
     }
-    if (mounted) setState(() => busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final req = widget.required;
+    final fields = [
+      TextField(
+        controller: pw,
+        obscureText: true,
+        textInputAction: TextInputAction.next,
+        autofillHints: const [AutofillHints.newPassword],
+        decoration: const InputDecoration(labelText: 'New password'),
+        onChanged: (_) => setState(() => error = ''),
+      ),
+      const SizedBox(height: 14),
+      TextField(
+        controller: again,
+        obscureText: true,
+        autofillHints: const [AutofillHints.newPassword],
+        decoration: const InputDecoration(labelText: 'Type it again'),
+        onChanged: (_) => setState(() => error = ''),
+        onSubmitted: (_) => busy ? null : _save(),
+      ),
+      const SizedBox(height: 14),
+      if (error.isNotEmpty)
+        ErrorNote(error)
+      else
+        const Text('At least 8 characters.', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.text3)),
+      const SizedBox(height: 20),
+    ];
+    if (widget.required) {
+      return AccessPanel(
+        pic: 'login',
+        title: 'Choose a password',
+        detail: 'You’ll use it with your mobile number from now on.',
+        children: [
+          const SizedBox(height: 26),
+          ...fields,
+          AccessButton('Save and open', onPressed: pw.text.length >= 8 && again.text.isNotEmpty ? _save : null, busy: busy),
+          const SizedBox(height: 8),
+          const TextButton(onPressed: push.signOut, child: Text('Log out')),
+        ],
+      );
+    }
     return Scaffold(
-      appBar: req
-          ? AppBar(
-              backgroundColor: C.appBg,
-              actions: [TextButton(onPressed: push.signOut, child: const Text('Log out'))],
-            )
-          : AppBar(title: const Text('Change password')),
+      appBar: AppBar(title: const Text('Change password')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
-          children: done
-              ? [
-                  const Icon(Icons.check_circle_rounded, color: C.success, size: 44),
-                  const SizedBox(height: 12),
-                  Text(
-                    req ? 'All set. Use this password next time you log in.' : 'Password changed. Use your new password next time you log in.',
-                    style: const TextStyle(fontSize: 16, height: 1.4),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(onPressed: widget.onDone, child: Text(req ? 'Continue' : 'Done')),
-                ]
-              : [
-                  if (req) const Text('Set your password', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
-                  if (req) const SizedBox(height: 8),
-                  Text(
-                    req
-                        ? 'You logged in with a one-time code from the school. Choose your own password to keep your child’s details safe.'
-                        : 'After this, only the new password works.',
-                    style: const TextStyle(color: C.text3, height: 1.4),
-                  ),
-                  const SizedBox(height: 22),
-                  TextField(
-                    controller: pw,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.newPassword],
-                    decoration: const InputDecoration(labelText: 'New password'),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: again,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.newPassword],
-                    decoration: const InputDecoration(labelText: 'Type it again'),
-                    onSubmitted: (_) => _save(),
-                  ),
-                  if (error.isNotEmpty) ...[const SizedBox(height: 14), ErrorNote(error)],
-                  const SizedBox(height: 22),
-                  FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save password')),
-                ],
+          children: [
+            const Text('After this, only the new password works.', style: TextStyle(color: C.text3, height: 1.4)),
+            const SizedBox(height: 22),
+            ...fields,
+            FilledButton(onPressed: busy ? null : _save, child: Text(busy ? 'Saving…' : 'Save password')),
+          ],
         ),
       ),
     );

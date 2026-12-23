@@ -21,6 +21,7 @@ import 'package:godview/parent/parent_app.dart';
 import 'package:godview/parent/parent_state.dart';
 import 'package:godview/screens/checkin.dart';
 import 'package:godview/screens/home_cards.dart';
+import 'package:godview/widgets/access_panel.dart';
 import 'package:godview/widgets/fact_card.dart';
 import 'package:godview/screens/goddess.dart';
 import 'package:godview/screens/messages.dart';
@@ -944,6 +945,16 @@ void main() {
 
   testWidgets('parent: set password', skip: !preview, (t) async {
     await shot(t, SetPassword(required: true, onDone: () {}), 'parent-password');
+    await shot(t, SetPassword(onDone: () {}), 'parent-password-change');
+  });
+
+  testWidgets('access: no internet, not approved, no child', skip: !preview, (t) async {
+    Widget page(String pic, String title, String detail, String button) =>
+        AccessPanel(pic: pic, title: title, detail: detail, children: [const SizedBox(height: 26), AccessButton(button, onPressed: () {}, busy: false)]);
+    await shot(t, page('telephone', 'Couldn’t reach Godview', 'Check your internet and try again.', 'Try again'), 'access-offline');
+    await shot(t, page('paper-plane', 'Request not approved', 'Check with Fox High School, then ask again.', 'Ask again'), 'access-declined');
+    await shot(t, page('magnifier', 'We couldn’t find your child', '+91 98765 43210 isn’t linked to a current student. Ask the school office to add it, then log in again.', 'Use a different number'), 'access-nochild');
+    await shot(t, const ParentSignIn(), 'parent-signin-small', size: const Size(320, 568));
   });
 
   testWidgets('parent: results, syllabus, datesheet, calendar, receipt, profile', skip: !preview, (t) async {

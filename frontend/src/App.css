@@ -1290,42 +1290,6 @@ a:hover {
 
 /* ---------- Request access ---------- */
 
-.request-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  text-align: left;
-}
-
-.request-form h1,
-.request-form .muted {
-  text-align: center;
-}
-
-.request-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.request-form input {
-  height: var(--control-h);
-  padding: 0 14px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-field);
-  font-size: 14px;
-}
-
-.request-form input:focus {
-  outline: none;
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px var(--brand-ring);
-}
-
 /* ---------- Team & panels ---------- */
 
 .panel {
@@ -1686,20 +1650,6 @@ a:hover {
 
 /* ---------- Join flow ---------- */
 
-.auth-card:has(.request-form-wide) {
-  max-width: 560px;
-}
-
-.code-input {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.request-form .form-grid input {
-  box-shadow: none;
-}
-
 .field-block {
   display: flex;
   flex-direction: column;
@@ -1963,35 +1913,7 @@ a:hover {
   }
 }
 
-/* Godview mark × school logo on the sign-in card */
-.auth-brand {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
 
-.auth-brand .logo-x {
-  font-size: 18px;
-}
-
-.auth-brand-school {
-  display: block;
-  max-width: 200px;
-  height: 40px;
-  object-fit: contain;
-}
-
-@media (max-width: 420px) {
-  .auth-brand-school {
-    max-width: 150px;
-    height: 32px;
-  }
-}
-
-.request-form .summary-list {
-  margin: 4px 0 8px;
-}
 
 .summary-wrap {
   max-width: 60%;
@@ -5263,29 +5185,6 @@ a:hover {
   flex: none;
 }
 
-/* Installed app, signed out */
-.app-welcome .auth-card {
-  gap: 10px;
-}
-
-.app-welcome-mark {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  border-radius: 22px;
-  background: var(--brand-soft);
-}
-
-.app-welcome h1 {
-  margin-top: 10px;
-}
-
-.app-welcome-btn {
-  height: 48px;
-  font-size: 15px;
-}
-
 /* ---------- Phones: nothing wider than the screen, no zoom on typing ----------
    iPhone zooms into any text box under 16px and stays zoomed, so on touch
    screens every field uses 16px. The page itself never scrolls sideways. */
@@ -5771,42 +5670,6 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 
 /* Join request: the applicant's own photo (required) */
-.join-photo {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  margin: 4px 0 16px;
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--bg);
-  text-align: left;
-}
-
-.join-photo-pick {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 84px;
-  height: 84px;
-  overflow: hidden;
-  border: 2px dashed color-mix(in srgb, var(--brand) 45%, transparent);
-  border-radius: 24px;
-  background: var(--surface);
-  color: var(--brand);
-  cursor: pointer;
-}
-
-.join-photo-pick.is-set {
-  border: 3px solid #fff;
-  box-shadow: 0 4px 12px rgba(29, 35, 102, 0.15);
-}
-
-.join-photo-pick img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 .request-photo {
   display: grid;
@@ -5821,31 +5684,8 @@ input[type="date"]::-webkit-date-and-time-value {
   font-weight: 700;
 }
 
-.request-form label.join-photo-pick {
-  flex-direction: row;
-  gap: 6px;
-}
-
-.request-form label.join-photo-pick {
-  align-items: center;
-  justify-content: center;
-}
-
 /* The school's policy, on the join request's Policy step: a scrollable
    block of their own text, above the "I agree" checkbox. */
-.policy-text {
-  max-height: 220px;
-  margin: 0;
-  padding: 12px 14px;
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text-2);
-  font-size: 13.5px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-}
 
 /* A document upload slot (ID proof, address proof, certificates): a dashed
    box that fills in once a file's picked, like the join photo but a row. */
@@ -7861,26 +7701,11 @@ input[type="date"]::-webkit-date-and-time-value {
   margin-top: 16px;
 }
 
-.request-form .edit-steps,
 .ns-head .edit-steps {
   margin: 4px 0 6px;
 }
 
-.join-photo-big {
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-  text-align: center;
-}
-
-.join-photo-big .join-photo-pick {
-  width: 120px;
-  height: 120px;
-}
-
 @media (max-width: 760px) {
-  .request-form .edit-steps button:not(.is-on) .edit-step-label,
   .ns-head .edit-steps button:not(.is-on) .edit-step-label {
     display: none;
   }
@@ -21585,12 +21410,6 @@ button.hc-card:hover .hc-value {
 }
 
 /* Two-step login (TwoStep.jsx) */
-.verify-screen {
-  --ink: #020617;
-  --brand-ring: #15181e26;
-  background: var(--app-bg);
-  color: var(--text);
-}
 .auth-card.two-step {
   max-width: 424px;
   min-width: 0;
@@ -23078,14 +22897,6 @@ button.hb-lead:hover strong, .hb-soon > button:hover { color: var(--brand); }
   overflow-wrap: anywhere;
 }
 
-.choose-account {
-  gap: 10px;
-}
-
-.choose-account h1 {
-  margin: 8px 0 6px;
-}
-
 .account-list {
   display: flex;
   flex-direction: column;
@@ -23166,19 +22977,6 @@ button.hb-lead:hover strong, .hb-soon > button:hover { color: var(--brand); }
   gap: 8px;
 }
 
-.request-form label.finish-doc-row {
-  position: relative;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 16px 8px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  color: var(--text);
-  font-size: 14px;
-  cursor: pointer;
-}
 
 .finish-doc-row input {
   position: absolute;
@@ -23221,47 +23019,12 @@ button.hb-lead:hover strong, .hb-soon > button:hover { color: var(--brand); }
   font-weight: 600;
 }
 
-.finish-note {
-  text-align: center;
-}
-
-.finish-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.finish-pair input {
-  width: 100%;
-  min-width: 0;
-}
-
-.finish-foot {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px 18px;
-  padding-top: 6px;
-}
-
-.finish-foot .link-btn {
-  min-height: 32px;
-  font-size: 13px;
-}
-
 .request-waiting {
   color: var(--warning, #a8670a);
 }
 
 /* Only two steps: room for both names on a phone */
-.request-form.finish-request .edit-steps button {
-  flex: 1;
-  justify-content: center;
-}
 
-.request-form.finish-request .edit-steps button:not(.is-on) .edit-step-label {
-  display: inline;
-}
 
 @media (max-width: 420px) {
   .finish-pair {
@@ -23335,7 +23098,8 @@ input[type="date"]:not(.att-day-pick input, .nb-chip input), input[type="month"]
 @keyframes wait-drop { 0% { transform: translateY(-420px) rotate(9deg); } 40% { transform: rotate(-5deg); } 62% { transform: rotate(3deg); } 82% { transform: rotate(-1.4deg); } 100% { transform: rotate(0); } }
 @keyframes wait-sway { 25% { transform: rotate(1.5deg); } 75% { transform: rotate(-1.5deg); } }
 .wait-strap { box-sizing: content-box; height: clamp(56px, 9vh, 110px); margin: -120px auto 0; padding-top: 120px; width: 20px; background: #0f1230; box-shadow: inset 5px 0 0 rgb(255 255 255 / 0.12), inset -5px 0 0 rgb(0 0 0 / 0.25); }
-.wait-badge { position: relative; display: grid; gap: 16px; margin-top: -8px; padding: 14px 18px 16px; overflow: hidden; border-radius: 24px; background: radial-gradient(circle at 100% 100%, transparent 0 40px, rgb(255 255 255 / 0.09) 41px, transparent 42px 52px, rgb(255 255 255 / 0.08) 53px, transparent 54px 64px, rgb(255 255 255 / 0.07) 65px, transparent 66px 76px, rgb(255 255 255 / 0.06) 77px, transparent 78px 88px, rgb(255 255 255 / 0.05) 89px, transparent 90px), linear-gradient(135deg, #424347, #020617); box-shadow: 0 30px 50px -18px rgb(5 6 40 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.staff-badge { position: relative; display: grid; gap: 16px; padding: 14px 18px 16px; overflow: hidden; border-radius: 24px; background: radial-gradient(circle at 100% 100%, transparent 0 40px, rgb(255 255 255 / 0.09) 41px, transparent 42px 52px, rgb(255 255 255 / 0.08) 53px, transparent 54px 64px, rgb(255 255 255 / 0.07) 65px, transparent 66px 76px, rgb(255 255 255 / 0.06) 77px, transparent 78px 88px, rgb(255 255 255 / 0.05) 89px, transparent 90px), linear-gradient(135deg, #424347, #020617); box-shadow: 0 30px 50px -18px rgb(5 6 40 / 0.7), inset 0 0 0 1px rgb(255 255 255 / 0.12); }
+.wait-badge { margin-top: -8px; }
 .wait-badge::after { position: absolute; inset: -40% -60%; background: linear-gradient(105deg, transparent 44%, rgb(255 255 255 / 0.2) 50%, transparent 56%); content: ""; animation: wait-shine 6s ease-in-out infinite; pointer-events: none; }
 @keyframes wait-shine { 0%, 55% { transform: translateX(-60%); } 90%, 100% { transform: translateX(60%); } }
 .wait-slot { justify-self: center; width: 38px; height: 6px; border-radius: 4px; background: rgb(255 255 255 / 0.75); }
@@ -23367,8 +23131,102 @@ input[type="date"]:not(.att-day-pick input, .nb-chip input), input[type="month"]
 @media (max-height: 620px) and (min-width: 900px) { .wait-strap { height: 5vh; } .wait-words { bottom: 5vh; } .wait-words h1 { font-size: 38px; } }
 @media (prefers-reduced-motion: reduce) { .wait *, .wait *::after { animation: none !important; transition: none !important; } }
 
-.finish-request .finish-skip { justify-self: center; align-self: center; }
-.finish-request .class-picker { text-align: left; }
-/* Three steps don't fit a phone with every label: only the current one's */
-@media (max-width: 480px) { .request-form.finish-request .edit-steps:has(button:nth-of-type(3)) button:not(.is-on) .edit-step-label { display: none; } }
 .finish-request > *, .finish-request .class-picker { min-width: 0; max-width: 100%; }
+
+/* ---------- Before the app opens: joining a school, choosing an account, a
+   parent's login (JoinPage.jsx). One object, large words, one button. Black
+   until there's a school; .is-inside keeps the school's colour. ---------- */
+.join.is-onyx, :root:has(.join.is-onyx) .dp, .verify-screen { --brand: #020617; --brand-hover: #282a32; --brand-soft: #f1f1f3; --brand-rgb: 2 6 23; --brand-ring: rgb(2 6 23 / 0.14); --ink: #020617; }
+.verify-screen { background: var(--app-bg); color: var(--text); }
+.join { display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; background: var(--app-bg); color: var(--text); }
+.join-card { position: relative; display: flex; flex-direction: column; width: 100%; max-width: 456px; min-width: 0; box-sizing: border-box; padding: 26px 32px 22px; border-radius: 30px; background: var(--surface); box-shadow: 0 16px 48px -18px rgb(0 0 0 / 0.16); }
+.join-top { display: flex; align-items: center; justify-content: space-between; height: 26px; }
+.join-brand { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 700; letter-spacing: -0.6px; }
+.join-dots { display: flex; gap: 5px; }
+.join-dots i { width: 7px; height: 7px; border-radius: 9px; background: var(--border); transition: width 0.24s; }
+.join-dots .is-done, .join-dots .is-on { background: var(--brand); }
+.join-dots .is-on { width: 24px; }
+.join-head { padding: 26px 0 24px; text-align: center; }
+.join-head h1 { margin: 0; font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -1.1px; text-wrap: balance; }
+.join-head p { max-width: 34ch; margin: 10px auto 0; color: var(--text-3); font-size: 15px; line-height: 1.48; text-wrap: balance; overflow-wrap: anywhere; }
+.join-head .verify-art { margin: 0 auto 22px; zoom: 1.3; }
+.join-head.is-lead { display: flex; align-items: center; justify-content: space-between; gap: 34px; padding-right: 22px; text-align: left; }
+.join-head.is-lead h1 { font-size: 26px; letter-spacing: -0.9px; }
+.join-head.is-lead p { margin: 6px 0 0; font-size: 14.5px; }
+.join-lines { display: block; width: 44px; height: 6px; border-radius: 9px; background: #fff; box-shadow: -8.5px 13px 0 -0.5px rgb(255 255 255 / 0.55); }
+/* The object, in a round pool of its own scene */
+.join-pic { position: relative; display: grid; flex: none; place-items: center; width: 104px; height: 104px; margin: 44px auto 66px; }
+.join-pic::before { content: ""; position: absolute; inset: -48%; border-radius: 50%; background: var(--scene) center / 440px 358px no-repeat, var(--tint); -webkit-mask: radial-gradient(closest-side, #000 55%, transparent); mask: radial-gradient(closest-side, #000 55%, transparent); }
+.join-pic img { position: relative; width: 100%; }
+.is-lead .join-pic { width: 64px; height: 64px; margin: 12px 0; }
+.is-lead .join-pic::before { background-size: 277px 225px, auto; }
+.join-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.join-form > * { min-width: 0; }
+.join .btn-block { height: 54px; border-radius: 999px; font-size: 16px; box-shadow: none; }
+.join .btn-block + .btn-block { margin-top: 12px; }
+.join .btn-primary:disabled { background: #e9e9ec; color: #626267; opacity: 1; }
+.join .field-error { margin: 0; text-align: center; }
+.join-text-btn { display: flex; align-items: center; justify-content: center; gap: 8px; align-self: center; min-height: 40px; margin: 6px 0 -4px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--brand); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+.join-text-btn + .join-text-btn, .join-form .join-text-btn { margin-top: -4px; margin-bottom: 0; }
+.join-text-btn:hover { background: var(--brand-soft); }
+.join-note { margin: 0; color: var(--text-3); font-size: 13px; line-height: 1.5; text-align: center; text-wrap: balance; }
+/* A field with its name inside */
+.join-field { position: relative; display: block; }
+.join-field input { width: 100%; height: 58px; box-sizing: border-box; padding: 22px 16px 6px; border: 1px solid var(--border); border-radius: 16px; background-color: var(--surface); color: var(--text); font: inherit; font-size: 16px; font-weight: 500; outline: none; }
+.join-field input:focus, .join-code-input:focus { border-color: var(--brand); box-shadow: inset 0 0 0 0.6px var(--brand); }
+.join-field input + span, .join-field input + label { position: absolute; top: 20px; left: 17px; color: var(--text-3); font-size: 15px; font-weight: 500; line-height: 18px; pointer-events: none; transform-origin: 0 0; transition: transform 0.14s; }
+.join-field input:is(:focus, :not(:placeholder-shown), [type="date"], :autofill) + :is(span, label) { transform: translateY(-10px) scale(0.78); }
+.join-field.has-prefix input { padding-left: 58px; }
+.join-field.has-prefix input + span { left: 59px; }
+.join-field b { position: absolute; top: 0; left: 17px; height: 58px; color: var(--text-2); font-size: 16px; font-weight: 600; line-height: 58px; }
+.join-field.has-action input { padding-right: 72px; }
+.join-field button { position: absolute; top: 9px; right: 8px; height: 40px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--brand); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.join-field input[data-empty] { color: var(--text-3); }
+.join-code-input { width: 100%; height: 64px; box-sizing: border-box; padding: 0 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-size: 19px; font-weight: 600; letter-spacing: 0.06em; text-align: center; outline: none; }
+.join-code-input::placeholder { color: var(--text-3); font-size: 16px; font-weight: 500; letter-spacing: 0; }
+.join-approved { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 0; border-radius: 16px; background: var(--success-soft); color: var(--success); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+/* Pills to pick one of a few */
+.pick-one { display: grid; gap: 9px; text-align: left; }
+.pick-one-label { color: var(--text-2); font-size: 13px; font-weight: 600; }
+.pick-one-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-one-options button { min-height: 38px; padding: 0 15px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 0.14s, color 0.14s; }
+.pick-one-options button[aria-checked="true"] { border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 600; }
+/* Their badge, filling in as they type */
+.join-badge { position: relative; padding: 14px 20px 18px; color: #fff; cursor: pointer; }
+.join-badge input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.join-badge:focus-within { outline: 2px solid var(--brand); outline-offset: 3px; }
+.join-face { position: relative; flex: none; width: 70px; height: 70px; }
+.join-face > svg { position: absolute; inset: -7px; width: 84px; height: 84px; color: rgb(255 255 255 / 0.9); }
+.join-face img { width: 70px !important; height: 70px !important; }
+.join-face i { position: absolute; right: -3px; bottom: -2px; display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: #fff; color: #020617; }
+.join-badge-act { font-size: 13px; font-weight: 600; }
+.join-school { overflow: hidden; margin-bottom: 20px; border-radius: 22px; aspect-ratio: 16 / 9; animation: join-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.join-school img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.join-school.is-plain img { width: 52%; margin: 0 auto; object-fit: contain; }
+@keyframes join-rise { from { opacity: 0; transform: translateY(22px); } }
+.join-policy { max-height: 260px; margin: 0; padding: 16px 18px; overflow-y: auto; border-radius: 16px; background: var(--surface-2); font-size: 14.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.join-agree { display: flex; align-items: center; gap: 11px; min-height: 40px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.join-agree input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--brand); }
+.join .class-picker { max-height: none; }
+.join .chip-toggle { height: 34px; padding: 0 13px; font-size: 13px; }
+.join .class-name { width: 76px; font-size: 14px; }
+.join .edit-steps { margin: 0 0 4px; }
+.finish-doc-row { position: relative; display: flex; align-items: center; gap: 12px; min-height: 62px; box-sizing: border-box; padding: 8px 18px 8px 13px; border: 1px solid var(--border); border-radius: 16px; font-size: 15px; font-weight: 600; cursor: pointer; }
+/* Who's signed in */
+.join-account { position: relative; align-self: center; max-width: 100%; margin-top: 18px; }
+.join-account-chip { display: flex; align-items: center; gap: 9px; max-width: 100%; min-height: 44px; padding: 0 12px 0 6px; border: 0; border-radius: 999px; background: none; color: var(--text-3); font: inherit; font-size: 13px; cursor: pointer; }
+.join-account-chip:hover, .join-account-chip[aria-expanded="true"] { background: var(--surface-2); }
+.join-account-chip > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.join-account-face { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 700; }
+.join-account-list { position: absolute; bottom: 50px; left: 50%; z-index: 3; display: grid; min-width: 210px; padding: 8px; border-radius: 20px; background: var(--surface); box-shadow: 0 18px 50px -12px rgb(0 0 0 / 0.3), 0 0 0 1px var(--border); translate: -50%; }
+.join-account-list button { padding: 11px 14px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: 14.5px; font-weight: 600; text-align: left; cursor: pointer; }
+.join-account-list button:hover { background: var(--surface-2); }
+.join .choose-or { display: block; margin: 20px 0 12px; text-align: center; }
+@media (max-width: 480px) {
+  .join { display: block; padding: 0; background: var(--surface); }
+  .join-card { min-height: 100dvh; padding: calc(22px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom)); border-radius: 0; box-shadow: none; }
+  .join-card::before { content: ""; order: 1; }
+  .join-account { margin-top: auto; padding-top: 18px; }
+  .join-card:not(:has(.is-lead, .join-badge)) .join-head { margin-top: auto; }
+  .join-card:not(:has(.is-lead, .join-badge))::after { content: ""; margin-bottom: auto; }
+}

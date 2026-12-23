@@ -29,6 +29,7 @@ import * as more from "../data/homeFactsMore.js";
 import { METHODS, rupees } from "../data/money.js";
 import { logOut } from "./AuthGate.jsx";
 import { LogoMark } from "./Logo.jsx";
+import JoinPage, { Field, JoinAccount } from "./JoinPage.jsx";
 import { Photo, tintFor } from "./PersonCard.jsx";
 import Receipt from "./Receipt.jsx";
 import InstallPrompt from "./InstallPrompt.jsx";
@@ -206,6 +207,9 @@ export default function ParentApp({ phone }) {
     );
   }, [childId, tab, unread.size]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (mustSetPw) return <FirstPassword phone={phone} onDone={() => setMustSetPw(false)} />;
+  if (children && !children.length) return <NotLinked phone={phone} />;
+
   return (
     <div className="pa" data-clarity-mask="True">
       <header className="pa-top">
@@ -227,14 +231,9 @@ export default function ParentApp({ phone }) {
       <InstallPrompt />
       <UpdatePrompt />
       <main className="pa-main">
-        {mustSetPw ? (
-          <ChangePassword required onDone={() => setMustSetPw(false)} />
-        ) : (
-        <>
         {pwOpen && <ChangePassword onDone={() => setPwOpen(false)} />}
         {error && <p className="notice notice-error">{error}</p>}
         {!children && !error && <div className="pa-hero pa-skeleton" aria-busy="true" />}
-        {children && !children.length && <NotLinked phone={phone} />}
 
         {children?.length > 1 && (
           <nav className="pa-kids" aria-label="Your children">
@@ -360,8 +359,6 @@ export default function ParentApp({ phone }) {
             {tab === "datesheet" && <DatesheetTab key={child.id} child={child} since={since} />}
             {tab === "inbox" && <MessagesTab key={child.id} child={child} phone={phone} onClose={() => setTab("home")} />}
           </>
-        )}
-        </>
         )}
       </main>
     </div>
@@ -975,8 +972,7 @@ function ParentMenu({ onPreferences, phone, onPassword, onProfile }) {
 
 // A parent sets their own password (8+ characters). After this, login codes
 // from the school no longer work for them.
-// required: the first-sign-in version, which can't be skipped.
-function ChangePassword({ onDone, required = false }) {
+function ChangePassword({ onDone }) {
   const [pw, setPw] = useState("");
   const [again, setAgain] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1003,22 +999,18 @@ function ChangePassword({ onDone, required = false }) {
     return (
       <section className="pa-card pa-pw">
         <p className="pa-pw-done">
-          <Icon name="check" size={16} /> {required ? "All set. Use this password next time you log in." : "Password changed. Use your new password next time you log in."}
+          <Icon name="check" size={16} /> Password changed. Use your new password next time you log in.
         </p>
-        <button className={`btn btn-sm ${required ? "btn-primary" : "btn-secondary"}`} onClick={onDone}>
-          {required ? "Continue" : "Done"}
+        <button className="btn btn-sm btn-secondary" onClick={onDone}>
+          Done
         </button>
       </section>
     );
 
   return (
     <form className="pa-card pa-pw pa-form" onSubmit={save}>
-      <h2 className="pa-h2">{required ? "Set your password" : "Choose your own password"}</h2>
-      <p className="row-sub">
-        {required
-          ? "You signed in with a one-time code from the school. Choose your own password to keep your child’s details safe."
-          : "After this, only the new password works."}
-      </p>
+      <h2 className="pa-h2">Choose your own password</h2>
+      <p className="row-sub">After this, only the new password works.</p>
       <label>
         <span>New password</span>
         <input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={8} />
@@ -1029,11 +1021,9 @@ function ChangePassword({ onDone, required = false }) {
       </label>
       {error && <p className="field-error">{error}</p>}
       <div className="pa-form-foot">
-        {!required && (
-          <button type="button" className="btn btn-secondary" onClick={onDone}>
-            Cancel
-          </button>
-        )}
+        <button type="button" className="btn btn-secondary" onClick={onDone}>
+          Cancel
+        </button>
         <button className="btn btn-primary" disabled={busy}>
           {busy ? "Saving…" : "Save password"}
         </button>
@@ -1042,21 +1032,50 @@ function ChangePassword({ onDone, required = false }) {
   );
 }
 
+// The first time in, on the school's one-time code: choose a password before
+// anything else.
+function FirstPassword({ phone, onDone }) {
+  const [pw, setPw] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(e) {
+    e.preventDefault();
+    if (pw !== again) return setError("The two passwords don’t match.");
+    setBusy(true);
+    setError("");
+    try {
+      await setParentPassword(pw);
+      onDone();
+    } catch {
+      setError("Couldn’t save the password. Try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <JoinPage art="login" title="Choose a password" text="You’ll use it with your mobile number from now on." account={<JoinAccount email={showPhone(phone)} actions={[["Log out", logOut]]} />}>
+      <form className="join-form" onSubmit={save}>
+        <input type="text" autoComplete="username" value={phone} readOnly hidden />
+        <Field label="New password" type="password" autoComplete="new-password" value={pw} onChange={(e) => (setPw(e.target.value), setError(""))} />
+        <Field label="Type it again" type="password" autoComplete="new-password" value={again} onChange={(e) => (setAgain(e.target.value), setError(""))} />
+        {error ? <p className="field-error" role="alert">{error}</p> : <p className="join-note">At least 8 characters.</p>}
+        <button className="btn btn-primary btn-block" disabled={busy || pw.length < 8 || !again}>
+          {busy ? "Saving…" : "Save and open"} <Icon name="arrowRight" size={19} />
+        </button>
+      </form>
+    </JoinPage>
+  );
+}
+
 function NotLinked({ phone }) {
   return (
-    <section className="pa-card pa-empty">
-      <span className="pa-empty-icon">
-        <Icon name="phone" size={22} />
-      </span>
-      <h1>We couldn’t find your child</h1>
-      <p className="row-sub">
-        {showPhone(phone)} isn’t linked to a current student. If your child is at the school, ask the office to add this
-        number as a parent in their profile, then log in again.
-      </p>
-      <button className="btn btn-secondary" onClick={logOut}>
+    <JoinPage art="magnifier" title="We couldn’t find your child" text={`${showPhone(phone)} isn’t linked to a current student. Ask the school office to add it, then log in again.`}>
+      <button className="btn btn-primary btn-block" onClick={logOut}>
         Use a different number
       </button>
-    </section>
+    </JoinPage>
   );
 }
 

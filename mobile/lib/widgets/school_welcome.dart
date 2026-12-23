@@ -44,7 +44,7 @@ class _SchoolWelcomeState extends State<SchoolWelcome> {
     final reduce = MediaQuery.disableAnimationsOf(context);
     return AccessPanel(
       compact: true,
-      title: first.isEmpty ? 'Welcome!' : 'Welcome, $first!',
+      title: first.isEmpty ? 'Welcome' : 'Welcome, $first',
       detail: widget.school,
       children: [
         const SizedBox(height: 26),

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import Choice from "./Choice.jsx";
+import { Field } from "./JoinPage.jsx";
 
 // Designation, picked from a short list (signup and My profile). Other
 // lets them type theirs; left empty, it's saved as "Other".
@@ -8,40 +10,23 @@ export const DESIGNATIONS = ["Admin", "Principal", "Academic head", "Accountant"
 export const roleFor = (designation = "") =>
   /admin/i.test(designation) ? "admin" : /principal/i.test(designation) ? "principal" : /academic|coordinator/i.test(designation) ? "academic_head" : /account|cashier|fee/i.test(designation) ? "accountant" : /recept|front desk|front office/i.test(designation) ? "receptionist" : "teacher";
 
-export default function DesignationField({ value, onChange, autoFocus = false }) {
+export default function DesignationField({ value, onChange }) {
   const listed = DESIGNATIONS.slice(0, -1).includes(value);
   const [other, setOther] = useState(!listed && Boolean(value));
   const pick = other ? "Other" : listed ? value : "";
   return (
     <>
-      <label>
-        <span>Designation *</span>
-        <select
-          className="select"
-          value={pick}
-          required
-          autoFocus={autoFocus}
-          onChange={(e) => {
-            const v = e.target.value;
-            setOther(v === "Other");
-            onChange(v);
-          }}
-        >
-          <option value="" disabled>
-            Pick one
-          </option>
-          {DESIGNATIONS.map((d) => (
-            <option key={d} value={d}>
-              {d}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Choice
+        label="Job title"
+        options={DESIGNATIONS.map((d) => [d, d])}
+        value={pick}
+        onChange={(v) => {
+          setOther(v === "Other");
+          onChange(v);
+        }}
+      />
       {other && (
-        <label>
-          <span>Your designation</span>
-          <input value={value === "Other" ? "" : value} onChange={(e) => onChange(e.target.value.trim() ? e.target.value : "Other")} maxLength={80} placeholder="e.g. Accountant, Librarian" />
-        </label>
+        <Field label="Your job title" value={value === "Other" ? "" : value} onChange={(e) => onChange(e.target.value.trim() ? e.target.value : "Other")} maxLength={80} />
       )}
     </>
   );

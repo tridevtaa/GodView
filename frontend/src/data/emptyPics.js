@@ -6,3 +6,6 @@ import looks from "./emptyPics.json" with { type: "json" };
 const LOOKS = looks.map(([match, pic, scene, tint]) => ({ match: new RegExp(match), pic, scene, tint: `#${tint}` }));
 
 export const emptyLook = (words) => LOOKS.find(({ match }) => match.test(words.toLowerCase()));
+
+// The look of a picture we've already chosen, by its name.
+export const lookOf = (pic) => LOOKS.find((l) => l.pic === pic) ?? LOOKS.at(-1);
