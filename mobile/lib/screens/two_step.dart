@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,8 +14,13 @@ import '../theme.dart';
 // database still asks for the second step from anyone who has set it up.
 Future<String> twoStepState() async {
   final aal = db.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal.currentLevel == AuthenticatorAssuranceLevels.aal2) return 'ok';
-  if (aal.nextLevel == AuthenticatorAssuranceLevels.aal2) return 'code';
+  if (aal.currentLevel == AuthenticatorAssuranceLevels.aal2) {
+    // Signed in before devices were remembered: from now on it is.
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString(_deviceKey) == null) await rememberDevice();
+    return 'ok';
+  }
+  if (aal.nextLevel == AuthenticatorAssuranceLevels.aal2) return await _deviceKnown() ? 'ok' : 'code';
   Future<String> ask() async => await db.rpc('two_step_required') == true ? 'setup' : 'ok';
   try {
     return await ask();
@@ -28,6 +34,38 @@ Future<String> twoStepState() async {
       return 'ok';
     }
   }
+}
+
+// The code is asked once on each phone. After it, the database gives the
+// phone a key of its own, kept past signing out; shown again after the next
+// Google sign-in, it stands in for the code.
+String get _deviceKey => 'godview.device.${db.auth.currentUser?.id}';
+
+Future<bool> _deviceKnown() async {
+  final prefs = await SharedPreferences.getInstance();
+  final saved = prefs.getString(_deviceKey);
+  if (saved == null) return false;
+  Future<bool> ask() async => await db.rpc('use_trusted_device', params: {'p_key': saved}) == true;
+  bool known;
+  try {
+    known = await ask();
+  } catch (_) {
+    // The saved sign-in may have expired: renew it and ask again. Offline
+    // is not "forgotten": the gate offers to try again.
+    await db.auth.refreshSession();
+    known = await ask();
+  }
+  if (!known) await prefs.remove(_deviceKey);
+  return known;
+}
+
+// Never in the way of signing in: if it can't be saved, the code is asked
+// again next time.
+Future<void> rememberDevice() async {
+  try {
+    final key = await db.rpc('trust_device').timeout(const Duration(seconds: 6));
+    if (key is String) await (await SharedPreferences.getInstance()).setString(_deviceKey, key);
+  } catch (_) {}
 }
 
 // After Google sign-in. 'code': the 6-digit code from their authenticator
@@ -105,6 +143,7 @@ class _TwoStepState extends State<TwoStep> {
       }
       if (id == null) throw 'none';
       await db.auth.mfa.challengeAndVerify(factorId: id, code: code.text);
+      await rememberDevice();
       widget.onDone();
     } catch (_) {
       if (!mounted) return;
@@ -127,7 +166,7 @@ class _TwoStepState extends State<TwoStep> {
           Text(
             setup
                 ? 'Owners sign in with a second step: a code from an authenticator app, like Google Authenticator. Add Godview to the app, then type the code it shows.'
-                : 'Type the 6-digit code from your authenticator app.',
+                : 'Type the 6-digit code from your authenticator app. You only need it once on this phone.',
             style: const TextStyle(color: C.text3, height: 1.4),
           ),
           if (setup) ...[

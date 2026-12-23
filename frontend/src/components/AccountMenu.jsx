@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { logOut, switchSchool, useAuth } from "./AuthGate.jsx";
+import { logOut, logOutEverywhere, switchSchool, useAuth } from "./AuthGate.jsx";
 import { useDismiss } from "./useDismiss.js";
 import Icon from "./Icon.jsx";
 import { HapticsMenuItem, NotifyMenuItem } from "./Notify.jsx";
@@ -10,6 +10,7 @@ export default function AccountMenu({ onSettings, onProfile }) {
   const { user, school, role, schools = [], godviewAdmin } = useAuth();
   const ROLE = { owner: "Owner", admin: "Admin", principal: "Principal", accountant: "Accountant", academic_head: "Academic head", receptionist: "Receptionist", teacher: "Teacher" };
   const [open, setOpen] = useState(false);
+  const [leaving, setLeaving] = useState(""); // signing out of all devices: "" | "sure" | "busy" | "failed"
   const ref = useDismiss(open, useCallback(() => setOpen(false), []));
   const initial = (user?.displayName || user?.email || "?")[0].toUpperCase();
 
@@ -79,6 +80,21 @@ export default function AccountMenu({ onSettings, onProfile }) {
             <Icon name="logout" />
             Sign out
           </button>
+          {role === "owner" && (
+            <button
+              role="menuitem"
+              className="menu-item"
+              disabled={leaving === "busy"}
+              onClick={() => {
+                if (leaving !== "sure") return setLeaving("sure");
+                setLeaving("busy");
+                logOutEverywhere().catch(() => setLeaving("failed"));
+              }}
+            >
+              <Icon name="lock" />
+              {{ sure: "Tap again to confirm", busy: "Signing out…", failed: "Couldn’t do that. Try again" }[leaving] ?? "Sign out of all devices"}
+            </button>
+          )}
         </div>
       )}
     </div>

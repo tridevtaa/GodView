@@ -338,8 +338,14 @@ Deno.serve(async (req) => {
     const user = data.user.id;
     // Someone with two-step login set up links a widget only from a session
     // that passed it: the widget then reads as two-step (aal2, below).
+    // A remembered device counts too: current_email() answers for both.
     if ((data.user.factors ?? []).some((f) => f.status === "verified") && claimOf(jwt, "aal") !== "aal2") {
-      return reply({ error: "two-step" }, 403);
+      const [seen] = await sql.begin(async (tx) => {
+        const claims = JSON.stringify({ sub: user, role: "authenticated", aal: "aal1", session_id: claimOf(jwt, "session_id") ?? "" });
+        await tx`select set_config('request.jwt.claims', ${claims}, true), set_config('request.jwt.claim.sub', ${user}, true)`;
+        return await tx`select public.current_email() is not null as passed`;
+      });
+      if (!seen?.passed) return reply({ error: "two-step" }, 403);
     }
     // An existing key for this phone moves to the new school or child.
     if (typeof body.key === "string" && body.key.length >= 32) {

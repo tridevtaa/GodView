@@ -21566,6 +21566,21 @@ button.hc-card:hover .hc-value {
   gap: 10px;
   margin: 14px 0 10px;
 }
+.two-step-remember {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--text-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+.two-step-remember input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand);
+}
 .two-step-code {
   text-align: center;
   font-size: 22px;

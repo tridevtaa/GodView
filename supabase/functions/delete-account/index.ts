@@ -46,10 +46,12 @@ Deno.serve(async (req) => {
   const { data: auth } = await user.auth.getUser();
   const id = auth?.user?.id;
   if (!id) return reply({ error: "signed_out" }, 401);
-  // With two-step login set up, only a session that passed it may delete.
+  // With two-step login set up, only a session that passed it (or is on a
+  // remembered device: current_email answers for both) may delete.
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if ((auth?.user?.factors ?? []).some((f) => f.status === "verified") && claimOf(jwt, "aal") !== "aal2") {
-    return reply({ error: "two_step" }, 403);
+    const { data: email } = await user.rpc("current_email");
+    if (!email) return reply({ error: "two_step" }, 403);
   }
 
   const { data: files, error } = await admin.rpc("delete_account_data", { p_user: id });

@@ -767,13 +767,54 @@ export const logoUrl = (path) => (path ? supabase.storage.from(LOGOS).getPublicU
 export async function twoStepState() {
   const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (error) throw error;
-  if (data.currentLevel === "aal2") return "ok";
-  if (data.nextLevel === "aal2") return "code";
+  const key = await deviceKey();
+  if (data.currentLevel === "aal2") {
+    // Signed in before devices were remembered: from now on it is.
+    if (key && !localStorage.getItem(key)) await rememberDevice(true);
+    return "ok";
+  }
+  if (data.nextLevel === "aal2") return (await deviceKnown(key)) ? "ok" : "code";
   // If this can't be checked, let them in: the database still asks for the
   // second step from anyone who has set it up.
   const { data: need } = await supabase.rpc("two_step_required");
   return need === true ? "setup" : "ok";
 }
+
+// The code is asked once on each device. After it, the database gives the
+// device a key of its own, kept here past signing out; shown again after the
+// next Google sign-in, it stands in for the code. "no": they chose not to
+// be remembered here (a shared computer).
+async function deviceKey() {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user?.id;
+  return id && globalThis.localStorage ? `godview.device.${id}` : null;
+}
+
+async function deviceKnown(key) {
+  const saved = key && localStorage.getItem(key);
+  if (!saved || saved === "no") return false;
+  const { data, error } = await supabase.rpc("use_trusted_device", { p_key: saved });
+  // Offline is not "forgotten": the gate offers to try again.
+  if (error) throw error;
+  if (data !== true) localStorage.removeItem(key);
+  return data === true;
+}
+
+// Never in the way of signing in: if it can't be saved, the code is asked
+// again next time.
+export async function rememberDevice(on) {
+  try {
+    const key = await deviceKey();
+    if (!key) return;
+    if (!on) return localStorage.setItem(key, "no");
+    const { data } = await supabase.rpc("trust_device");
+    if (data) localStorage.setItem(key, data);
+  } catch {
+    // asked again next time
+  }
+}
+
+export const forgetDevices = async () => must(await supabase.rpc("forget_devices"));
 
 export async function isGodviewAdmin() {
   const { data, error } = await supabase.rpc("is_godview_admin");
