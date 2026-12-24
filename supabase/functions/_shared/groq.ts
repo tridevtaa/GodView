@@ -20,6 +20,9 @@ const PER_MINUTE = Number(Deno.env.get("GROQ_TOKENS_PER_MINUTE")) || 8000;
 
 let skipUntil = 0;
 
+// How long until Groq may be asked again, in ms (0: now).
+export const groqWait = () => Math.max(0, skipUntil - Date.now());
+
 type Msg = { role: "user" | "assistant"; content: string };
 
 export type GroqAnswer = { json: unknown; model: string; inputTokens: number | null; outputTokens: number | null };

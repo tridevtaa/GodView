@@ -135,7 +135,7 @@ export async function childFacts(db: Db, kid: Kid): Promise<Facts> {
       due_now_rupees: due!.reduce((t, d) => t + num(d.balance), 0),
       due_now: page(due!, 8).map(fee),
       next: page(later!, 3).map(fee),
-      payments_made: paid?.map((p) => ({ rupees: num(p.amount), on: p.paid_on, by: p.method, receipt: p.receipt_no })),
+      payments_made_for_this_child: paid?.map((p) => ({ rupees: num(p.amount), on: p.paid_on, by: p.method, receipt: p.receipt_no })),
       waiting_for_the_school_to_confirm: claims?.map((c) => ({ rupees: num(c.amount), on: c.paid_on })),
     },
     attendance: { this_month: attendance(now), last_month: attendance(last) },

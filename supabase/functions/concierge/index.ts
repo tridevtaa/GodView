@@ -28,7 +28,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.133.0";
-import { groqJson } from "../_shared/groq.ts";
+import { groqJson, groqWait } from "../_shared/groq.ts";
 import { childAsked, childFacts, fit, myChildren, staffFacts } from "./facts.ts";
 
 const MODEL = Deno.env.get("CONCIERGE_MODEL") || "claude-opus-5-5";
@@ -128,7 +128,7 @@ ${RULES}`;
 
 const PARENT = `${VOICE}
 
-You are speaking to a parent. You may only talk about the child in the facts, and what the school shares with parents: notices, the calendar and how to reach the school. If they ask about another child, a classmate, a teacher's private details, other families, the school's money or its staff, say kindly that you can only talk about their own child. For anything the school must decide or do, open Messages so they can ask the school. For general chat or homework help beyond what the facts say, keep it to one friendly line and bring it back to school.
+You are speaking to a parent. You may only talk about the child in the facts, and what the school shares with parents: notices, the calendar and how to reach the school. If they ask about another child, a classmate, a teacher's private details, other families, the school's money or its staff, say kindly that you can only talk about their own child. Every rupee in the facts is this one child's fee or this family's payment, never the school's total. For anything the school must decide or do, open Messages so they can ask the school. For general chat or homework help beyond what the facts say, keep it to one friendly line and bring it back to school.
 
 You can do one thing per reply, chosen in "action":
 - "go": open a page. target is a page key from the user's list.
@@ -248,7 +248,7 @@ Deno.serve(async (req) => {
   turns.push({ role: "user", content: `${context}\n\nThey said: ${message.trim()}` });
 
   // Free and fast first: Groq. Kept if it says something.
-  const fast = await groqJson({
+  const askGroq = () => groqJson({
     system: SYSTEM,
     messages: turns.map((t) => ({ role: t.role === "assistant" ? ("assistant" as const) : ("user" as const), content: String(t.content) })),
     schema: SCHEMA,
@@ -260,6 +260,7 @@ Deno.serve(async (req) => {
     // little longer and still answers in a few seconds.
     effort: "medium",
   });
+  let fast = await askGroq();
   // deno-lint-ignore no-explicit-any
   let out: any = fast && String((fast.json as { say?: unknown })?.say ?? "").trim() ? fast.json : null;
   let answeredBy = out ? fast!.model : "";
@@ -282,20 +283,30 @@ Deno.serve(async (req) => {
     } catch (err) {
       if (err instanceof Anthropic.RateLimitError) return reply({ error: "busy" }, 503);
       console.log(`claude ${err instanceof Anthropic.APIError ? err.status : ""} ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
-      return reply({ error: "ai_failed" }, 502);
+      // The backup is down too. If Groq is only over its minute, a short wait
+      // beats no answer: Demi goes on thinking.
+      const wait = groqWait();
+      if (wait > 12000) return reply({ error: "ai_failed" }, 502);
+      await new Promise((r) => setTimeout(r, wait + Math.random() * 1500));
+      fast = await askGroq();
+      if (!String((fast?.json as { say?: unknown })?.say ?? "").trim()) return reply({ error: "busy" }, 503);
+      out = fast!.json;
+      answeredBy = fast!.model;
     }
 
-    const msg = response as unknown as Anthropic.Message;
-    if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") {
-      console.log(`claude stopped: ${msg.stop_reason}`);
-      return reply({ error: "ai_failed" }, 502);
-    }
-    answeredBy = `${msg.model} (claude)`;
-    const text = msg.content.find((b) => b.type === "text");
-    try {
-      out = JSON.parse(text && text.type === "text" ? text.text : "");
-    } catch {
-      return reply({ error: "ai_failed" }, 502);
+    if (response) {
+      const msg = response as unknown as Anthropic.Message;
+      if (msg.stop_reason === "refusal" || msg.stop_reason === "max_tokens") {
+        console.log(`claude stopped: ${msg.stop_reason}`);
+        return reply({ error: "ai_failed" }, 502);
+      }
+      answeredBy = `${msg.model} (claude)`;
+      const text = msg.content.find((b) => b.type === "text");
+      try {
+        out = JSON.parse(text && text.type === "text" ? text.text : "");
+      } catch {
+        return reply({ error: "ai_failed" }, 502);
+      }
     }
   }
 
