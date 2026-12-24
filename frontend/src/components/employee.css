@@ -170,55 +170,9 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 35% 50%;
-}
-
-/* A still, barely moving until there is a film */
-.aie-portrait > img.is-drifting {
-  transform-origin: 40% 30%;
-  animation: ai-drift 16s ease-in-out infinite alternate;
-}
-
-@keyframes ai-drift {
-  from {
-    transform: scale(1.02);
-  }
-  to {
-    transform: scale(1.1) translateY(-0.6%);
-  }
-}
-
-/* No portrait yet: their work, in the light of the room they'll have */
-.is-room {
-  background: radial-gradient(circle at 50% 36%, #fff9, transparent 62%), linear-gradient(160deg, var(--room, #e9dccb), var(--room-2, #bfa88b));
-}
-
-.is-room.is-hr { --room: #dfe8dc; --room-2: #93a68f; }
-.is-room.is-admissions { --room: #d8edf0; --room-2: #7fb3bd; }
-.is-room.is-academic { --room: #e6dccf; --room-2: #8f8069; }
-.is-room.is-transport { --room: #f2d9c8; --room-2: #bd8a72; }
-.is-room.is-sales { --room: #dfe6ee; --room-2: #8d9db1; }
-
-.aie-portrait > img.is-pic {
-  inset: 17% 0 auto;
-  width: 42%;
-  height: auto;
-  margin: 0 auto;
-  object-fit: contain;
-  filter: drop-shadow(0 18px 20px rgb(12 9 7 / 0.22));
-  transform: none;
-  animation: ai-float 5s ease-in-out infinite alternate;
-}
-
-@keyframes ai-float {
-  to {
-    transform: translateY(-10px) rotate(2deg);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .aie-portrait > img.is-drifting,
-  .aie-portrait > img.is-pic,
   .ais-tag.is-live::before {
     animation: none;
   }
@@ -490,27 +444,18 @@
   overflow-wrap: anywhere;
 }
 
-/* One of the staff without a portrait yet: their work as a picture */
 .aie-face {
-  display: grid;
   flex: none;
-  place-items: center;
+  overflow: hidden;
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: #e9f1fa;
 }
 
 .aie-face img {
-  width: 34px;
-  height: 34px;
-}
-
-.aie-face.is-photo img,
-.aie-meet .aie-face.is-photo img {
+  display: block;
   width: 100%;
   height: 100%;
-  border-radius: 50%;
 }
 
 /* Changing one */
@@ -525,11 +470,6 @@
 .aie-meet .aie-face {
   width: 72px;
   height: 72px;
-}
-
-.aie-meet .aie-face img {
-  width: 46px;
-  height: 46px;
 }
 
 .aie-meet label {

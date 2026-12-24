@@ -9,7 +9,7 @@ own. They get the work ready; a person approves it. Nothing goes out by itself.
 | Accountant | ₹3,000 | Reminders for fees over 15 days late; notes that fees are due within 5 days |
 | HR manager | ₹3,000 | Reminders to staff not checked in (when check-in is on); staff birthday wishes |
 | Admissions officer | ₹3,000 | Enquiries whose follow-up date has come, on WhatsApp; a welcome to new families |
-| Exam coordinator (`academic`) | ₹2,500 | Notes to parents 3 days before exams; class teachers with marks missing, attendance unmarked after 9 am, or no homework set after 1 pm |
+| Academics head (`academic`) | ₹2,500 | Notes to parents 3 days before exams; class teachers with marks missing, attendance unmarked after 9 am, or no homework set after 1 pm |
 | Transport head | ₹2,500 | Drivers, on WhatsApp, when bus papers have ended or end within 30 days; parents of bus children with no stop |
 | Sales & canvassing | ₹2,000 | Enquiries gone quiet or lost, on WhatsApp, every 60 days for a year; asking settled families with nothing overdue to recommend the school, every 120 days |
 
@@ -48,6 +48,6 @@ each is about), and `20261231110000_ai_history.sql`. The words:
 Notifications go through `push-message` (`{ nudge }`, `{ hire }`).
 
 Titles always say "AI", so nobody takes them for a person. The receptionist's
-films are in `frontend/public/concierge/`; the others show a picture of their
-work until they have portraits (docs/ai-staff-portraits.md). Demi still answers
+films are in `frontend/public/concierge/`; the others' are in
+`frontend/public/staff/` (docs/ai-staff-portraits.md). Demi still answers
 questions (docs/demi.md).
