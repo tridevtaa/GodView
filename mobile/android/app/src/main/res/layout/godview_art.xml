@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every home screen widget: its picture (WidgetArt.kt) and, over it, the
+     places that open their own page (WidgetViews.kt). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/art_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Godview"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:id="@+id/halves"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:weightSum="100">
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="36" />
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="64" android:orientation="horizontal">
+            <FrameLayout android:id="@+id/half1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            <FrameLayout android:id="@+id/half2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/rows"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        android:weightSum="100">
+
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="45" />
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="55" android:orientation="vertical" android:weightSum="100">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="38" />
+            <FrameLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16" />
+            <FrameLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16" />
+            <FrameLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="16" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/tall_rows"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:weightSum="100">
+
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="37" />
+        <FrameLayout android:id="@+id/tall1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
+        <FrameLayout android:id="@+id/tall2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
+        <FrameLayout android:id="@+id/tall3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
+        <FrameLayout android:id="@+id/tall4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
+        <FrameLayout android:id="@+id/tall5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
+        <FrameLayout android:id="@+id/tall6" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="8" />
+    </LinearLayout>
+</FrameLayout>

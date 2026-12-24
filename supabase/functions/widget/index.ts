@@ -40,8 +40,12 @@ type Stat = { label: string; value: string; go: string };
 // cards: the other widgets (Fees, Attendance, Today's plan, Messages), each
 // filled in for this person, or a note when it isn't part of their access.
 type Figures = { title: string; ring: number | null; ring_text: string; ring_label: string; stats: Stat[]; cards: Record<string, Card> };
-type Card = { title: string; big: string; big_label: string; ring: number | null; rows: Stat[]; go: string; note: string };
-const card = (title: string, go: string, c: Partial<Card> = {}): Card => ({ title, go, big: "", big_label: "", ring: null, rows: [], note: "", ...c });
+// unit: the word beside the big figure ("updates"); tag: the pill at the top
+// right ("Due 10 Sep"); top and more: the newest thing, and how many others,
+// on a small widget; who: the child, on theirs.
+type Card = { title: string; big: string; big_label: string; ring: number | null; rows: Stat[]; go: string; note: string; unit: string; tag: string; top: string; more: string; who: string };
+const card = (title: string, go: string, c: Partial<Card> = {}): Card => ({ title, go, big: "", big_label: "", ring: null, rows: [], note: "", unit: "", tag: "", top: "", more: "", who: "", ...c });
+const others = (n: number) => (n > 1 ? `+ ${n - 1} more` : "");
 const shortDate = (d: Date | string) => {
   const x = new Date(d);
   return `${x.getUTCDate()} ${months[x.getUTCMonth()]}`;
@@ -165,7 +169,7 @@ async function staff(tx: Tx, schoolId: string, today: string, weekday: number): 
       if (o?.n != null) rows.push({ label: "Overdue", value: plural(num(o.n), "student"), go: "fees" });
     }
     rows.push({ label: "Last 7 days", value: short(pay.reduce((t, r) => t + num(r.amount), 0)), go: "fees" });
-    cards.fees = card("Fees", "fees", { big: rupees(collected), big_label: todays.length ? `collected today · ${plural(todays.length, "payment")}` : "collected today", rows });
+    cards.fees = card("Fees", "fees", { big: rupees(collected), big_label: todays.length ? `collected today · ${plural(todays.length, "payment")}` : "collected today", unit: "Collected today", tag: todays.length ? plural(todays.length, "payment") : "", rows });
   } else {
     cards.fees = card("Fees", "home", { note: "Fees aren’t part of your access." });
   }
@@ -183,6 +187,9 @@ async function staff(tx: Tx, schoolId: string, today: string, weekday: number): 
     cards.plan = card("Today’s periods", "timetable", {
       big: `${periods.length}`,
       big_label: periods.length === 1 ? "period today" : "periods today",
+      unit: periods.length === 1 ? "period" : "periods",
+      top: `${periods[0].subject} · ${classText(periods[0].class, periods[0].section)}`,
+      more: others(periods.length),
       rows: periods.slice(0, 6).map((p) => ({ label: `Period ${p.period_no}`, value: `${p.subject} · ${classText(p.class, p.section)}`, go: "timetable" })),
     });
   } else {
@@ -193,6 +200,9 @@ async function staff(tx: Tx, schoolId: string, today: string, weekday: number): 
     cards.plan = card("Coming up", "calendar", {
       big: `${soon}`,
       big_label: soon === 1 ? "event in the next 7 days" : "events in the next 7 days",
+      unit: "this week",
+      top: events[0]?.title ?? "",
+      more: others(events.length),
       rows: events.map((e) => ({ label: dayOf(new Date(e.starts_on)) <= today ? "Today" : shortDate(e.starts_on), value: e.title, go: "calendar" })),
       note: events.length ? "" : "Nothing on the calendar yet.",
     });
@@ -207,6 +217,9 @@ async function staff(tx: Tx, schoolId: string, today: string, weekday: number): 
     cards.messages = card("Messages", "inbox", {
       big: `${waiting.length}`,
       big_label: waiting.length === 1 ? "parent waiting on a reply" : "parents waiting on a reply",
+      unit: "to reply",
+      top: waiting.length ? names.get(waiting[0].student_id) ?? "A parent" : "",
+      more: others(waiting.length),
       rows: waiting.slice(0, 6).map((t) => ({
         label: names.get(t.student_id) ?? "A parent",
         value: num(t.open_requests) > 0 ? "Request" : `${num(t.unread)} new`,
@@ -222,6 +235,7 @@ async function staff(tx: Tx, schoolId: string, today: string, weekday: number): 
     : card(leads ? "Attendance" : mine.length === 1 ? `${classText(mine[0].class, mine[0].section)} today` : "Your classes today", "attendance", {
       big: marked > 0 ? `${here}/${total}` : "–",
       big_label: marked > 0 ? "present today" : "not marked yet",
+      unit: "present",
       ring: marked > 0 && total > 0 ? here / total : null,
       rows: attRows,
     });
@@ -242,29 +256,45 @@ async function parent(tx: Tx, studentId: string, today: string): Promise<Figures
   const here = days.filter((d) => d.status === "present" || d.status === "late").length;
   const [due] = await tx`select coalesce(sum(balance), 0) as n from public.fee_invoice_balances
     where student_id = ${studentId} and balance > 0 and (due_date is null or due_date <= ${today})`;
-  const open = await tx`select coalesce(nullif(b.label, ''), h.name, 'Fee') as name, b.balance, b.due_date
+  const open = await tx`select coalesce(h.name, nullif(b.label, ''), 'Fee') as name, b.balance, b.due_date
     from public.fee_invoice_balances b left join public.fee_heads h on h.id = b.head_id
-    where b.student_id = ${studentId} and b.balance > 0 order by b.due_date nulls first limit 6`.catch(() => []);
+    where b.student_id = ${studentId} and b.balance > 0 order by b.due_date nulls first`.catch(() => []);
   const exams = await tx`select * from public.child_datesheet(${studentId})`.catch(() => []);
   const next = exams.filter((e) => dayOf(new Date(e.exam_date)) >= today).sort((a, b) => +new Date(a.exam_date) - +new Date(b.exam_date))[0];
-  const stats: Stat[] = [{ label: "Fees due", value: num(due.n) > 0 ? rupees(num(due.n)) : "None", go: "fees" }];
+  const stats: Stat[] = [{ label: "Fees due", value: rupees(num(due.n)), go: "fees" }];
   if (next) {
     const d = new Date(next.exam_date);
     stats.push({ label: "Next exam", value: `${next.subject} · ${d.getUTCDate()} ${months[d.getUTCMonth()]}`, go: "datesheet" });
   }
   const first = `${kid.name}`.trim().split(/\s+/)[0];
   const cards: Record<string, Card> = {};
+  // What makes up the amount due now (or next), by kind of fee: the largest
+  // two and the rest together, so they add up.
+  const dueDay = (d: typeof open[number]) => (d.due_date ? dayOf(new Date(d.due_date)) : "");
+  const dueNow = open.filter((d) => dueDay(d) <= today);
+  const nextDay = open.map(dueDay).find((d) => d > today);
+  const kinds = new Map<string, number>();
+  for (const d of dueNow.length ? dueNow : open.filter((d) => dueDay(d) === nextDay)) {
+    const kind = `${d.name}`.replace(/\s+fees?$/i, "").trim() || "Fee";
+    kinds.set(kind, (kinds.get(kind) ?? 0) + num(d.balance));
+  }
+  const parts = [...kinds].sort((a, b) => b[1] - a[1]);
+  if (parts.length > 3) parts.splice(2, parts.length, ["Other", parts.slice(2).reduce((t, x) => t + x[1], 0)]);
+  const since = dueNow.map(dueDay).find((d) => d);
   cards.fees = card("Fees", "fees", {
-    big: num(due.n) > 0 ? rupees(num(due.n)) : "None",
+    big: num(due.n) > 0 ? rupees(num(due.n)) : "₹0",
     big_label: "due now",
-    // Each fee still open and what's left of it, earliest first.
-    rows: open.map((d) => ({ label: d.name, value: rupees(num(d.balance)), go: "fees" })),
+    unit: "Due now",
+    tag: since ? `Due ${shortDate(since)}` : !dueNow.length && nextDay ? `Next ${shortDate(nextDay)}` : "",
+    rows: parts.map(([label, n]) => ({ label, value: rupees(n), go: "fees" })),
     note: open.length ? "" : "Nothing due. All paid.",
   });
   const n = (st: string) => days.filter((d) => d.status === st).length;
   cards.attendance = card(`${first}’s attendance`, "attendance", {
     big: days.length ? `${here}/${days.length}` : "–",
     big_label: days.length ? "days present this month" : "nothing marked this month",
+    unit: "days",
+    who: kid.name,
     ring: days.length ? here / days.length : null,
     rows: [
       { label: "Absent", value: `${n("absent")}`, go: "attendance" },
@@ -282,11 +312,18 @@ async function parent(tx: Tx, studentId: string, today: string): Promise<Figures
     ? card("Today’s periods", "timetable", {
       big: `${slots.length}`,
       big_label: slots.length === 1 ? "period today" : "periods today",
+      unit: slots.length === 1 ? "period" : "periods",
+      top: `${slots[0].subject}`,
+      more: others(slots.length),
       rows: slots.slice(0, 6).map((p) => ({ label: `Period ${p.period_no}`, value: p.teacher_name ? `${p.subject} · ${p.teacher_name}` : `${p.subject}`, go: "timetable" })),
     })
     : card("Exams", "datesheet", {
       big: `${upcoming.length}`,
       big_label: upcoming.length === 1 ? "exam coming up" : "exams coming up",
+      unit: upcoming.length === 1 ? "exam" : "exams",
+      tag: upcoming.length ? shortDate(upcoming[0].exam_date) : "",
+      top: upcoming.length ? `${upcoming[0].subject}` : "",
+      more: others(upcoming.length),
       rows: upcoming.slice(0, 6).map((e) => ({ label: shortDate(e.exam_date), value: e.subject, go: "datesheet" })),
       note: upcoming.length ? "" : "No exams coming up.",
     });
@@ -297,9 +334,25 @@ async function parent(tx: Tx, studentId: string, today: string): Promise<Figures
     results: ["Results", "results"], datesheet: ["Datesheet", "datesheet"], fees: ["Fees", "fees"],
   };
   const total = unread.reduce((t, u) => t + num(u.unread), 0);
+  // The one to name on a small widget: a notice by its title, else what it is
+  // (never a message's own words: anyone can see a home screen).
+  const has = (section: string) => unread.some((u) => u.section === section);
+  let newest = "";
+  if (has("notices")) {
+    const [notice] = await tx`select n.title from public.notices n join public.students s on s.school_id = n.school_id
+      where s.id = ${studentId} and n.for_parents order by n.created_at desc limit 1`.catch(() => []);
+    newest = notice?.title ?? "New notice";
+  } else if (has("results")) newest = "Results are out";
+  else if (has("datesheet")) newest = "New datesheet";
+  else if (has("inbox")) newest = "Message from school";
+  else if (has("homework")) newest = "New homework";
+  else if (has("fees")) newest = "Fees updated";
   cards.messages = card("What’s new", "inbox", {
     big: `${total}`,
     big_label: "new from school",
+    unit: total === 1 ? "update" : "updates",
+    top: newest,
+    more: others(total),
     rows: unread.map((u) => ({ label: sections[u.section]?.[0] ?? u.section, value: `${num(u.unread)} new`, go: sections[u.section]?.[1] ?? "home" })),
     note: total ? "" : "All caught up.",
   });

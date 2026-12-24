@@ -76,6 +76,4 @@ flutter {
 dependencies {
     // The home screen widget refreshes itself every 15 minutes (GodviewWidget.kt).
     implementation("androidx.work:work-runtime-ktx:2.11.2")
-    // Cuts the school's building out of its hero still for the widgets (Cutout.kt).
-    implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
 }

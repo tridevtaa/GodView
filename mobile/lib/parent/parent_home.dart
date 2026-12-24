@@ -202,7 +202,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
       ringText: '$here/${list.length}', // days present out of days marked
       color: C.brand.toARGB32(),
       stats: [
-        if (fees != null) WidgetStat('Fees due', fees.dueTotal > 0 ? rupees(fees.dueTotal) : 'None', 'fees'),
+        if (fees != null) WidgetStat('Fees due', rupees(fees.dueTotal), 'fees'),
         if (next != null) WidgetStat('Next exam', '${next['subject']} · ${shortDay('${next['exam_date']}', 'd MMM')}', 'datesheet'),
       ],
     );
