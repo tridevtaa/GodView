@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import Logo from "./Logo.jsx";
 import GlassPill from "./GlassPill.jsx";
 import AccountMenu from "./AccountMenu.jsx";
-import GoddessFace from "./GoddessFace.jsx";
+import DemiFace from "./DemiFace.jsx";
 import Icon from "./Icon.jsx";
 import { SCREEN_PIC, SECTION_PIC, picUrl } from "../data/icons.js";
 import { SECTION_LABEL } from "../data/screens.js";
@@ -41,7 +41,7 @@ const useMedia = (query) => {
 // float above the bar.
 // onSettings: School settings (owners and admins), from the account menu.
 // session: the session picker, shown beside the logo.
-// onAsk: opens the assistant (Premium leads), her portrait beside the account.
+// onAsk: opens Demi (Premium), a small face beside the account.
 export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, subNav = true, onSettings, onProfile, session, search, onAsk }) {
   const [more, setMore] = useState(false);
   const wide = useMedia("(min-width: 761px)");
@@ -170,8 +170,8 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
             {/* Messages sit with search */}
             {wide && sections.some(([v]) => v === "requests") && inboxIcon(sections.find(([v]) => v === "requests"))}
             {onAsk && (
-              <button type="button" className="ask-btn" onClick={onAsk} aria-label="Ask Goddess" title="Ask Goddess">
-                <GoddessFace />
+              <button type="button" className="ask-btn" onClick={onAsk} aria-label="Ask Demi" title="Ask Demi">
+                <DemiFace />
               </button>
             )}
             <AccountMenu onSettings={onSettings} onProfile={onProfile} />

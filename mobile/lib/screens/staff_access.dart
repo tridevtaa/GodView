@@ -33,11 +33,11 @@ const _areaName = {
   'attendance': 'Attendance',
   'results': 'Results',
   'notices': 'Notices',
-  'assistant': 'Goddess',
+  'assistant': 'Demi',
 };
 
 // Teachers work inside their own classes: only these areas apply to them.
-const _teacherAreas = ['attendance', 'results', 'students', 'notices'];
+const _teacherAreas = ['attendance', 'results', 'students', 'notices', 'assistant'];
 List<String> areasFor(String role) => role == 'teacher' ? [for (final a in areas) if (_teacherAreas.contains(a)) a] : areas;
 List<(int, String)> _levels(String area) => area == 'assistant' ? const [(0, 'Off'), (2, 'On')] : const [(0, 'Off'), (1, 'View'), (2, 'Edit')];
 

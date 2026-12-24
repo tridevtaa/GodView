@@ -4,8 +4,8 @@ import { haptic } from "./haptics.js";
 // The Play Store app and the app added to the home screen have no pull to
 // refresh of their own (a browser tab does). Pull down at the top of any
 // page and let go past the line: the page reloads and stays where it was
-// (App.jsx keeps the open page across reloads). Home's pull stays Goddess's
-// for those who have her (goddessSwipe.js marks it with .cg-pull).
+// (App.jsx keeps the open page across reloads). Home's pull stays Demi's
+// for those who have Demi (demiSwipe.js marks it with .cg-pull).
 
 const FAR = 76; // px of pull (after the drag) that reloads
 const START = 8; // px before a pull counts

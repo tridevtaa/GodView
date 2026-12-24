@@ -4,26 +4,26 @@ import { LogoMark } from "./Logo.jsx";
 import { askConcierge, assistantVoice } from "../data/api.js";
 import ReportCard, { cardLine, reportFacts, useReports } from "./ConciergeCards.jsx";
 import { primeVoice, voiceAudio } from "./voicePlayer.js";
-import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
+import { ClipStage, DEMI, useClips } from "./GoddessStage.jsx";
 import { Bars, SpokenWords, readTime, useGlide } from "./GoddessTalk.jsx";
 
 export { preloadConcierge } from "./GoddessStage.jsx";
 import "./concierge.css";
+import "./demi.css";
 
-// godview.in/avatar: the assistant as a page. A person sits in a room on
-// the left; the right side takes a question (typed or spoken), Claude
-// answers aloud and can open a page, a student or a form, which closes
-// this page and goes there. Chips at the bottom go straight to a page.
+// godview.in/avatar: Demi, the assistant, as a page (and over the parents'
+// app). Demi stands on the left; the right side takes a question (typed or
+// spoken), the answer is said aloud and can open a page, a student or a
+// form, which closes this page and goes there.
 //
-// The person is a set of short pre-made clips (see docs/avatar-clips.md),
-// listed in /concierge/clips.json. Each clip starts and ends on the same
-// still, so any clip can follow any other. Until the clips exist the page
-// shows the still (if there is one) or a glowing orb instead.
-// Her voice comes from the voice function (Google, free allowance, cached);
+// Demi is a set of short clips made in Blender (see docs/demi.md), listed in
+// /demi/clips.json. Each clip starts and ends on the same pose, so any clip
+// can follow any other.
+// The voice comes from the voice function (Google, free allowance, cached);
 // when that is off, slow or used up, the device's own voice speaks.
 // Listening uses the browser's speech recognition: nothing per minute.
 
-// Report cards she can show here; chips with these keys open the card.
+// Report cards Demi can show here; chips with these keys open the card.
 const CARDS = [
   ["fees", "Fee report"],
   ["attendance", "Attendance today"],
@@ -43,21 +43,21 @@ const ICONS = {
   notices: "notice",
 };
 const ERRORS = {
-  premium: "The assistant is part of the Premium plan.",
-  not_allowed: "The assistant is for owners, admins and the principal.",
+  premium: "I come with the Premium plan.",
+  not_allowed: "I’m switched off for you here. The school owner can turn me on.",
   busy: "Lots of questions right now. Try again in a minute.",
   too_fast: "Let's pause for a moment. Try again in a few minutes.",
   daily_limit: "That's all the questions for today. Ask me again tomorrow.",
   ai_failed: "Something went wrong there. Try asking again.",
 };
 // How long before this page gives way to the one asked for: with the
-// gesture clip, long enough for her hand to open toward it (out 1.5 to 4s).
+// gesture clip, long enough for Demi to turn and point to it (out 1.5 to 4s).
 const LEAVE_MS = 2500;
 const LEAVE_PLAIN_MS = 600;
 
 // After a failed fetch, the device voice for this long before trying again.
 const CLOUD_RETRY_MS = 10 * 60 * 1000;
-// Longest wait for her voice before the device voice takes over.
+// Longest wait for Demi's voice before the device voice takes over.
 const CLOUD_WAIT_MS = 6000;
 let cloudOffUntil = 0;
 
@@ -78,7 +78,7 @@ function pickVoice() {
   const en = (window.speechSynthesis?.getVoices?.() ?? []).filter((v) => /^en/i.test(v.lang));
   if (!en.length) return null; // list not loaded yet; try again next call
   let found = null;
-  for (const re of [/Veena|Neerja|Isha/i, /Google UK English Female/i, /Samantha|Serena|Karen|Moira|Aria|Jenny|Libby|Sonia/i, /female/i]) {
+  for (const re of [/Neerja|Isha|Veena/i, /Google UK English Female/i, /Samantha|Serena|Karen|Moira|Aria|Jenny|Libby|Sonia/i, /female/i]) {
     found = en.find((x) => re.test(x.name));
     if (found) break;
   }
@@ -113,19 +113,21 @@ function findStudents(all, name) {
 // sessionId: for the report cards; seesFees: may this person see the fee card.
 // dormant: being pulled down, not open yet: silent until it is.
 // pulled: came down with the finger, so no fade in.
-export default function Concierge({ school, sessionId, seesFees, name, students, facts, page, pages, forms, chips, onAct, onClose, dormant = false, pulled = false }) {
-  const manifest = useClips();
+// asks: questions to tap (teachers, the office, parents). child: a parent's
+// open child { id, name }; the server answers about their own children only.
+export default function Concierge({ school, sessionId = null, seesFees = false, name = "", students = [], facts = {}, page, pages, forms = [], chips = [], asks = [], child = null, onAct, onClose, dormant = false, pulled = false }) {
+  const manifest = useClips(DEMI);
   const clips = manifest?.clips && Object.values(manifest.clips).some((l) => l?.length) ? manifest.clips : null;
-  const poster = manifest?.poster ? BASE + manifest.poster : null;
+  const poster = manifest?.poster ? DEMI + manifest.poster : null;
   const reports = useReports(sessionId, seesFees);
   const cards = CARDS.filter(([k]) => reports[k]);
 
   const [phase, setPhase] = useState("idle"); // idle | listen | think | talk
   const [shot, setShot] = useState(null); // greet | gesture | nod, while it plays
-  const [mood, setMood] = useState(""); // how she says it: pleased | concerned | sorry | show
+  const [mood, setMood] = useState(""); // how it is said: pleased | concerned | sorry | show
   const [card, setCard] = useState(null); // fees | attendance
   const [draft, setDraft] = useState("");
-  const [asked, setAsked] = useState(""); // the question she's answering
+  const [asked, setAsked] = useState(""); // the question being answered
   const [reply, setReply] = useState("");
   const [choices, setChoices] = useState([]);
   const [error, setError] = useState("");
@@ -152,12 +154,15 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
   const greeted = useRef(false);
   const speakSeq = useRef(0);
   const first = String(name ?? "").split(" ")[0];
-  // Typing counts as listening: the person leans in. The gesture always
+  const kid = String(child?.name ?? "").split(" ")[0];
+  const hello = child ? `Hi! Shall we see how ${kid} is doing?` : `Hi${first ? ` ${first}` : ""}! What shall we look up?`;
+  const hi = child ? `Hi! I'm Demi. Shall we see how ${kid} is doing?` : `${greeting()}${first ? `, ${first}` : ""}! I'm Demi. What shall we look up?`;
+  // Typing counts as listening: Demi leans in. The gesture always
   // plays out; the greeting gives way as soon as someone types or speaks;
   // the nod (question heard) as soon as the answer is ready.
   const busyNow = phase !== "idle" || Boolean(draft.trim());
   const talk = mood ? `talk-${mood}` : "talk";
-  // under: what she does with no one-off clip playing.
+  // under: what Demi does with no one-off clip playing.
   const under = busyNow ? (phase === "idle" ? "listen" : phase === "talk" ? talk : phase) : "idle";
   const want = shot === "gesture" ? shot : shot === "nod" && phase === "think" ? shot : busyNow || shot === "nod" ? under : shot ?? "idle";
   const wantBase = want.split("-")[0];
@@ -165,7 +170,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
     if ((shot === "greet" && busyNow) || (shot === "nod" && phase !== "think")) setShot(null);
   }, [shot, busyNow, phase]);
 
-  // Stops whatever she is saying, in either voice.
+  // Stops whatever is being said, in either voice.
   const hush = useCallback(() => {
     speakSeq.current++;
     clearTimeout(talkTimer.current);
@@ -173,8 +178,8 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
     voiceAudio()?.pause();
   }, []);
 
-  // how: pleased | concerned | sorry, for the tone of her voice.
-  // overClip: a clip that already shows her speaking (the greeting) plays;
+  // how: pleased | concerned | sorry, for the tone of voice.
+  // overClip: a clip that already shows Demi speaking (the greeting) plays;
   // keep it rather than switching to thinking and talking.
   const speak = useCallback(
     (text, how = "", { overClip = false, onStart } = {}) => {
@@ -209,6 +214,9 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
         if (n !== speakSeq.current) return;
         if (!synth) return setPhase((p) => (p === "think" ? "idle" : p));
         const u = new SpeechSynthesisUtterance(text);
+        // Younger and brighter than the device's own reading voice.
+        u.pitch = 1.3;
+        u.rate = 1.06;
         const v = pickVoice();
         if (v) {
           u.voice = v;
@@ -221,7 +229,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
       };
       if (Date.now() < cloudOffUntil) return device();
 
-      // Her own voice: she thinks for the moment it takes to arrive.
+      // Demi's own voice: thinks for the moment it takes to arrive.
       if (!overClip) setPhase("think");
       let gaveUp = false;
       const slow = setTimeout(() => {
@@ -253,10 +261,10 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
     [voiceOn, hush, school.id]
   );
 
-  // Leaves for the page/student the action points to: once her voice has
-  // actually started (not just after a guessed delay — the cloud voice is a
+  // Leaves for the page/student the action points to: once the voice has
+  // actually started (not just after a guessed delay: the cloud voice is a
   // network call and can take a couple of seconds), wait the usual gesture
-  // timing, then go. If her voice never starts at all (muted, or both the
+  // timing, then go. If the voice never starts at all (muted, or both the
   // cloud and device voice failed), leave anyway rather than get stuck.
   const go = useCallback(
     (action) => {
@@ -286,7 +294,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
       setChoices([]);
       setMood(how);
       if (action?.type === "card") {
-        // She turns toward the card as it opens.
+        // Demi points to the card as it opens.
         if (reports[action.target]) {
           setCard(action.target);
           setMood("show");
@@ -338,7 +346,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
     hush();
     setDraft("");
     setChosen(null);
-    // A new question: the report open from before goes (she opens it again
+    // A new question: the report open from before goes (Demi opens it again
     // if the answer needs it).
     setCard(null);
     setAsked(q);
@@ -358,9 +366,10 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
         forms,
         cards,
         card,
+        ...(child ? { student_id: child.id } : {}),
       });
       history.current = [...history.current, { role: "user", text: q }, { role: "assistant", text: res.say }].slice(-8);
-      respond(res.say, res.action, res.mood && res.mood !== "neutral" ? res.mood : "");
+      respond(res.say, res.student_id ? { ...res.action, child: res.student_id } : res.action, res.mood && res.mood !== "neutral" ? res.mood : "");
     } catch (e) {
       const msg = ERRORS[e.code] ?? ERRORS.ai_failed;
       setError(msg);
@@ -370,7 +379,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
       busy.current = false;
     }
   };
-  // The cross: back to the greeting and the cards. A page she was about to
+  // The cross: back to the greeting and the cards. A page Demi was about to
   // open stays shut.
   function closeReply() {
     markCards();
@@ -426,7 +435,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
       stopAfter(e.results[e.results.length - 1].isFinal ? 1500 : 3000);
     };
     r.onerror = (e) => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") setError("Allow the microphone to talk to GodView.");
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") setError("Allow the microphone to talk to Demi.");
     };
     r.onend = () => {
       clearTimeout(quiet);
@@ -478,7 +487,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
     // really is still locked.
     const t = setTimeout(() => {
       greeted.current = true;
-      speak(`${greeting()}${first ? `, ${first}` : ""}. I'm Goddess. How can I help?`, "pleased", { overClip: clip });
+      speak(hi, "pleased", { overClip: clip });
     }, 500);
     return () => clearTimeout(t);
   }, [Boolean(clips), dormant]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -502,15 +511,15 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
     };
   }, [onClose, hush]);
 
-  // Two kinds of shortcut: reports she shows here (glass cards), and pages
-  // she opens (smaller pills, folded away while she answers).
+  // Two kinds of shortcut: reports Demi shows here (glass cards), and pages
+  // Demi opens (smaller pills, folded away during an answer).
   const reportChips = chips.filter(([k]) => CARDS.some(([c]) => c === k));
   const pageChips = chips.filter(([k]) => !CARDS.some(([c]) => c === k));
   const chosenPage = pageChips.find(([k]) => k === chosen);
   const say = reply;
-  const hello = `${greeting()}${first ? `, ${first}` : ""}. How can I help?`;
+
   // Open: answering. The greeting folds away and the cards tuck in behind
-  // the one tapped (or her answer's question, when typed or spoken).
+  // the one tapped (or the answer's question, when typed or spoken).
   const open = Boolean(asked || reply || error || card || choices.length);
   const stacked = open && Boolean(asked || chosen);
   // On top: a typed question or a page asked for, else the report chosen.
@@ -521,15 +530,15 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
 
   return (
     <div
-      className={`cg${clips ? " has-clips" : poster ? " has-still" : ""}${card ? " has-card" : ""}${dormant ? " is-dormant" : ""}${pulled ? " is-pulled" : ""}`}
+      className={`cg cg-demi${clips ? " has-clips" : poster ? " has-still" : ""}${card ? " has-card" : ""}${pageChips.length ? "" : " no-pages"}${dormant ? " is-dormant" : ""}${pulled ? " is-pulled" : ""}`}
       // Phones only play sound a tap started: opened from a link, the
-      // first tap here unlocks her voice (opening from the app already did).
+      // first tap here unlocks the voice (opening from the app already did).
       onPointerDownCapture={primeVoice}
     >
       {/* The still also sits under the clips, so the room shows while they load. */}
       {poster && <img className="cg-still" src={poster} alt="" style={manifest.focus ? { objectPosition: manifest.focus } : undefined} />}
       {clips ? (
-        <ClipStage clips={clips} focus={manifest.focus} want={want} after={under} onShotEnd={() => setShot(null)} />
+        <ClipStage base={DEMI} clips={clips} focus={manifest.focus} want={want} after={under} onShotEnd={() => setShot(null)} />
       ) : (
         !poster && <div className={`cg-orb is-${wantBase}`} aria-hidden="true" />
       )}
@@ -557,7 +566,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
           </div>
         </div>
 
-        {/* Reports she shows right here: glass cards, under the question box.
+        {/* Reports Demi shows right here: glass cards, under the question box.
             Tapped, the other tucks in behind it; a typed question (or a page
             asked for) takes the top and the reports shrink into the cross. */}
         {(reportChips.length > 0 || stacked) && (
@@ -606,7 +615,18 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
           </div>
         )}
 
-        {/* Her answer, as plain words over the room. */}
+        {/* Questions to tap, for those without report cards. */}
+        {!open && reportChips.length === 0 && asks.length > 0 && (
+          <div className="cv-links dm-asks" style={{ "--base": "0.1s", order: 2 }} role="group" aria-label="Things to ask">
+            {asks.map((q, i) => (
+              <button key={q} type="button" className="cv-link" style={{ "--i": i * 0.3 }} onClick={() => ask(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* The answer, in plain words. */}
         {open && (say || error || card) && (
           <div className="cv-reply" style={{ "--base": base, order: 3 }}>
             {say && (
@@ -674,7 +694,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
             ask(draft);
           }}
         >
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask Goddess anything" aria-label="Ask Goddess" enterKeyHint="send" autoComplete="off" />
+          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Ask Demi anything" aria-label="Ask Demi" enterKeyHint="send" autoComplete="off" />
           {draft.trim() && phase !== "listen" ? (
             <button type="submit" className="cg-icon" aria-label="Send" title="Send" disabled={phase === "think"}>
               <Icon name="send" size={20} />
@@ -687,7 +707,7 @@ export default function Concierge({ school, sessionId, seesFees, name, students,
         </form>
       </section>
 
-      {/* Pages she opens: along the bottom, out of the way while she answers. */}
+      {/* Pages Demi opens: along the bottom, out of the way during an answer. */}
       {pageChips.length > 0 && (
         <nav className={`cg-chips cv-pages${open ? " is-hidden" : ""}`} aria-label="Open a page" aria-hidden={open || undefined}>
           {pageChips.map(([key, label]) => (

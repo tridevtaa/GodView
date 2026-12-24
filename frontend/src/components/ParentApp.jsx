@@ -1,5 +1,5 @@
 import Empty from "./Empty.jsx";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useDismiss } from "./useDismiss.js";
 import {
   createParentRequest,
@@ -63,6 +63,11 @@ import ParentProfile from "./ParentProfile.jsx";
 import { followSchoolAccent } from "../data/accent.js";
 import { localDay, today } from "../data/dates.js";
 import { UpiPay } from "./UpiPay.jsx";
+import DemiFace from "./DemiFace.jsx";
+import { primeVoice } from "./voicePlayer.js";
+import { demiAsks } from "../data/demiAsks.js";
+
+const Demi = lazy(() => import("./Concierge.jsx"));
 
 const TABS = [
   ["home", "Home", "home"],
@@ -72,6 +77,8 @@ const TABS = [
   ["datesheet", "Datesheet", "exam"],
   ["inbox", "Messages", "plane"],
 ];
+// What Demi can open for a parent (as PARENT_PAGES in the concierge function).
+const DEMI_PAGES = [...TABS.map(([k, l]) => [k, l]), ["attendance", "Attendance"], ["notices", "Notices"], ["calendar", "Calendar"]];
 // Local date (India), not UTC: before 5:30 am UTC is still yesterday.
 const dateText = (d, opts = { day: "numeric", month: "short", year: "numeric" }) =>
   d ? new Date(d).toLocaleDateString("en-IN", opts) : "";
@@ -112,6 +119,9 @@ export default function ParentApp({ phone }) {
     document.documentElement.classList.remove("bars-compact");
   }, [tab, childId]);
   const [pwOpen, setPwOpen] = useState(false);
+  // Demi, over the page (Premium schools): about this parent's own children.
+  const [asking, setAsking] = useState(false);
+  const closeDemi = useBackToClose(asking, useCallback(() => setAsking(false), []));
   // First sign-in (on the school's one-time login code): choose a
   // password before anything else. null while checking.
   const [mustSetPw, setMustSetPw] = useState(null);
@@ -254,10 +264,43 @@ export default function ParentApp({ phone }) {
               <span className="pa-school-name">{school.short_name || school.name}</span>
             )}
           </span>
-          <ParentMenu onPreferences={() => setTab("preferences")} phone={phone} onPassword={() => setPwOpen(true)} onProfile={() => setTab("profile")} />
+          <span className="topbar-right">
+            {child?.school?.plan === "premium" && (
+              <button
+                type="button"
+                className="ask-btn"
+                aria-label="Ask Demi"
+                title="Ask Demi"
+                onClick={() => {
+                  primeVoice(); // this tap lets phones play the hello
+                  setAsking(true);
+                }}
+              >
+                <DemiFace />
+              </button>
+            )}
+            <ParentMenu onPreferences={() => setTab("preferences")} phone={phone} onPassword={() => setPwOpen(true)} onProfile={() => setTab("profile")} />
+          </span>
         </div>
       </header>
 
+      {asking && child && (
+        <Suspense fallback={null}>
+          <Demi
+            school={child.school}
+            child={child}
+            page={tab}
+            pages={DEMI_PAGES}
+            asks={demiAsks("parent")}
+            onClose={closeDemi}
+            onAct={({ target, child: id }) => {
+              setAsking(false);
+              if (id && children.some((c) => c.id === id)) setChildId(id);
+              setTab(target);
+            }}
+          />
+        </Suspense>
+      )}
       <InstallPrompt />
       <UpdatePrompt />
       <main className="pa-main">

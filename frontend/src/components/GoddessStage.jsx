@@ -1,38 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// Goddess herself: the clips in /concierge/clips.json and the player that
-// cuts between them. Shared by the assistant (Concierge.jsx) and the
-// landing page's hero, so she looks and moves the same in both.
+// The clips listed in a folder's clips.json and the player that cuts between
+// them: Demi's (/demi/) in the assistant, and Goddess's (/concierge/) in the
+// landing page's hero.
 
 export const BASE = "/concierge/";
+export const DEMI = "/demi/";
 // Clips that play once, then hand back to the state underneath.
 export const SHOTS = ["greet", "gesture", "nod"];
 
 // Kept once fetched, so a page that comes down with the finger has her ready.
-let manifestLoad = null;
-const loadManifest = () =>
-  (manifestLoad ??= fetch(`${BASE}clips.json`, { cache: "no-cache" })
+const manifests = {};
+const loadManifest = (base) =>
+  (manifests[base] ??= fetch(`${base}clips.json`, { cache: "no-cache" })
     // Unknown paths come back as the app's page, so a bad answer just means none yet.
     .then((r) => (r.ok ? r.json() : null))
     .then((j) => (j && typeof j === "object" ? j : null))
     .catch(() => null));
 
-// Before the first pull: the list of clips and her still.
+// Before the first pull: the list of clips and the still.
 export function preloadConcierge() {
-  return loadManifest().then((m) => {
-    if (m?.poster) new Image().src = BASE + m.poster;
+  return loadManifest(DEMI).then((m) => {
+    if (m?.poster) new Image().src = DEMI + m.poster;
   });
 }
 
-export function useClips() {
+export function useClips(base = BASE) {
   const [m, setM] = useState(null);
   useEffect(() => {
     let live = true;
-    loadManifest().then((j) => live && j && setM(j));
+    loadManifest(base).then((j) => live && j && setM(j));
     return () => {
       live = false;
     };
-  }, []);
+  }, [base]);
   return m;
 }
 
@@ -43,7 +44,7 @@ export function useClips() {
 // mid-clip (she starts talking), the new clip fades in over the old.
 // Looping states pick a fresh variant each time.
 // after: the state to go to when a one-off clip (greet, nod) is over.
-export function ClipStage({ clips, focus, want, after, onShotEnd }) {
+export function ClipStage({ base: from = BASE, clips, focus, want, after, onShotEnd }) {
   const els = useRef([null, null]);
   const cur = useRef({ i: 0, src: "", state: "" });
   const queued = useRef(null); // { i, src, state }: waiting in the hidden video
@@ -90,7 +91,7 @@ export function ClipStage({ clips, focus, want, after, onShotEnd }) {
           const nsrc = pick(st);
           const v = els.current[1 - i];
           if (!nsrc || !v) return;
-          v.src = BASE + nsrc;
+          v.src = from + nsrc;
           v.load();
           queued.current = { i: 1 - i, src: nsrc, state: st };
         },
@@ -110,7 +111,7 @@ export function ClipStage({ clips, focus, want, after, onShotEnd }) {
       const { i, src } = q && q.state === state ? q : { i: 1 - cur.current.i, src: pick(state) };
       const v = els.current[i];
       if (!src || !v) return;
-      if (!(q && q.state === state)) v.src = BASE + src;
+      if (!(q && q.state === state)) v.src = from + src;
       v.play()
         .then(() => n === seq.current && show(i, src, state, false, n))
         .catch(() => {});

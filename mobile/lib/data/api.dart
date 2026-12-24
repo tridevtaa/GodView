@@ -242,9 +242,10 @@ Future<void> addPhotoLinks(List<Student> people) async {
 const areas = ['fees', 'admissions', 'certificates', 'transport', 'staff', 'students', 'attendance', 'results', 'notices', 'assistant'];
 
 int defaultLevel(String role, String area) {
-  if (role == 'owner' || role == 'admin') return 2;
+  // Demi is for everyone (at Premium schools), until the owner says otherwise.
+  if (role == 'owner' || role == 'admin' || area == 'assistant') return 2;
   const byRole = {
-    'principal': {'notices': 2, 'assistant': 2, 'admissions': 1, 'staff': 1, 'students': 1, 'attendance': 1, 'results': 1},
+    'principal': {'notices': 2, 'admissions': 1, 'staff': 1, 'students': 1, 'attendance': 1, 'results': 1},
     'accountant': {'fees': 2, 'transport': 1, 'students': 1, 'notices': 1},
     'academic_head': {'results': 1, 'notices': 1},
     'receptionist': {'admissions': 2, 'certificates': 2, 'students': 2, 'transport': 1, 'notices': 1},

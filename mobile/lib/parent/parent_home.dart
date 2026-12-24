@@ -444,6 +444,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
       onRefresh: () async {
         await Future.wait([_load(), st.loadUnread(), loadLayout()]);
       },
+      demi: child.school['plan'] == 'premium' ? () => ParentShell.askDemi(context) : null,
       account: AccountBubble(onTap: () => showParentAccount(context, st)),
       alerts: _alerts(st, next, today),
       card: _ChildCard(child: child, st: st, dues: dues, feesFailed: feesFailed, failed: failed, homework: homework, days: days),

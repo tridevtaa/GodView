@@ -30,7 +30,7 @@ class Shell extends StatefulWidget {
   static void goTo(BuildContext context, String tab, [String? view]) => context.findAncestorStateOfType<_ShellState>()?.go(tab, view);
 
   // Where to open a page so the bars stay: the tabs' own navigator.
-  // What a pull past Home's left edge opens (Goddess, for owners and admins).
+  // What a pull past Home's left edge opens (Demi, at Premium schools).
   static void setLeftEdge(BuildContext context, VoidCallback? f) {
     final shell = context.findAncestorStateOfType<_ShellState>();
     if (shell != null) shell.leftEdge = f;
@@ -77,7 +77,7 @@ class _ShellState extends State<Shell> {
     if (i >= 0 && _pages.hasClients && _pages.page?.round() != i) _pages.jumpToPage(i);
   }
 
-  // Past Home's left edge: Goddess, once per pull.
+  // Past Home's left edge: Demi, once per pull.
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0 || n.metrics.axis != Axis.horizontal) return false;
     if (n is ScrollStartNotification) {

@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import { primeVoice } from "../components/voicePlayer.js";
 import { haptic } from "./haptics.js";
 
-// Phones: Goddess sits above Home. Pull down at the top of Home and her page
-// comes down with the finger; push up on her page and Home shows underneath.
+// Phones: Demi sits above Home. Pull down at the top of Home and Demi's page
+// comes down with the finger; push up on it and Home shows underneath.
 // Far enough, or a quick flick, finishes the move; otherwise it slides back.
 // Positions are written straight to the page each frame, not through React,
 // so the move stays on the graphics card and keeps up with the finger.
@@ -32,11 +32,11 @@ function scrollsItself(el, down) {
   return false;
 }
 
-// enabled: this person has the assistant. atHome: Home is showing. open: her
-// page is open. onPeek(true/false): show or drop her page while it's pulled.
+// enabled: this person has the assistant. atHome: Home is showing. open: Demi's
+// page is open. onPeek(true/false): show or drop it while it's pulled.
 // onOpen: pulled all the way down. onLeaveStart: Home must be underneath now.
 // onLeave: pushed all the way up.
-export function useGoddessSwipe({ enabled, atHome, open, onPeek, onOpen, onLeaveStart, onLeave }) {
+export function useDemiSwipe({ enabled, atHome, open, onPeek, onOpen, onLeaveStart, onLeave }) {
   const live = useRef(null);
   live.current = { enabled, atHome, open, onPeek, onOpen, onLeaveStart, onLeave };
 
@@ -57,7 +57,7 @@ export function useGoddessSwipe({ enabled, atHome, open, onPeek, onOpen, onLeave
       if (!g?.dragging) return;
       const el = document.querySelector(".cg");
       if (!el) {
-        // Her page is still coming: its first frame is off screen
+        // The page is still coming: its first frame is off screen
         frame = requestAnimationFrame(paint);
         return;
       }

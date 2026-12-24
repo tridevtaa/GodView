@@ -1760,7 +1760,7 @@ export async function parentFamily() {
       .order("name")
   );
   const schoolIds = [...new Set(kids.map((k) => k.school_id))];
-  const fields = "id, name, short_name, logo_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng";
+  const fields = "id, name, short_name, plan, logo_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email, website, office_hours, lat, lng";
   let schools = [];
   if (schoolIds.length) {
     const read = (columns) => supabase.from("schools").select(columns).in("id", schoolIds);
@@ -2277,18 +2277,19 @@ export async function runInsight(schoolId, section = "fees") {
 
 // ------------------------------------------------------- the assistant ---
 
-// One question to the assistant (Premium; owners, admins, the principal).
-// The assistant's voice: one line as an MP3 (Blob), said in a mood
+// One question to Demi, the assistant (Premium; staff and parents).
+// Demi's voice: one line as an MP3 (Blob), said in a mood
 // (pleased | concerned | sorry). Throws when the voice is off or the
 // month's free allowance is used up; the caller uses the device voice.
 export async function assistantVoice(schoolId, text, mood = "") {
-  const { data, error } = await supabase.functions.invoke("voice", { body: { school_id: schoolId, text, mood } });
+  const { data, error } = await supabase.functions.invoke("voice", { body: { school_id: schoolId, text, mood, voice: "demi" } });
   if (error || !(data instanceof Blob) || !data.size) throw error || new Error("voice");
   return data;
 }
 
-// body: { message, history, page, facts, name, pages, forms, cards, card }.
-// Returns { say, mood, action: { type, target } }. Throws { code } like runInsight.
+// body: { message, history, page, facts, name, pages, forms, cards, card },
+// and student_id from a parent: the child they have open. Returns { say, mood,
+// action: { type, target } }, with student_id: the child the answer is about. Throws { code } like runInsight.
 export async function askConcierge(schoolId, body) {
   const { data, error } = await supabase.functions.invoke("concierge", { body: { school_id: schoolId, ...body } });
   if (error) {

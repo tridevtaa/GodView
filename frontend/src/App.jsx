@@ -32,7 +32,8 @@ import UpdatePrompt from "./components/UpdatePrompt.jsx";
 import { useSwipeTabs } from "./pwa/swipeTabs.js";
 import { usePageHistory } from "./pwa/pageHistory.js";
 import { usePullRefresh } from "./pwa/pullRefresh.js";
-import { useGoddessSwipe } from "./pwa/goddessSwipe.js";
+import { useDemiSwipe } from "./pwa/demiSwipe.js";
+import { demiAsks } from "./data/demiAsks.js";
 import { PermsContext, useMyPermissions } from "./data/permissions.js";
 import { SCREEN_AT, SECTION_OF, listScreens } from "./data/screens.js";
 import { NEEDS } from "./data/needs.js";
@@ -137,7 +138,7 @@ export default function App() {
   const [openTab, setOpenTab] = useState("details");
   // The assistant, full screen at /avatar.
   const [asking, setAsking] = useState(false);
-  // Goddess being pulled down over Home on a phone, and came that way
+  // Demi being pulled down over Home on a phone, and came that way
   const [askPeek, setAskPeek] = useState(false);
   const [askPulled, setAskPulled] = useState(false);
   const [pickedGrades, setPickedGrades] = useState([]); // picked grades; none means all
@@ -198,8 +199,10 @@ export default function App() {
   // fee structure stay on computers. Parents and teachers keep everything.
   const wideScreen = useWide();
   const computerOnly = isAdmin && !wideScreen;
-  // The assistant is Premium, for the people who see the whole school.
-  const canAsk = leads && perms.assistant >= 1 && school.plan === "premium";
+  // Demi, the assistant: Premium, for everyone the owner has it on for. The
+  // server reads the facts for anyone but owners, admins and the principal.
+  const canAsk = perms.assistant >= 1 && school.plan === "premium";
+  const demiLeads = isAdmin || isPrincipal;
   const [pendingCount, setPendingCount] = useState(0);
   // Owners: admins' fee structure changes waiting for approval
   const [structureCount, setStructureCount] = useState(0);
@@ -885,7 +888,7 @@ export default function App() {
     switchMode(target);
   };
   const onAskAct = useCallback((a) => askAct.current(a), []);
-  useGoddessSwipe({
+  useDemiSwipe({
     enabled: canAsk,
     atHome: mode === "home" && openId === null,
     open: asking,
@@ -901,7 +904,7 @@ export default function App() {
     onLeaveStart: () => mode !== "home" && switchMode("home"),
     onLeave: () => onAskAct({ type: "go", target: "home" }),
   });
-  // Ready for the first pull: her code, the list of clips and her still.
+  // Ready for the first pull: the code, the list of clips and the still.
   useEffect(() => {
     if (!canAsk || !window.matchMedia("(max-width: 760px)").matches) return;
     const t = setTimeout(() => loadConcierge().then((m) => m.preloadConcierge()).catch(() => {}), 2000);
@@ -1016,7 +1019,7 @@ export default function App() {
     .filter(Boolean);
   // Figures the app already shows this person, for answers without a lookup.
   const askFacts = useMemo(() => {
-    if (!asking) return {};
+    if (!asking || !demiLeads) return {};
     const f = { session: currentSession?.name ?? "", students: searchStudents.filter((p) => p.status !== "inactive").length };
     if (seesFees) {
       const owing = searchStudents.filter((p) => Number(p.fee_due) > 0);
@@ -1520,15 +1523,16 @@ export default function App() {
             dormant={!asking}
             pulled={askPulled}
             school={school}
-            sessionId={currentSession?.id}
-            seesFees={seesFees}
+            sessionId={demiLeads ? currentSession?.id : null}
+            seesFees={demiLeads && seesFees}
             name={user.displayName}
             students={searchStudents}
             facts={askFacts}
             page={mode}
             pages={askPages}
             forms={plusActions.map(([k, l]) => [k, l])}
-            chips={askChips}
+            chips={demiLeads ? askChips : []}
+            asks={demiAsks(role)}
             onAct={onAskAct}
             onClose={closeAsk}
           />

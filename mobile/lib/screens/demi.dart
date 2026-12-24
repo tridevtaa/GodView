@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -14,24 +12,42 @@ import 'package:video_player/video_player.dart';
 import '../data/api.dart';
 import '../data/app_state.dart';
 import '../data/models.dart';
+import '../theme.dart';
 import '../widgets/hero_home.dart' show greeting;
-import 'goddess_voice.dart';
+import 'demi_voice.dart';
 
-// Goddess, the assistant (as on the web): her clips loop full screen, and
-// she answers what's asked with a line and, sometimes, a page to open.
-// Owners and admins open her with a swipe across Home.
+// Demi, the assistant (as on the web): Demi's clips play at the top, and what
+// is asked gets a line said aloud and, sometimes, a page to open. Premium
+// schools, for everyone the owner has it on for: staff ask what their role
+// shows them, parents ask about their own children (the server sees to it).
+// Opened from the small face on Home or, for staff, a swipe across it.
 
 const _still = bool.fromEnvironment('PREVIEW');
-const _base = 'https://godview.in/concierge/';
+const _base = 'https://godview.in/demi/';
 const _voiceKey = 'godview.voice';
 
-// Fetches all her clips into the cache once, greeting and talking first,
-// so no clip has to download in the moment it's needed.
+const _ink = Color(0xFF17182B);
+const _ink2 = Color(0xFF5B5D72);
+const _floor = Color(0xFFF1EEF6); // what the clips are filmed on
+
+const _clips = {
+  'idle': ['idle-1.mp4', 'idle-2.mp4', 'idle-3.mp4'],
+  'think': ['think.mp4'],
+  'listen': ['listen.mp4'],
+  'talk': ['talk-1.mp4', 'talk-2.mp4', 'talk-3.mp4'],
+  'talk-pleased': ['talk-pleased.mp4'],
+  'talk-concerned': ['talk-concerned.mp4'],
+  'talk-sorry': ['talk-sorry.mp4'],
+  'greet': ['greet.mp4'],
+};
+
+// Fetches the clips into the cache once, greeting and talking first, so none
+// has to download in the moment it's needed.
 bool _warming = false;
 Future<void> _warmClips() async {
   if (_warming) return;
   _warming = true;
-  for (final m in ['greet', 'idle', 'talk', 'think', 'listen']) {
+  for (final m in {'greet', 'idle', 'talk', 'think', 'listen', ..._clips.keys}) {
     for (final n in _clips[m]!) {
       try {
         await DefaultCacheManager().getSingleFile('$_base$n');
@@ -39,41 +55,36 @@ Future<void> _warmClips() async {
     }
   }
 }
-const _clips = {
-  'idle': ['idle-1.mp4', 'idle-2.mp4', 'idle-3.mp4'],
-  'think': ['think.mp4'],
-  'listen': ['listen.mp4'],
-  'talk': ['talk-1.mp4', 'talk-2.mp4', 'talk-3.mp4'],
-  'greet': ['greet.mp4'],
-};
 
 const _errors = {
-  'premium': 'The assistant is part of the Premium plan.',
-  'not_allowed': 'The assistant is for owners, admins and the principal.',
+  'premium': 'I come with the Premium plan.',
+  'not_allowed': 'I’m switched off for you here. The school owner can turn me on.',
   'busy': 'Lots of questions right now. Try again in a minute.',
   'too_fast': 'Let’s pause for a moment. Try again in a few minutes.',
   'daily_limit': 'That’s all the questions for today. Ask me again tomorrow.',
   'ai_failed': 'Something went wrong there. Try asking again.',
 };
 
-// The pages she can open here, with what they're called.
-const _pages = [
+// The pages Demi can open for this person, with what they're called.
+List<(String, String)> demiPages(AppState app) => [
   ('home', 'Home'),
   ('students', 'Students'),
-  ('fees', 'Fees'),
-  ('attendance', 'Attendance'),
-  ('homework', 'Homework'),
-  ('marks', 'Results'),
-  ('requests', 'Messages'),
+  if (app.seesFees) ('fees', 'Fees'),
+  if (app.seesAttendance) ('attendance', 'Attendance'),
+  if (app.classroom) ('homework', 'Homework'),
+  if (app.writesResults) ('marks', 'Results') else if (app.seesResults) ('results', 'Results'),
+  if (app.classroom) ('requests', 'Messages'),
   ('calendar', 'Calendar'),
-  ('notices', 'Notices'),
+  ('timetable', 'Timetable'),
+  ('datesheet', 'Datesheet'),
+  if (app.seesNotices) ('notices', 'Notices'),
 ];
 
 // Asks the concierge function (as the web does). Throws the reply's error
 // code ('premium', 'too_fast', ...) when it says no.
-Future<Map<String, dynamic>> Function(Map<String, Object?> body) askGoddess = _askGoddess;
+Future<Map<String, dynamic>> Function(Map<String, Object?> body) askDemi = _askDemi;
 
-Future<Map<String, dynamic>> _askGoddess(Map<String, Object?> body) async {
+Future<Map<String, dynamic>> _askDemi(Map<String, Object?> body) async {
   try {
     final res = await db.functions.invoke('concierge', body: body);
     return Map<String, dynamic>.from(res.data as Map);
@@ -82,25 +93,38 @@ Future<Map<String, dynamic>> _askGoddess(Map<String, Object?> body) async {
   }
 }
 
-// What she chose to do: a page key, or a student's name.
-typedef GoddessAct = void Function(String type, String target);
+// What Demi chose to do: a page key or a student's name, and for parents the
+// child it is about.
+typedef DemiAct = void Function(String type, String target, String? child);
 
-// Slides in from the side the finger came from.
-Future<void> openGoddess(BuildContext context, AppState app, {required Map<String, Object?> facts, required GoddessAct onAct, bool fromLeft = false}) {
+// Slides in from the side the finger came from, or up from the button.
+// child: a parent's open child (id, name); facts: only for owners, admins and
+// principals (the server reads them for everyone else).
+Future<void> openDemi(
+  BuildContext context, {
+  required String schoolId,
+  required String name,
+  required List<(String, String)> pages,
+  required List<String> asks,
+  required DemiAct onAct,
+  Map<String, Object?> facts = const {},
+  (String, String)? child,
+  bool fromLeft = false,
+}) {
   HapticFeedback.lightImpact();
   return Navigator.of(context, rootNavigator: true).push(PageRouteBuilder(
     transitionDuration: const Duration(milliseconds: 420),
     reverseTransitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (_, _, _) => AppScope(state: app, child: GoddessScreen(facts: facts, onAct: onAct)),
+    pageBuilder: (_, _, _) => DemiScreen(schoolId: schoolId, name: name, pages: pages, asks: asks, facts: facts, child: child, onAct: onAct),
     transitionsBuilder: (_, a, _, child) => SlideTransition(
-      position: Tween(begin: Offset(fromLeft ? -1 : 1, 0), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
+      position: Tween(begin: fromLeft ? const Offset(-1, 0) : const Offset(0, 1), end: Offset.zero).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic)),
       child: child,
     ),
   ));
 }
 
 // What Home already knows, for answers without a lookup (as on the web).
-Map<String, Object?> goddessFacts(AppState app, {List<DbRow>? classesToday}) {
+Map<String, Object?> demiFacts(AppState app, {List<DbRow>? classesToday}) {
   final active = (app.students ?? const <Student>[]).where((s) => s.active).toList();
   final f = <String, Object?>{'session': app.session?.name ?? '', 'students': active.length, 'inbox_waiting': app.inboxCount};
   if (app.seesFees) {
@@ -140,32 +164,45 @@ Map<String, Object?> goddessFacts(AppState app, {List<DbRow>? classesToday}) {
   return f;
 }
 
-class GoddessScreen extends StatefulWidget {
-  const GoddessScreen({super.key, required this.facts, required this.onAct});
+class DemiScreen extends StatefulWidget {
+  const DemiScreen({super.key, required this.schoolId, required this.name, required this.pages, required this.asks, required this.onAct, this.facts = const {}, this.child});
+  final String schoolId, name;
+  final List<(String, String)> pages;
+  final List<String> asks;
   final Map<String, Object?> facts;
-  final GoddessAct onAct;
+  final (String, String)? child;
+  final DemiAct onAct;
 
   @override
-  State<GoddessScreen> createState() => _GoddessScreenState();
+  State<DemiScreen> createState() => _DemiScreenState();
 }
 
-class _GoddessScreenState extends State<GoddessScreen> {
+class _DemiScreenState extends State<DemiScreen> {
   final box = TextEditingController();
   final focus = FocusNode();
   final history = <Map<String, String>>[];
   String mode = 'greet'; // greet, idle, think, talk
   String asked = '', said = '';
-  (String, String)? act; // what she's about to open
+  String mood = ''; // how the answer is said
+  (String, String, String?)? act; // what Demi is about to open
   bool busy = false, sorry = false;
   Timer? leave, hush;
-  final voice = GoddessVoice();
+  final voice = DemiVoice();
   bool voiceOn = !_still;
   final ears = SpeechToText();
   bool earsReady = false, listening = false;
   String heard = '';
 
-  bool hello = false; // her greeting is being said aloud
+  bool hello = false; // the greeting is being said aloud
   double _swipe = 0;
+
+  String get _first {
+    final first = widget.name.split(' ').first;
+    return first.contains('@') ? '' : first;
+  }
+
+  // Shown, and said with a proper hello.
+  String get _hello => widget.child != null ? 'Hi! Shall we see how ${widget.child!.$2.split(' ').first} is doing?' : 'Hi${_first.isEmpty ? '' : ' $_first'}! What shall we look up?';
 
   @override
   void initState() {
@@ -179,15 +216,15 @@ class _GoddessScreenState extends State<GoddessScreen> {
     });
   }
 
-  // Said aloud each time she opens, over the greeting clip (as on the web).
-  // If the clip ends first, she carries on with a talking clip.
+  // Said aloud each time the page opens, over the greeting clip (as on the
+  // web). If the clip ends first, a talking clip carries on.
   Future<void> _greet() async {
     if (!voiceOn || asked.isNotEmpty) return;
-    final app = AppScope.of(context);
-    final first = app.displayName.split(' ').first;
-    final name = first.contains('@') ? '' : first;
     hello = true;
-    await voice.say(app.school.id, '${greeting()}${name.isEmpty ? '' : ', $name'}. I\'m Goddess. How can I help?', 'pleased', onStart: () {
+    final line = widget.child != null
+        ? _hello.replaceFirst('Hi!', 'Hi! I\'m Demi.')
+        : '${greeting()}${_first.isEmpty ? '' : ', $_first'}! I\'m Demi. What shall we look up?';
+    await voice.say(widget.schoolId, line, 'pleased', onStart: () {
       if (mounted && asked.isEmpty && mode == 'idle') setState(() => mode = 'talk');
     });
     hello = false;
@@ -230,10 +267,10 @@ class _GoddessScreenState extends State<GoddessScreen> {
         onError: (e) {
           if (!mounted) return;
           setState(() => listening = false);
-          if (e.errorMsg.contains('permission')) _note('Allow the microphone to talk to Goddess.');
+          if (e.errorMsg.contains('permission')) _note('Allow the microphone to talk to Demi.');
         },
       ).catchError((_) => false);
-      if (!earsReady) return _note('Allow the microphone and speech recognition to talk to Goddess.');
+      if (!earsReady) return _note('Allow the microphone and speech recognition to talk to Demi.');
     }
     heard = '';
     box.clear();
@@ -282,7 +319,6 @@ class _GoddessScreenState extends State<GoddessScreen> {
   Future<void> _ask(String text) async {
     final q = text.trim();
     if (q.isEmpty || busy) return;
-    final app = AppScope.of(context);
     focus.unfocus();
     leave?.cancel();
     voice.stop();
@@ -293,19 +329,21 @@ class _GoddessScreenState extends State<GoddessScreen> {
       said = '';
       act = null;
       sorry = false;
+      mood = '';
       mode = 'think';
     });
     try {
-      final data = await askGoddess({
-        'school_id': app.school.id,
+      final data = await askDemi({
+        'school_id': widget.schoolId,
         'message': q,
         'history': history,
         'page': 'home',
         'facts': widget.facts,
-        'name': app.displayName,
-        'pages': [for (final p in _pages) [p.$1, p.$2]],
+        'name': widget.name,
+        'pages': [for (final p in widget.pages) [p.$1, p.$2]],
         'forms': const [],
         'cards': const [],
+        if (widget.child != null) 'student_id': widget.child!.$1,
       });
       final say = '${data['say'] ?? ''}'.trim();
       final a = data['action'] is Map ? Map<String, dynamic>.from(data['action'] as Map) : const <String, dynamic>{};
@@ -315,7 +353,7 @@ class _GoddessScreenState extends State<GoddessScreen> {
       if (history.length > 8) history.removeRange(0, history.length - 8);
       final type = '${a['type'] ?? 'none'}', target = '${a['target'] ?? ''}';
       final mood = '${data['mood'] ?? ''}';
-      _reply(say, type == 'go' || type == 'student' ? (type, target) : null, mood: mood == 'neutral' ? '' : mood);
+      _reply(say, type == 'go' || type == 'student' ? (type, target, data['student_id'] as String?) : null, mood: mood == 'neutral' ? '' : mood);
     } on String catch (code) {
       _reply(_errors[code] ?? _errors['ai_failed']!, null, sad: true);
     } catch (_) {
@@ -323,13 +361,14 @@ class _GoddessScreenState extends State<GoddessScreen> {
     }
   }
 
-  Future<void> _reply(String say, (String, String)? next, {bool sad = false, String mood = ''}) async {
+  Future<void> _reply(String say, (String, String, String?)? next, {bool sad = false, String mood = ''}) async {
     if (!mounted) return;
     hush?.cancel();
     setState(() {
       busy = false;
       said = say;
       sorry = sad;
+      this.mood = sad ? 'sorry' : mood;
       act = next;
       mode = voiceOn ? 'think' : 'talk';
     });
@@ -339,10 +378,10 @@ class _GoddessScreenState extends State<GoddessScreen> {
       if (next != null) leave = Timer(const Duration(milliseconds: 2500), _go);
       return;
     }
-    // Her voice: she thinks while it comes, talks while it plays, and opens
-    // what she chose once she has said so.
+    // Demi thinks while the voice comes, talks while it plays, and opens the
+    // page once it has been said.
     final asking = asked;
-    await voice.say(AppScope.of(context).school.id, say, sad ? 'sorry' : mood, onStart: () {
+    await voice.say(widget.schoolId, say, sad ? 'sorry' : mood, onStart: () {
       if (mounted && asked == asking) setState(() => mode = 'talk');
     });
     if (!mounted || asked != asking) return;
@@ -354,7 +393,7 @@ class _GoddessScreenState extends State<GoddessScreen> {
     final a = act;
     if (a == null || !mounted) return;
     Navigator.of(context).pop();
-    widget.onAct(a.$1, a.$2);
+    widget.onAct(a.$1, a.$2, a.$3);
   }
 
   void _clear() {
@@ -370,16 +409,17 @@ class _GoddessScreenState extends State<GoddessScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    final first = app.displayName.split(' ').first;
+    final size = MediaQuery.sizeOf(context);
     final top = MediaQuery.paddingOf(context).top;
     final kb = MediaQuery.viewInsetsOf(context).bottom;
     final bottom = math.max(MediaQuery.paddingOf(context).bottom, 12.0);
-    final label = act == null ? null : (act!.$1 == 'student' ? 'Opening ${act!.$2}' : 'Opening ${_pages.where((p) => p.$1 == act!.$2).firstOrNull?.$2 ?? act!.$2}');
+    final label = act == null ? null : (act!.$1 == 'student' ? 'Opening ${act!.$2}' : 'Opening ${widget.pages.where((p) => p.$1 == act!.$2).firstOrNull?.$2 ?? act!.$2}');
+    // Demi steps back while they type.
+    final wide = kb > 0 ? math.min(size.width * 0.8, (size.height - kb) * 0.5) : math.min(size.width * 1.18, size.height * 0.58);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent),
-      // A swipe to the left takes her away, back to Home (she sits to its left).
+      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
+      // A swipe to the left goes back to Home (Demi sits to its left).
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragStart: (_) => _swipe = 0,
@@ -388,43 +428,30 @@ class _GoddessScreenState extends State<GoddessScreen> {
           if ((d.primaryVelocity ?? 0) < -350 || _swipe < -70) Navigator.of(context).maybePop();
         },
         child: Scaffold(
-        backgroundColor: const Color(0xFF0E1020),
+        backgroundColor: _floor,
         resizeToAvoidBottomInset: false,
         body: Stack(children: [
-          Positioned.fill(child: _Stage(mode: mode, onShotEnd: () => setState(() => mode = hello && voice.speaking ? 'talk' : 'idle'))),
-          // Dark at the foot, so the words read over her.
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0, 0.18, 0.5, 1],
-                    colors: [Color(0x66000000), Color(0x00000000), Color(0x00000000), Color(0xE60B0D1C)],
-                  ),
-                ),
-              ),
-            ),
+          // Soft colour below, plain floor behind Demi.
+          const Positioned.fill(child: _Glow(Alignment(1.1, 1.05), Color(0xFFE0D2F3), 0.9)),
+          const Positioned.fill(child: _Glow(Alignment(-1.2, 0.45), Color(0xFFFDE6DA), 0.7)),
+          const Positioned.fill(child: _Glow(Alignment(-1.1, 1.2), Color(0xFFCFEEF0), 0.7)),
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 320),
+            curve: Curves.easeOutCubic,
+            top: top + 40,
+            left: (size.width - wide) / 2,
+            width: wide,
+            height: wide * 0.8,
+            child: _Stage(mode: mode, mood: mood, onShotEnd: () => setState(() => mode = hello && voice.speaking ? 'talk' : 'idle')),
           ),
           Positioned(
             top: top + 6,
-            left: 8,
-            right: 8,
+            left: 14,
+            right: 14,
             child: Row(children: [
-              IconButton(
-                tooltip: 'Close',
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 26),
-              ),
+              _Round(voiceOn ? Icons.volume_up_rounded : Icons.volume_off_rounded, voiceOn ? 'Mute Demi' : 'Turn Demi’s voice on', _toggleVoice),
               const Spacer(),
-              const Text('Goddess', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
-              const Spacer(),
-              IconButton(
-                tooltip: voiceOn ? 'Mute her voice' : 'Turn her voice on',
-                onPressed: _toggleVoice,
-                icon: Icon(voiceOn ? Icons.volume_up_rounded : Icons.volume_off_rounded, color: Colors.white, size: 24),
-              ),
+              _Round(Icons.close_rounded, 'Close', () => Navigator.of(context).pop()),
             ]),
           ),
           AnimatedPositioned(
@@ -439,7 +466,7 @@ class _GoddessScreenState extends State<GoddessScreen> {
                 layoutBuilder: (cur, prev) => Stack(alignment: Alignment.bottomLeft, children: [...prev, ?cur]),
                 transitionBuilder: (c, a) => FadeTransition(opacity: a, child: SlideTransition(position: Tween(begin: const Offset(0, 0.08), end: Offset.zero).animate(a), child: c)),
                 child: asked.isEmpty
-                    ? SizedBox(key: const ValueKey('hello'), width: double.infinity, child: _Hello(name: first.contains('@') ? '' : first, onPick: _ask))
+                    ? SizedBox(key: const ValueKey('hello'), width: double.infinity, child: _Hello(text: _hello, asks: widget.asks, onPick: _ask))
                     : SizedBox(
                         key: ValueKey('a-$asked'),
                         width: double.infinity,
@@ -457,33 +484,48 @@ class _GoddessScreenState extends State<GoddessScreen> {
   }
 }
 
+// A patch of soft colour.
+class _Glow extends StatelessWidget {
+  const _Glow(this.at, this.color, this.radius);
+  final Alignment at;
+  final Color color;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: at, radius: radius, colors: [color, color.withValues(alpha: 0)]))),
+  );
+}
+
+class _Round extends StatelessWidget {
+  const _Round(this.icon, this.tip, this.onTap);
+  final IconData icon;
+  final String tip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _Card(
+    radius: 999,
+    child: IconButton(tooltip: tip, onPressed: onTap, icon: Icon(icon, color: _ink, size: 21)),
+  );
+}
+
 // Before the first question: a hello and a few things to ask.
 class _Hello extends StatelessWidget {
-  const _Hello({required this.name, required this.onPick});
-  final String name;
+  const _Hello({required this.text, required this.asks, required this.onPick});
+  final String text;
+  final List<String> asks;
   final ValueChanged<String> onPick;
 
   @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    final asks = [
-      'How is attendance today?',
-      if (app.seesFees) 'How much fee is due?',
-      if (app.seesFees) 'Who owes the most?',
-      'Which classes aren’t marked yet?',
-      'Any messages waiting?',
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(
-        name.isEmpty ? '${greeting()}.' : '${greeting()}, $name.',
-        style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6, height: 1.15),
-      ),
-      const SizedBox(height: 4),
-      const Text('Ask me anything about your school.', style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 15)),
-      const SizedBox(height: 14),
-      Wrap(spacing: 8, runSpacing: 8, children: [for (final q in asks) _Chip(q, onTap: () => onPick(q))]),
-    ]);
-  }
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 300),
+      child: Text(text, style: const TextStyle(color: _ink, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.6, height: 1.18)),
+    ),
+    const SizedBox(height: 14),
+    Wrap(spacing: 8, runSpacing: 8, children: [for (final q in asks) _Chip(q, onTap: () => onPick(q))]),
+  ]);
 }
 
 class _Chip extends StatelessWidget {
@@ -492,20 +534,20 @@ class _Chip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => _Glass(
+  Widget build(BuildContext context) => _Card(
     radius: 999,
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+        child: Text(text, style: const TextStyle(color: _ink, fontSize: 13.5, fontWeight: FontWeight.w600)),
       ),
     ),
   );
 }
 
-// What was asked, and her answer (dots while she thinks).
+// What was asked, and the answer (dots while Demi thinks).
 class _Answer extends StatelessWidget {
   const _Answer({required this.asked, required this.said, required this.busy, required this.sorry, required this.label, required this.onGo, required this.onClose});
   final String asked, said;
@@ -514,7 +556,7 @@ class _Answer extends StatelessWidget {
   final VoidCallback onGo, onClose;
 
   @override
-  Widget build(BuildContext context) => _Glass(
+  Widget build(BuildContext context) => _Card(
     radius: 24,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(18, 14, 8, 16),
@@ -523,22 +565,22 @@ class _Answer extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(asked, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xB3FFFFFF), fontSize: 13.5, fontWeight: FontWeight.w500)),
+              child: Text(asked, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _ink2, fontSize: 13.5, fontWeight: FontWeight.w500)),
             ),
           ),
-          IconButton(tooltip: 'Clear', onPressed: onClose, icon: const Icon(Icons.close_rounded, color: Color(0xB3FFFFFF), size: 20)),
+          IconButton(tooltip: 'Clear', onPressed: onClose, icon: const Icon(Icons.close_rounded, color: _ink2, size: 20)),
         ]),
         Padding(
           padding: const EdgeInsets.only(right: 10),
           child: busy
               ? const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: _Dots())
-              : Text(said, style: TextStyle(color: sorry ? const Color(0xFFFFD6CF) : Colors.white, fontSize: 19, fontWeight: FontWeight.w700, height: 1.35, letterSpacing: -0.2)),
+              : Text(said, style: TextStyle(color: sorry ? const Color(0xFFB3392A) : _ink, fontSize: 18, fontWeight: FontWeight.w600, height: 1.4, letterSpacing: -0.2)),
         ),
         if (label != null) ...[
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: onGo,
-            style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF15172B), shape: const StadiumBorder()),
+            style: FilledButton.styleFrom(backgroundColor: _ink, foregroundColor: Colors.white, shape: const StadiumBorder()),
             icon: const Icon(Icons.arrow_forward_rounded, size: 18),
             label: Text(label!, style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
@@ -575,7 +617,7 @@ class _DotsState extends State<_Dots> with SingleTickerProviderStateMixin {
           margin: const EdgeInsets.only(right: 6),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.white.withValues(alpha: 0.35 + 0.65 * (0.5 + 0.5 * math.sin((c.value - i * 0.18) * 2 * math.pi)).clamp(0, 1)),
+            color: C.brand.withValues(alpha: 0.25 + 0.75 * (0.5 + 0.5 * math.sin((c.value - i * 0.18) * 2 * math.pi)).clamp(0, 1)),
           ),
         ),
     ]),
@@ -592,7 +634,7 @@ class _AskBar extends StatelessWidget {
   final VoidCallback? onMic; // null: no microphone (previews)
 
   @override
-  Widget build(BuildContext context) => _Glass(
+  Widget build(BuildContext context) => _Card(
     radius: 999,
     child: Row(children: [
       const SizedBox(width: 18),
@@ -602,12 +644,12 @@ class _AskBar extends StatelessWidget {
           focusNode: focus,
           textInputAction: TextInputAction.send,
           onSubmitted: (_) => onSend(),
-          style: const TextStyle(color: Colors.white, fontSize: 15.5),
-          cursorColor: Colors.white,
+          style: const TextStyle(color: _ink, fontSize: 15.5),
+          cursorColor: _ink,
           readOnly: listening,
           decoration: InputDecoration(
-            hintText: listening ? 'Listening…' : 'Ask Goddess',
-            hintStyle: TextStyle(color: Color(0x99FFFFFF)),
+            hintText: listening ? 'Listening…' : 'Ask Demi anything',
+            hintStyle: const TextStyle(color: _ink2),
             border: InputBorder.none,
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
@@ -628,7 +670,7 @@ class _AskBar extends StatelessWidget {
             child: _Pulse(
               on: listening,
               child: Material(
-                color: listening ? const Color(0xFFE5533D) : Colors.white,
+                color: listening ? const Color(0xFFE5533D) : _ink,
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
@@ -642,7 +684,7 @@ class _AskBar extends StatelessWidget {
                       child: Icon(
                         listening ? Icons.stop_rounded : (mic ? Icons.mic_rounded : Icons.arrow_upward_rounded),
                         key: ValueKey('$listening$mic'),
-                        color: listening ? Colors.white : (busy ? const Color(0x6615172B) : const Color(0xFF15172B)),
+                        color: Colors.white.withValues(alpha: busy ? 0.45 : 1),
                         size: 22,
                       ),
                     ),
@@ -697,32 +739,28 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   );
 }
 
-// Frosted glass over her.
-class _Glass extends StatelessWidget {
-  const _Glass({required this.child, required this.radius});
+// White, softly raised.
+class _Card extends StatelessWidget {
+  const _Card({required this.child, required this.radius});
   final Widget child;
   final double radius;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(radius),
-    child: BackdropFilter(
-      filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-      child: Material(
-        color: const Color(0x2EFFFFFF),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: const BorderSide(color: Color(0x33FFFFFF))),
-        child: child,
-      ),
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: const [BoxShadow(color: Color(0x1428244A), blurRadius: 22, offset: Offset(0, 8))],
     ),
+    child: Material(color: Colors.white, borderRadius: BorderRadius.circular(radius), clipBehavior: Clip.antiAlias, child: child),
   );
 }
 
-// Her clips, one after another for the mood she's in. Every clip starts
-// and ends on the same still, so the cuts don't show. The still sits
-// underneath until the first clip is ready.
+// Demi's clips, one after another for the mood. Every clip starts and ends in
+// the same pose, so the cuts don't show. The still sits underneath until the
+// first clip is ready.
 class _Stage extends StatefulWidget {
-  const _Stage({required this.mode, required this.onShotEnd});
-  final String mode;
+  const _Stage({required this.mode, required this.mood, required this.onShotEnd});
+  final String mode, mood;
   final VoidCallback onShotEnd; // a one-off clip (the greeting) is over
 
   @override
@@ -731,11 +769,11 @@ class _Stage extends StatefulWidget {
 
 class _StageState extends State<_Stage> {
   VideoPlayerController? front;
-  // A talking clip, loaded and paused while she thinks, so she starts
-  // moving her lips the moment her voice does.
+  // A talking clip, loaded and paused while Demi thinks, so the mouth moves
+  // the moment the voice does; swapped for one in the answer's mood.
   VideoPlayerController? spare;
   final rnd = math.Random();
-  int seq = 0;
+  int seq = 0, spares = 0;
   bool ended = false;
 
   @override
@@ -747,7 +785,9 @@ class _StageState extends State<_Stage> {
   @override
   void didUpdateWidget(_Stage old) {
     super.didUpdateWidget(old);
-    if (old.mode != widget.mode && !_still) _next();
+    if (_still) return;
+    if (old.mode != widget.mode) _next();
+    if (old.mood != widget.mood && widget.mood.isNotEmpty && widget.mode != 'talk') _ready('talk-${widget.mood}');
   }
 
   Future<VideoPlayerController> _load(String mode) async {
@@ -759,11 +799,13 @@ class _StageState extends State<_Stage> {
     return c;
   }
 
-  Future<void> _ready() async {
-    if (spare != null) return;
+  Future<void> _ready([String kind = 'talk']) async {
+    if (spare != null && kind == 'talk') return;
+    final mine = ++spares;
     try {
-      final c = await _load('talk');
-      if (!mounted || spare != null) return await c.dispose();
+      final c = await _load(kind);
+      if (!mounted || mine != spares) return await c.dispose();
+      await spare?.dispose();
       spare = c;
     } catch (_) {}
   }
@@ -776,6 +818,7 @@ class _StageState extends State<_Stage> {
       if (widget.mode == 'talk' && spare != null) {
         c = spare!;
         spare = null;
+        spares++;
       } else {
         c = await _load(widget.mode);
       }
@@ -814,21 +857,22 @@ class _StageState extends State<_Stage> {
     super.dispose();
   }
 
+  // The clips' plain floor fades into the page at the edges.
+  static Widget _soft(Widget child) {
+    Widget fade(Alignment from, Alignment to, double edge, Widget child) => ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => LinearGradient(begin: from, end: to, stops: [0, edge, 1 - edge, 1], colors: const [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)]).createShader(r),
+      child: child,
+    );
+    return fade(Alignment.centerLeft, Alignment.centerRight, 0.08, fade(Alignment.topCenter, Alignment.bottomCenter, 0.07, child));
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = front;
-    return Stack(fit: StackFit.expand, children: [
-      if (_still)
-        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3A3F6B), Color(0xFF0E1020)])))
-      else
-        CachedNetworkImage(imageUrl: '${_base}still.jpg', fit: BoxFit.cover, alignment: const Alignment(-0.24, -0.44), fadeInDuration: Duration.zero),
-      if (v != null && v.value.isInitialized)
-        FittedBox(
-          fit: BoxFit.cover,
-          alignment: const Alignment(-0.24, -0.44),
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v)),
-        ),
-    ]);
+    return _soft(Stack(fit: StackFit.expand, children: [
+      Image.asset('assets/demi/still.jpg', fit: BoxFit.contain),
+      if (v != null && v.value.isInitialized) FittedBox(child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v))),
+    ]));
   }
 }

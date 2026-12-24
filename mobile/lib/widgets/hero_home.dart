@@ -19,9 +19,10 @@ import 'home_extras.dart';
 // the first [_slide] of a scroll while the card comes up; after that it
 // scrolls away with the page.
 class HeroHome extends StatefulWidget {
-  const HeroHome({super.key, required this.school, required this.account, required this.card, required this.children, required this.onRefresh, this.alerts = const []});
+  const HeroHome({super.key, required this.school, required this.account, required this.card, required this.children, required this.onRefresh, this.alerts = const [], this.demi});
   final Map<String, dynamic> school; // name, logo_path, hero_video_path, hero_poster_path
   final Widget account; // the round button at the top right
+  final VoidCallback? demi; // opens Demi: a small face beside it
   final Widget card; // the main (indigo) card
   final List<AlertItem> alerts; // what's waiting on them, in a strip above the card
   final List<Widget> children; // the smaller cards
@@ -145,7 +146,7 @@ class _HeroHomeState extends State<HeroHome> {
           ListenableBuilder(
             listenable: scroll,
             builder: (context, child) => Positioned(top: top + 8 + lift(), left: 20, right: 16, child: child!),
-            child: _TopRow(name: '${school['name'] ?? ''}', logo: logoUrl(school['logo_path'] as String?), account: widget.account),
+            child: _TopRow(name: '${school['name'] ?? ''}', logo: logoUrl(school['logo_path'] as String?), demi: widget.demi, account: widget.account),
           ),
           // Behind the status bar: clear over the film, the page colour once
           // the cards reach it.
@@ -172,10 +173,11 @@ class _HeroHomeState extends State<HeroHome> {
 }
 
 class _TopRow extends StatelessWidget {
-  const _TopRow({required this.name, required this.logo, required this.account});
+  const _TopRow({required this.name, required this.logo, required this.account, this.demi});
   final String name;
   final String? logo;
   final Widget account;
+  final VoidCallback? demi;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -194,6 +196,7 @@ class _TopRow extends StatelessWidget {
       Expanded(
         child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.text, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: -0.2)),
       ),
+      if (demi != null) ...[const SizedBox(width: 10), DemiButton(onTap: demi!), const SizedBox(width: 10)],
       account,
     ]),
   );
@@ -220,6 +223,28 @@ class AccountBubble extends StatelessWidget {
         child: initials == null
             ? Icon(Icons.person_outline_rounded, color: C.brand, size: 20)
             : Text(initials!, style: TextStyle(color: C.brand, fontWeight: FontWeight.w700, fontSize: 13)),
+      ),
+    ),
+  );
+}
+
+// Demi's face, small and round, beside the account button on Home.
+class DemiButton extends StatelessWidget {
+  const DemiButton({super.key, required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: 'Ask Demi',
+    child: InkResponse(
+      radius: 26,
+      onTap: onTap,
+      child: Container(
+        width: 40,
+        height: 40,
+        padding: const EdgeInsets.all(2),
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white, boxShadow: [BoxShadow(color: Color(0x1F28244A), blurRadius: 8, offset: Offset(0, 2))]),
+        child: ClipOval(child: Image.asset('assets/demi/face.jpg', fit: BoxFit.cover)),
       ),
     ),
   );

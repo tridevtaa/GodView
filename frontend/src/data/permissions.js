@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabase.js";
 
 // Role permissions (migration 20261201000000): the owner sets Off (0), View
@@ -16,18 +16,20 @@ export const AREAS = [
   ["attendance", "Attendance", "register", "The daily register"],
   ["results", "Results", "chart", "Exam marks"],
   ["notices", "Notices", "notice", "Noticeboard"],
-  ["assistant", "Goddess", "sparkle", "AI assistant and insights"],
+  ["assistant", "Demi", "sparkle", "Ask questions, about what they can see"],
 ];
 
 // Teachers work inside their own classes: only these areas apply to them.
-export const TEACHER_AREAS = ["attendance", "results", "students", "notices"];
-// Goddess is on or off.
+export const TEACHER_AREAS = ["attendance", "results", "students", "notices", "assistant"];
+// Demi is on or off.
 export const ON_OFF = ["assistant"];
 
 // What each role had before settings existed (default_level in SQL).
 export function defaultLevel(role, area) {
   if (role === "owner" || role === "admin") return 2;
-  if (role === "principal") return { notices: 2, assistant: 2, admissions: 1, staff: 1, students: 1, attendance: 1, results: 1 }[area] ?? 0;
+  // Demi is for everyone (at Premium schools), until the owner says otherwise.
+  if (area === "assistant") return 2;
+  if (role === "principal") return { notices: 2, admissions: 1, staff: 1, students: 1, attendance: 1, results: 1 }[area] ?? 0;
   if (role === "accountant") return { fees: 2, transport: 1, students: 1, notices: 1 }[area] ?? 0;
   if (role === "academic_head") return { results: 1, notices: 1 }[area] ?? 0;
   if (role === "receptionist") return { admissions: 2, certificates: 2, students: 2, transport: 1, notices: 1 }[area] ?? 0;
@@ -56,7 +58,7 @@ export function useMyPermissions(schoolId, role) {
       live = false;
     };
   }, [schoolId, role]);
-  return perms;
+  return useMemo(() => ({ ...perms, role }), [perms, role]);
 }
 
 // In any screen: levels for the signed-in person (defaults to all on, for

@@ -17,7 +17,8 @@ import '../data/models.dart';
 import 'account.dart';
 import 'checkin.dart';
 import 'fees.dart' show short;
-import 'goddess.dart';
+import 'demi.dart';
+import '../data/demi_asks.dart';
 import '../data/widget_sync.dart';
 import '../theme.dart';
 import 'student_profile.dart';
@@ -341,15 +342,18 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
     return [if (app.leads) fees else hw, res, if (app.leads) hw else fees].whereType<Goal>().take(3).toList();
   }
 
-  // Owners and admins: a pull past Home's left edge brings Goddess in from
+  // Premium schools: a pull past Home's left edge brings Demi in from
   // the left (the tabs carry on to the right).
 
-  void _openGoddess({bool fromLeft = false}) => openGoddess(
+  void _openDemi({bool fromLeft = false}) => openDemi(
     context,
-    app,
-    facts: goddessFacts(app, classesToday: classesToday),
+    schoolId: app.school.id,
+    name: app.displayName,
+    pages: demiPages(app),
+    asks: demiAsks(app.role, fees: app.seesFees),
+    facts: app.isAdmin || app.role == 'principal' ? demiFacts(app, classesToday: classesToday) : const {},
     fromLeft: fromLeft,
-    onAct: (type, target) {
+    onAct: (type, target, _) {
       if (!mounted) return;
       if (type == 'student') {
         final t = target.toLowerCase().trim();
@@ -365,10 +369,10 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
           Shell.goTo(context, 'messages');
         case 'attendance' || 'homework':
           Shell.goTo(context, 'academics', target);
-        case 'marks':
+        case 'marks' || 'results':
           Shell.goTo(context, 'academics', 'results');
-        case 'calendar':
-          openPlanner(context, app, 'calendar');
+        case 'calendar' || 'timetable' || 'datesheet':
+          openPlanner(context, app, target);
         case 'notices':
           Shell.nav(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const NoticesScreen())));
       }
@@ -377,7 +381,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
 
   @override
   Widget build(BuildContext context) {
-    Shell.setLeftEdge(context, app.isAdmin ? () => _openGoddess(fromLeft: true) : null);
+    Shell.setLeftEdge(context, app.hasDemi ? () => _openDemi(fromLeft: true) : null);
     if (loaded) WidgetsBinding.instance.addPostFrameCallback((_) => _syncWidget());
     return _home();
   }
@@ -503,6 +507,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
         await Future.wait([app.load(), _load(), details.load(), loadLayout()]);
       },
       alerts: _alerts(),
+      demi: app.hasDemi ? _openDemi : null,
       account: AccountBubble(
         initials: initials(app.displayName),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: const AccountScreen()))),
