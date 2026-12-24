@@ -403,7 +403,7 @@ class ProgressCard extends StatelessWidget {
     final rows = [for (final g in list) row(g.label, g.sub, share: g.share)];
     return CardFrame(
       text: 'How far along things are',
-      child: cardShape('goals', Fact.none('', rows), CardFrame.hueOf(context), open: (r) => list[rows.indexOf(r)].onTap),
+      child: cardShape('goals', Fact.none('', rows), cardHue, open: (r) => list[rows.indexOf(r)].onTap),
     );
   }
 }
@@ -596,7 +596,7 @@ class AgendaCard extends StatelessWidget {
       value: daysAway(list.first.date, localDay()),
       text: list.first.title,
       onTap: onMore,
-      child: cardShape('leaf', Fact.none('', rows), CardFrame.hueOf(context), open: (r) => next[rows.indexOf(r)].onTap),
+      child: cardShape('leaf', Fact.none('', rows), cardHue, open: (r) => next[rows.indexOf(r)].onTap),
     );
   }
 }

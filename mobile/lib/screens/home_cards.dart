@@ -40,7 +40,7 @@ class BirthdaysTile extends StatelessWidget {
     return CardFrame(
       text: born.text,
       note: small ? [for (final id in born.lead) names[id]!.trim().split(RegExp(r'\s+')).first].join(', ') : null,
-      child: small ? null : cardShape('faces', Fact.none('', rows), CardFrame.hueOf(context), who: studentWho(app), open: (r) => () => openStudentId(context, app, r.student!)),
+      child: small ? null : cardShape('faces', Fact.none('', rows), cardHue, who: studentWho(app), open: (r) => () => openStudentId(context, app, r.student!)),
     );
   }
 }

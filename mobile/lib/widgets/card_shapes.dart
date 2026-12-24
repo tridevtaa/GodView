@@ -5,22 +5,13 @@ import 'package:flutter/material.dart';
 import '../data/home_facts.dart';
 import '../theme.dart';
 
-// A card's colours: the wash behind it, ink on it, and the colour of what's
-// drawn (data/card_looks.dart names them).
+// What's drawn on a card is one blue (main, on wash), so the picture is its
+// only colour; green, amber and red only say good, watch and act.
 typedef Hue = ({Color wash, Color deep, Color main});
-const hues = <String, Hue>{
-  'sea': (wash: Color(0xFFD9F1E8), deep: Color(0xFF1F6A58), main: Color(0xFF41A690)),
-  'sky': (wash: Color(0xFFDEEDFF), deep: Color(0xFF2F5F93), main: Color(0xFF69A4E0)),
-  'clay': (wash: Color(0xFFFBE4D6), deep: Color(0xFF9A4B28), main: Color(0xFFEF7F5A)),
-  'rose': (wash: Color(0xFFFFE2E4), deep: Color(0xFFA23D55), main: Color(0xFFEE8096)),
-  'sun': (wash: Color(0xFFFFF0C9), deep: Color(0xFF855610), main: Color(0xFFF5B53F)),
-  'iris': (wash: Color(0xFFEAE4FE), deep: Color(0xFF5C4C92), main: Color(0xFF9A8BE8)),
-  'leaf': (wash: Color(0xFFE5EFD6), deep: Color(0xFF45652F), main: Color(0xFF86AD5C)),
-  'ash': (wash: Color(0xFFE6EBF2), deep: Color(0xFF435873), main: Color(0xFF7D90A8)),
-};
+const cardHue = (wash: Color(0xFFEEF2F7), deep: Color(0xFF3F5670), main: Color(0xFF6B9BD1));
 
 const _empty = Color(0xFFE6E9EA);
-const _coin = Color(0xFFFFC14A), _coinEdge = Color(0xFFD98D22), _coral = Color(0xFFEF7F5A);
+const _coin = Color(0xFFFFC14A), _coinEdge = Color(0xFFD98D22), _coral = Color(0xFFE58A76);
 const _small = TextStyle(fontSize: 12.5, height: 1.3, color: C.text2);
 const _bold = TextStyle(fontSize: 13, height: 1.3, fontWeight: FontWeight.w600, color: C.text);
 
@@ -37,25 +28,23 @@ Widget? cardShape(String shape, Fact f, Hue hue, {VoidCallback? Function(FactRow
   Widget lines() => _Lines(rows, tap);
   switch (shape) {
     case 'faces' when rows.isNotEmpty:
-      return _Even(min: 100, gap: 10, children: [for (final (i, r) in rows.indexed) _Face(r, i, who: who, onTap: tap(r))]);
+      return _Even(min: 100, gap: 10, children: [for (final r in rows) _Face(r, who: who, onTap: tap(r))]);
     case 'slots' when rows.isNotEmpty:
-      return _Even(min: 82, gap: 7, children: [for (final r in rows) _Block(_bare(r.label), r.value, color: hue.wash.withValues(alpha: .62), ink: hue.deep)]);
+      return _Even(min: 82, gap: 7, children: [for (final r in rows) _Block(_bare(r.label), r.value, color: hue.wash)]);
     case 'tiles' when rows.isNotEmpty:
-      const heat = {Tone.soft: Color(0xFFFFE9B8), Tone.good: Color(0xFFD5F0E2), Tone.mid: Color(0xFFFFD6A6), Tone.low: Color(0xFFF8B198)};
-      return _Even(min: 88, gap: 7, children: [for (final r in rows) _Block(r.value, r.label, color: heat[r.tone] ?? hue.wash)]);
+      return _Even(min: 88, gap: 7, children: [for (final r in rows) _Block(r.value, r.label, color: r.tone == Tone.low ? const Color(0xFFFBE6E0) : hue.wash)]);
     case 'tags' when rows.isNotEmpty:
       return _Even(min: 88, gap: 7, children: [for (final r in rows) ClipPath(clipper: const _TagClip(), child: _Block(r.value, r.label, color: hue.main.withValues(alpha: .17), left: 20, radius: 0))]);
     case 'slips' || 'void' when rows.isNotEmpty:
       return _Even(min: 96, gap: 8, children: [
         for (final r in rows)
-          ClipPath(clipper: const _SlipClip(), child: _Block(r.label.split(': ').last, r.value, flip: true, color: shape == 'void' ? const Color(0xFFFDEBE4) : const Color(0xFFEEF1F5), radius: 5, bottom: 13, strike: shape == 'void')),
+          ClipPath(clipper: const _SlipClip(), child: _Block(r.label.split(': ').last, r.value, flip: true, color: hue.wash, radius: 5, bottom: 13, strike: shape == 'void')),
       ]);
     case 'notes' when rows.isNotEmpty:
-      const paper = [Color(0xFFFFE8A6), Color(0xFFCFE6FF), Color(0xFFFFD3CC)];
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: _Even(min: 88, gap: 9, children: [
-          for (final (i, r) in rows.indexed) Transform.rotate(angle: i.isOdd ? .017 : -.022, child: _Block(r.label, r.value, color: paper[i % 3], radius: 5, shadow: true)),
+          for (final (i, r) in rows.indexed) Transform.rotate(angle: i.isOdd ? .017 : -.022, child: _Block(r.label, r.value, color: const Color(0xFFFBF3DC), radius: 5, shadow: true)),
         ]),
       );
     case 'leaf' when rows.isNotEmpty:
@@ -71,7 +60,7 @@ Widget? cardShape(String shape, Fact f, Hue hue, {VoidCallback? Function(FactRow
     case 'bars' when shares.isNotEmpty:
       return _bars([for (final r in shares) r.share!], [for (final r in shares) '${r.label} ${r.value}'], null, hue);
     case 'podium' when shares.isNotEmpty:
-      const medals = [Color(0xFFF5B53F), Color(0xFF9CC0EA), Color(0xFFF4A182)];
+      const medals = [.8, .55, .35];
       final top = shares.map((r) => r.share!).reduce(math.max);
       return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         for (final (i, r) in shares.indexed) ...[
@@ -83,7 +72,7 @@ Widget? cardShape(String shape, Fact f, Hue hue, {VoidCallback? Function(FactRow
               Container(
                 height: 24 + 20 * (top == 0 ? 0 : (r.share! / top)),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: medals[i % 3], borderRadius: const BorderRadius.vertical(top: Radius.circular(8), bottom: Radius.circular(3))),
+                decoration: BoxDecoration(color: Color.lerp(Colors.white, hue.main, medals[i % 3]), borderRadius: const BorderRadius.vertical(top: Radius.circular(8), bottom: Radius.circular(3))),
                 child: Text(r.value, style: _bold.copyWith(fontWeight: FontWeight.w700)),
               ),
             ]),
@@ -91,16 +80,16 @@ Widget? cardShape(String shape, Fact f, Hue hue, {VoidCallback? Function(FactRow
         ],
       ]);
     case 'books' when shares.isNotEmpty:
-      return _Bars3(shares, [hue.main, const Color(0xFF69A4E0), const Color(0xFF41A690)]);
+      return _Bars3(shares, [hue.main]);
     case 'compare' when shares.isNotEmpty:
       final now = art is RingArt && shares.length < 2 ? row('Last 30 days', f.value ?? '', share: art.share) : null;
       return _Bars3([?now, ...shares], [hue.main, hue.main.withValues(alpha: .45)]);
     case 'beads' when shares.isNotEmpty:
-      return _Beads(shares);
+      return _Beads(shares, hue.main);
     case 'fill' when shares.isNotEmpty:
       return Column(children: [for (final (i, r) in shares.indexed) ...[if (i > 0) const SizedBox(height: 5), _Fill(r, hue)]]);
     case 'goals' when shares.isNotEmpty:
-      return Column(children: [for (final (i, r) in shares.indexed) ...[if (i > 0) const SizedBox(height: 12), _Goal(r, [hue.main, const Color(0xFF9A8BE8), const Color(0xFFF5B53F)][i % 3], tap(r))]]);
+      return Column(children: [for (final (i, r) in shares.indexed) ...[if (i > 0) const SizedBox(height: 12), _Goal(r, hue.main, tap(r))]]);
     case 'dots' || 'chairs':
       final m = RegExp(r'^(\d+) of (\d+)').firstMatch('${f.value} ${f.text}');
       if (m == null) return null;
@@ -129,7 +118,7 @@ Widget? cardShape(String shape, Fact f, Hue hue, {VoidCallback? Function(FactRow
           Expanded(
             child: ClipPath(
               clipper: _StepClip(first: i == 0),
-              child: _Block(r.value, r.label, color: Color.lerp(hue.wash, hue.main, i / rows.length)!, left: i == 0 ? 11 : 17, radius: 0, ink: C.text),
+              child: _Block(r.value, r.label, color: Color.lerp(hue.wash, hue.main, .6 * i / rows.length)!, left: i == 0 ? 11 : 17, radius: 0, ink: C.text),
             ),
           ),
       ]);
@@ -171,10 +160,10 @@ Widget? cardShape(String shape, Fact f, Hue hue, {VoidCallback? Function(FactRow
 // A part's colour on a card: its own hue for the main one.
 Color partColor(Tone t, Hue hue) => switch (t) {
   Tone.brand => hue.main,
-  Tone.soft => const Color(0xFFB4C2D4),
-  Tone.good => const Color(0xFF41A690),
-  Tone.mid => hue.main == const Color(0xFFF5B53F) ? const Color(0xFF69A4E0) : const Color(0xFFF5B53F),
-  Tone.low => const Color(0xFFE8735C),
+  Tone.soft => const Color(0xFFC3CFDD),
+  Tone.good => const Color(0xFF5BB39F),
+  Tone.mid => const Color(0xFFF0C063),
+  Tone.low => const Color(0xFFE58A76),
 };
 
 // "2. Maths" is Maths in a row that's already in order
@@ -275,12 +264,10 @@ class _Block extends StatelessWidget {
 }
 
 class _Face extends StatelessWidget {
-  const _Face(this.r, this.i, {this.who, this.onTap});
+  const _Face(this.r, {this.who, this.onTap});
   final FactRow r;
-  final int i;
   final Who? who;
   final VoidCallback? onTap;
-  static const _tints = [(Color(0xFFCFEADF), Color(0xFF1F6A58)), (Color(0xFFD6E7FB), Color(0xFF2F5F93)), (Color(0xFFFFE1CF), Color(0xFFA2502F))];
 
   @override
   Widget build(BuildContext context) {
@@ -290,19 +277,18 @@ class _Face extends StatelessWidget {
     final short = words.length > 1 && RegExp(r'^(mr|mrs|ms|miss|dr|er|smt|shri)\.?$', caseSensitive: false).hasMatch(words.first) ? '${words[0]} ${words[1]}' : words.first;
     final known = r.student == null ? null : who?.call(r.student!);
     final sub = parts.length > 1 ? parts.sublist(1).join(': ') : (r.value.isEmpty ? known?.sub ?? '' : r.value);
-    final (back, ink) = _tints[i % 3];
     return InkWell(
       onTap: onTap,
       child: Semantics(
         label: '$name, $sub',
         excludeSemantics: true,
         child: Row(children: [
-          known?.photo ?? CircleAvatar(radius: 17, backgroundColor: back, child: Text(words.map((w) => w.isEmpty ? '' : w[0]).take(2).join().toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink))),
+          known?.photo ?? CircleAvatar(radius: 17, backgroundColor: const Color(0xFFE3EAF2), child: Text(words.map((w) => w.isEmpty ? '' : w[0]).take(2).join().toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cardHue.deep))),
           const SizedBox(width: 7),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(short, maxLines: 1, overflow: TextOverflow.ellipsis, style: _bold),
-              if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: _small.copyWith(color: r.phone == null ? null : const Color(0xFFA23D55), fontWeight: r.phone == null ? null : FontWeight.w600)),
+              if (sub.isNotEmpty) Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: _small.copyWith(color: r.phone == null ? null : cardHue.deep, fontWeight: r.phone == null ? null : FontWeight.w600)),
             ]),
           ),
         ]),
@@ -377,19 +363,19 @@ Widget _bar(double share, Color color, double height) => ClipRRect(
 
 // An abacus: ten beads a subject.
 class _Beads extends StatelessWidget {
-  const _Beads(this.rows);
+  const _Beads(this.rows, this.color);
   final List<FactRow> rows;
-  static const _colors = [Color(0xFFEF7F5A), Color(0xFF69A4E0), Color(0xFFF5B53F)];
+  final Color color;
 
   @override
   Widget build(BuildContext context) => Column(children: [
-    for (final (i, r) in rows.indexed)
+    for (final r in rows)
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 2.5),
         child: Row(children: [
           Expanded(flex: 4, child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _bold)),
           const SizedBox(width: 8),
-          Expanded(flex: 7, child: CustomPaint(size: const Size(double.infinity, 13), painter: _BeadRow((r.share! * 10).round().clamp(0, 10), _colors[i % 3]))),
+          Expanded(flex: 7, child: CustomPaint(size: const Size(double.infinity, 13), painter: _BeadRow((r.share! * 10).round().clamp(0, 10), color))),
           SizedBox(width: MediaQuery.textScalerOf(context).scale(44), child: Text(r.value, textAlign: TextAlign.right, maxLines: 1, style: _small)),
         ]),
       ),
@@ -405,8 +391,8 @@ class _Fill extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(9),
     child: Stack(children: [
-      Positioned.fill(child: ColoredBox(color: hue.wash.withValues(alpha: .5))),
-      Positioned.fill(child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: r.share!.clamp(.02, 1), child: ColoredBox(color: Color.lerp(hue.wash, hue.main, .3)!))),
+      Positioned.fill(child: ColoredBox(color: hue.wash)),
+      Positioned.fill(child: FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: r.share!.clamp(.02, 1), child: ColoredBox(color: Color.lerp(hue.wash, hue.main, .26)!))),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         child: Row(children: [Expanded(child: Text(r.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _bold)), const SizedBox(width: 8), Text(r.value, style: _bold)]),
@@ -467,7 +453,7 @@ class _Swing extends StatelessWidget {
         Text.rich(TextSpan(text: '${r.value} ', style: _bold, children: [TextSpan(text: r.label.split(' ').first.toLowerCase(), style: _small)])),
       ]),
     );
-    return Row(children: [side(joined, a, const Color(0xFF41A690)), const SizedBox(width: 8), side(left, b, _coral)]);
+    return Row(children: [side(joined, a, const Color(0xFF5BB39F)), const SizedBox(width: 8), side(left, b, _coral)]);
   }
 }
 
@@ -555,7 +541,7 @@ class _BeadRow extends CustomPainter {
   final Color color;
   @override
   void paint(Canvas canvas, Size s) {
-    canvas.drawLine(Offset(0, s.height / 2), Offset(s.width, s.height / 2), Paint()..color = const Color(0xFFCDBCA6)..strokeWidth = 2);
+    canvas.drawLine(Offset(0, s.height / 2), Offset(s.width, s.height / 2), Paint()..color = const Color(0xFFD5DBE2)..strokeWidth = 2);
     final w = math.min(17.0, (s.width - 14) / 10 - 1);
     for (var i = 0; i < 10; i++) {
       final x = i < on ? i * (w + 1) : s.width - (10 - i) * (w + 1) + 1;

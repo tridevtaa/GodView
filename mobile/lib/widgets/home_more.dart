@@ -86,7 +86,7 @@ class AttendanceCard extends StatelessWidget {
         ? waitingNote
         : (left ? '${m.unmarked} not marked yet' : note);
     final parts = [('Present', m.present, Tone.good), ('Late', m.late, Tone.mid), ('On leave', m.leave, Tone.soft), ('Absent', m.absent, Tone.low)].where((p) => p.$2 > 0).toList();
-    final hue = CardFrame.hueOf(context);
+    final hue = cardHue;
     return CardFrame(
       value: waiting ? null : '${(m.share * 100).round()}%',
       text: headline,

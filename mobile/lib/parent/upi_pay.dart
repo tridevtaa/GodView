@@ -14,7 +14,7 @@ import '../data/api.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
-import '../widgets/card_shapes.dart' show hues;
+import '../widgets/card_shapes.dart' show cardHue;
 import '../widgets/common.dart';
 import '../widgets/school_pass.dart';
 import '../widgets/fact_card.dart';
@@ -204,7 +204,7 @@ class _UpiPayCardState extends State<UpiPayCard> {
                   : Align(
                       alignment: Alignment.centerLeft,
                       child: FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: hues['clay']!.deep, minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 18)),
+                        style: FilledButton.styleFrom(backgroundColor: cardHue.deep, minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 18)),
                         onPressed: checking ? null : () => _openPayment(remaining, enterUtr: true),
                         child: const Text('Enter the UTR again'),
                       ),
@@ -259,7 +259,6 @@ class _Steps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hue = hues['sun']!;
     const good = Color(0xFF41A690), quiet = Color(0xFFDDE2E6);
     Widget dot(Color color, Widget child, {Color? ring}) => Container(
       width: 28,
@@ -270,7 +269,7 @@ class _Steps extends StatelessWidget {
     );
     Widget line(Color a, Color b) => Expanded(child: Container(height: 3, decoration: BoxDecoration(gradient: LinearGradient(colors: [a, b]))));
     Widget word(String text, TextAlign align, {bool on = false}) => Expanded(
-      child: Text(text, textAlign: align, style: TextStyle(fontSize: 12.5, height: 1.3, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? hue.deep : C.text2)),
+      child: Text(text, textAlign: align, style: TextStyle(fontSize: 12.5, height: 1.3, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? cardHue.deep : C.text2)),
     );
     return Semantics(
       label: 'Paid. The school is checking it. The receipt comes next.',
@@ -279,8 +278,8 @@ class _Steps extends StatelessWidget {
         const SizedBox(height: 4),
         Row(children: [
           dot(good, const Icon(Icons.check_rounded, size: 17, color: Colors.white)),
-          line(good, hue.main),
-          dot(hue.main, const Icon(Icons.search_rounded, size: 17, color: Colors.white)),
+          line(good, cardHue.main),
+          dot(cardHue.main, const Icon(Icons.search_rounded, size: 17, color: Colors.white)),
           line(quiet, quiet),
           dot(Colors.white, const Icon(Icons.receipt_long_rounded, size: 14, color: Color(0xFF8A96A3)), ring: quiet),
         ]),
