@@ -1153,7 +1153,7 @@ void main() {
 
   testWidgets('AI staff: named on Home, hired, their work', skip: !preview, (t) async {
     final staff = [
-      for (final (r, n, p) in const [('receptionist', 'Tara', 2000), ('accountant', 'Arjun', 3000), ('hr', 'Meera', 3000), ('admissions', 'Kavya', 3000), ('academic', 'Dev', 2500), ('exam', 'Ira', 2500), ('relations', 'Riya', 2000)])
+      for (final (r, n, p) in const [('receptionist', 'Tara', 2000), ('accountant', 'Arjun', 3000), ('hr', 'Meera', 3000), ('admissions', 'Kavya', 3000), ('academic', 'Ira', 2500), ('transport', 'Dev', 2500), ('sales', 'Riya', 2000)])
         <String, dynamic>{'role': r, 'name': n, 'price': p, 'status': null},
     ];
     final jobs = [
@@ -1163,19 +1163,28 @@ void main() {
     ];
     (String, List<String>, String?)? ran;
     (String, String, int)? asked;
-    final was = (aiEmployeeJobs, runAiJob, hireAi, nameAi, letGoAi);
+    final was = (aiEmployeeJobs, runAiJob, hireAi, nameAi, letGoAi, aiHistory);
     addTearDown(() {
       aiEmployeeJobs = was.$1;
       runAiJob = was.$2;
       hireAi = was.$3;
       nameAi = was.$4;
       letGoAi = was.$5;
+      aiHistory = was.$6;
     });
     aiEmployeeJobs = (_) async => {
       'premium': true,
       'staff': staff,
       'jobs': [for (final j in jobs) if (staff.any((s) => s['role'] == j['role'] && s['status'] == 'working')) j],
       'done': [{'job': 'attendance', 'count': 4, 'by': 'Asha Verma', 'at': '2026-12-22T05:00:00Z'}],
+    };
+    aiHistory = (_, role) async => {
+      'since': DateTime.now().subtract(const Duration(days: 9)).toUtc().toIso8601String(),
+      'month': {'done': 6, 'people': 41, 'paid': 184500, 'replied': 0},
+      'done': [
+        {'id': '1', 'job': 'due', 'count': 9, 'by': 'Asha Verma', 'at': DateTime.now().toUtc().toIso8601String(), 'names': ['Myra Bansal', 'Vihaan Rao', 'Sara Khan'], 'good': 0},
+        {'id': '2', 'job': 'fees', 'count': 12, 'by': 'Asha Verma', 'at': DateTime.now().subtract(const Duration(days: 1)).toUtc().toIso8601String(), 'names': ['Aarav Mehta', 'Diya Gupta', 'Kabir Singh'], 'good': 4, 'rupees': 62400},
+      ],
     };
     runAiJob = (_, job, ids, body) async => ran = (job, ids, body);
     nameAi = (_, role, name) async => name;
@@ -1198,11 +1207,11 @@ void main() {
     expect(app.employeeName, 'Tara');
     await pictures(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-roles.png'));
-    await t.tap(find.text('Receptionist'));
+    await t.tap(find.text('Receptionist'), warnIfMissed: false);
     await t.pumpAndSettle();
     await pictures(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-hire.png'));
-    await t.tap(find.text('Hire Receptionist at ₹2,000/month'));
+    await tapMid(t, find.text('Hire at ₹2,000/month'));
     await t.pumpAndSettle();
     expect(asked, ('receptionist', 'Tara', 2000));
     expect(find.text('Starts once the payment is confirmed'), findsOneWidget);
@@ -1221,14 +1230,12 @@ void main() {
     await t.pumpAndSettle();
     await pictures(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-staff.png'));
-    await t.tap(find.text('Hire AI staff'));
+    expect(find.text('Hire'), findsWidgets);
+    expect(find.text('1 to approve'), findsWidgets);
+    await t.tap(find.text('Arjun'), warnIfMissed: false);
     await t.pumpAndSettle();
     await pictures(t);
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-hire-more.png'));
-    expect(find.text('Hired'), findsNWidgets(3));
-    await t.tapAt(const Offset(200, 20));
-    await t.pumpAndSettle();
-
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-person.png'));
     await tapMid(t, find.text('Overdue fees'));
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-review.png'));
@@ -1240,19 +1247,25 @@ void main() {
     expect(ran?.$2, ['st0', 'st2']);
     expect(ran?.$3, contains('Demo Public School'));
 
+    await t.drag(find.byType(ListView).last, const Offset(0, -600));
+    await t.pumpAndSettle();
+    expect(find.textContaining('4 paid since, ₹62,400'), findsOneWidget);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-history.png'));
+
     // Letting one go asks twice
-    await shot(t, EmployeeScreen(key: UniqueKey(), app: app), 'ai-staff-alone');
+    await t.drag(find.byType(ListView).last, const Offset(0, 900));
+    await t.pumpAndSettle();
     await tapMid(t, find.byTooltip('Change Arjun'));
     await t.pumpAndSettle();
     await t.tap(find.text('Let Arjun go'));
     await t.pumpAndSettle();
     await t.tap(find.text('Yes, Arjun stops today'));
     await t.pumpAndSettle();
-    expect(find.text('Arjun'), findsNothing);
+    expect(find.text('Hire at ₹3,000/month'), findsOneWidget);
 
     // An admin sees the work, not the hiring
     await shot(t, EmployeeScreen(key: UniqueKey(), app: sample('admin', plan: 'premium')), 'ai-admin');
-    expect(find.text('Hire AI staff'), findsNothing);
+    expect(find.text('Hire'), findsNothing);
     expect(find.byTooltip('Change Tara'), findsNothing);
   });
 
