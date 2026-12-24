@@ -1551,7 +1551,7 @@ export default function App() {
       {!studentPage && <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />}
 
       <Suspense fallback={null}>
-        {askHerName && <NameEmployee school={school} onNamed={herName} onClose={nameLater} />}
+        {askHerName && <NameEmployee school={school} onNamed={(name) => (herName(name), switchMode("ai-employee"))} onClose={nameLater} />}
         {(asking || askPeek) && canAsk && (
           <Concierge
             dormant={!asking}

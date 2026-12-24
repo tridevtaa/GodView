@@ -1,4 +1,4 @@
-/* The school's AI employee: her portrait, what she has ready, and naming her */
+/* The AI staff: the portrait, who works here, hiring, and what is ready */
 .aie {
   display: grid;
   grid-template-columns: minmax(300px, 400px) minmax(0, 560px);
@@ -64,40 +64,191 @@
   overflow-wrap: anywhere;
 }
 
-.aie-id span {
-  font-size: 14px;
-  font-weight: 500;
+.aie-side {
+  display: grid;
+  gap: 14px;
 }
 
-.aie-rename {
-  position: absolute;
-  z-index: 2;
-  right: 16px;
-  bottom: 18px;
+.aie-hire {
+  justify-content: center;
+  min-height: 50px;
+}
+
+/* One of the staff without a portrait yet: their work as a picture */
+.aie-face {
   display: grid;
+  flex: none;
   place-items: center;
-  min-width: 40px;
-  height: 40px;
-  padding: 0 11px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #e9f1fa;
+}
+
+.aie-face img {
+  width: 34px;
+  height: 34px;
+}
+
+/* Those to hire, with their price */
+.aie-roles {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aie-work > .aie-roles,
+.aie-person {
+  padding: 6px 18px;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.aie-roles li + li {
+  border-top: 1px solid var(--border);
+}
+
+.aie-roles button,
+.aie-person header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.2);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  color: #fff;
+  background: none;
+  color: var(--text);
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  text-align: left;
+}
+
+.aie-roles button {
   cursor: pointer;
 }
 
-.aie-rename:hover {
-  background: rgb(255 255 255 / 0.32);
+.aie-roles button:disabled {
+  cursor: default;
 }
 
-.aie-rename:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
+.aie-roles button > span:nth-child(2),
+.aie-person header > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aie-roles b,
+.aie-person header b {
+  font-size: 16px;
+}
+
+.aie-roles small,
+.aie-person header small {
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.aie-roles em {
+  flex: none;
+  color: var(--text-3);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.aie-roles em.is-hire {
+  padding: 9px 20px;
+  border-radius: 999px;
+  background: var(--action);
+  color: #fff;
+}
+
+.aie-roles button:hover em.is-hire {
+  opacity: 0.88;
+}
+
+.aie-person {
+  padding-bottom: 14px;
+}
+
+.aie-person .aie-quiet {
+  padding: 0 0 6px 66px;
+  font-size: 14px;
+}
+
+/* Hiring one, or changing one */
+.aie-meet {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding-top: 6px;
+}
+
+.aie-meet .ai-face,
+.aie-meet .aie-face {
+  width: 72px;
+  height: 72px;
+}
+
+.aie-meet .aie-face img {
+  width: 46px;
+  height: 46px;
+}
+
+.aie-meet label {
+  display: grid;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.aie-meet .input {
+  width: 100%;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.aie-does {
+  display: grid;
+  gap: 12px;
+  margin: 22px 0 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+
+.aie-does li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aie-does li > :first-child {
+  flex: none;
+  color: #41a690;
+}
+
+.aie-small {
+  margin: 2px 0 0;
+  color: var(--text-3);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.aie-go {
+  min-height: 40px;
+  color: var(--danger);
+}
+
+.aie-sheet .filter-head h2 {
+  flex: 1;
 }
 
 .aie-work {
@@ -127,28 +278,26 @@
 .aie-job {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   width: 100%;
-  min-height: 84px;
-  padding: 16px 20px 16px 16px;
-  border: 1px solid rgb(0 0 0 / 0.05);
-  border-radius: 24px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
+  min-height: 66px;
+  margin-top: 8px;
+  padding: 11px 14px 11px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface-2);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: box-shadow 0.18s, transform 0.18s;
 }
 
-.aie-job:not(:disabled):hover {
-  box-shadow: var(--shadow-lift);
-  transform: translateY(-1px);
+.aie-job:first-of-type {
+  margin-top: 0;
 }
 
-.aie-job:disabled {
-  cursor: default;
+.aie-job:hover {
+  background: var(--brand-soft);
 }
 
 .aie-job > span {
@@ -159,12 +308,12 @@
 }
 
 .aie-job b {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .aie-job small {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.4;
 }
 
@@ -207,7 +356,7 @@
 }
 
 /* Reviewing a job */
-.aie-review .textarea {
+.aie-sheet .textarea {
   width: 100%;
   line-height: 1.5;
 }
@@ -218,13 +367,24 @@
   list-style: none;
 }
 
+.aie-who li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aie-who li > .btn {
+  flex: none;
+}
+
 .aie-who li + li {
   border-top: 1px solid var(--border);
 }
 
-.aie-who li > span,
 .aie-who label {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 12px;
   min-height: 52px;
@@ -242,8 +402,7 @@
   accent-color: var(--action);
 }
 
-.aie-who label > span,
-.aie-who li > span {
+.aie-who label > span {
   display: grid;
   flex: 1;
   align-content: center;

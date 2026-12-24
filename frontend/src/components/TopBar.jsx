@@ -318,7 +318,7 @@ function MoreSheet({ screens, onPick, onClose }) {
             <EmployeeFace />
             <span>
               <b>{her.label}</b>
-              {her.label !== "AI employee" && <small>AI employee</small>}
+              {her.label !== "AI staff" && <small>AI staff</small>}
             </span>
             <Icon name="chevronRight" size={18} />
           </button>

@@ -96,7 +96,7 @@ export function listScreens({ isAdmin, isOwner, leads, classroom = true, seesAtt
     ...(seesStaff ? [{ key: "staff-attendance", label: "Staff attendance", icon: "register", section: "school", words: "check in check out late present teachers staff" }] : []),
     ...(seesStaff ? [{ key: "org-chart", label: "Org chart", icon: "users", section: "school", words: "staff hierarchy" }] : []),
     ...(isOwner ? [{ key: "access", label: "App access", icon: "lock", section: "school", words: "staff login invite", count: pendingCount }] : []),
-    ...(employee ? [{ key: "ai-employee", label: employee, icon: "users", section: "school", words: "ai employee assistant reminders approve" }] : []),
+    ...(employee ? [{ key: "ai-employee", label: employee, icon: "users", section: "school", words: "ai staff employee hire receptionist accountant hr reminders approve" }] : []),
     ...(seesTransport ? [{ key: "transport", label: "Transport", icon: "bus", section: "school", words: "bus routes map stops" }] : []),
   ];
 }

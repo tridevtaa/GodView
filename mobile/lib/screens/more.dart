@@ -30,7 +30,7 @@ void _push(BuildContext context, AppState app, Widget screen) => Shell.nav(conte
 void _academics(BuildContext c, AppState a, String view) => _push(c, a, AcademicsScreen(initial: view));
 
 List<Place> placesFor(AppState app) => [
-  if (app.hasEmployee) Place(_her, app.employeeName ?? 'AI employee', 'ai employee assistant reminders approve', 'teacher', Ph.identificationBadge, (c, a) => openEmployee(c, a)),
+  if (app.hasEmployee) Place(_her, app.employeeName ?? 'AI staff', 'ai staff employee hire receptionist accountant hr reminders approve', 'teacher', Ph.identificationBadge, (c, a) => openEmployee(c, a)),
   if (app.seesAttendance) Place('Academics', 'Attendance', 'register present absent mark', 'attendance', Ph.checkSquareOffset, (c, a) => _academics(c, a, 'attendance')),
   if (app.classroom) Place('Academics', 'Homework', 'give classwork', 'books', Ph.books, (c, a) => _academics(c, a, 'homework')),
   if (app.classroom) Place('Academics', 'Syllabus', 'chapters', 'syllabus', Ph.bookOpenText, (c, a) => _academics(c, a, 'syllabus')),
@@ -99,7 +99,7 @@ class _HerRow extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(place.label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            if (place.label != 'AI employee') const Text('AI employee', style: TextStyle(fontSize: 13, color: C.text2)),
+            if (place.label != 'AI staff') const Text('AI staff', style: TextStyle(fontSize: 13, color: C.text2)),
           ]),
         ),
         const Icon(Icons.chevron_right_rounded, color: C.text3),
