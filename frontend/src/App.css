@@ -476,6 +476,25 @@ a:hover {
   transform: scale(1.06);
 }
 
+/* Demi out on a run along the cards (DemiRun.jsx) */
+.ask-btn .demi-face {
+  transition: opacity 0.15s ease;
+}
+
+.ask-btn.is-out .demi-face {
+  opacity: 0;
+}
+
+.demi-run {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 25;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  visibility: hidden;
+  will-change: transform;
+}
+
 /* ---------- Menus ---------- */
 
 .popover-anchor {

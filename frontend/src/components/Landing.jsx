@@ -10,7 +10,8 @@ import {
   CertificateMock,
   CheckinMock,
   FeeMock,
-  GoddessMock,
+  DemiMock,
+  EmployeeMock,
   HomeMock,
   MapMock,
   ParentMock,
@@ -28,14 +29,14 @@ import "./landing.css";
 
 // Public page at godview.in for anyone not signed in. Claims are limited to
 // what Godview does today: no invented customers, numbers or certifications.
-// The hero is Goddess in her room, as in the app, answering a few questions;
+// The hero is Goddess, the AI receptionist, in her room, answering a few questions;
 // every other picture is a drawn product preview (LandingMocks.jsx).
 
 const MARQUEE = [
   "Android app", "Fees by UPI", "Printed receipts", "Fee reports", "Attendance", "Staff check-in",
   "Parent app", "Homework", "Exam results", "Datesheet and syllabus", "Timetable", "Calendar",
   "Admissions", "Visitor register", "Certificates", "Letterhead notices", "Bulk messages", "Student map",
-  "Buses and routes", "Student documents", "Home screen widgets", "Excel import", "Goddess AI assistant", "Data in India",
+  "Buses and routes", "Student documents", "Home screen widgets", "Excel import", "Demi, the AI helper", "AI staff", "Data in India",
 ];
 
 // What's new: pinned on computers, the picture changing as each one scrolls past.
@@ -62,11 +63,18 @@ const NEW = [
     points: ["You set the distance and the late time", "Their exact location is never saved", "Off until the owner turns it on"],
   },
   {
-    mock: GoddessMock,
-    kicker: "Goddess · Premium",
-    title: "Ask your school anything.",
-    body: "An AI assistant for owners, admins and principals. Type or speak a question and she answers from your school’s own data.",
-    points: ["Answers by voice or text", "Fees and attendance cards on request", "Insights on fees, transport and results"],
+    mock: DemiMock,
+    kicker: "Demi · Premium",
+    title: "Just ask Demi.",
+    body: "Parents ask about their own child, staff about their classes, and you about the whole school. Type or speak, and Demi answers from what’s already in Godview.",
+    points: ["Answers by voice or text", "Opens the right screen for you", "Nobody is told more than their app already shows them"],
+  },
+  {
+    mock: EmployeeMock,
+    kicker: "AI staff",
+    title: "Hire your AI staff.",
+    body: "A receptionist who asks why a child is away. An accountant who reminds about fees. Seven roles, each with their own work, from ₹2,000 a month on top of Premium.",
+    points: ["Hire only the ones you need", "They get the work ready, you approve it", "Let them go any time"],
   },
 ];
 
@@ -422,7 +430,7 @@ const THANKS_CLIP = "sales-thanks.mp4"; // once the form is sent
 const tenDigits = (v) => v.replace(/\D/g, "").replace(/^(?:91|0)(?=\d{10}$)/, "");
 
 
-// The hero: Goddess in her room, exactly as the app's assistant shows her,
+// The hero: Goddess, the AI receptionist, in the room her page in the app shows,
 // with no question box: a tap on a question and she answers aloud.
 // Browsers only allow sound a tap started, so she greets in writing.
 // scene: scrolling on comes down to the laptop in front of her

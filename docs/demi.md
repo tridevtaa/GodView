@@ -39,3 +39,12 @@ The `voice` function, asked with `voice: "demi"`: a young voice at a slightly
 quicker pace. `DEMI_VOICE_NAME` (optional secret) picks another. If it is off or
 over the free allowance, the phone's or browser's own voice is used, a little
 higher.
+
+## The dash across Home
+
+On computers, after 30 quiet seconds on Home, Demi hops out of the button, runs
+along the main card and the school's film, peeks over the edge, gets a fright
+and runs home. It happens once until the person is active again; a click, key
+or scroll ends it. `frontend/src/components/DemiRun.jsx` moves Demi over the
+page; the frames are one picture, `frontend/public/demi/run.webp`, drawn by
+`run.py` beside Demi's other Blender scripts.
