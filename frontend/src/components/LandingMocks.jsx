@@ -499,35 +499,44 @@ export function CheckinMock() {
   );
 }
 
-export function GoddessMock() {
+export function DemiMock() {
   return (
-    <div className="lpm lpm-goddess">
-      <div className="lpm-g-panel">
-        <div className="lpm-g-head">
-          <img src="/concierge/face.jpg" alt="" loading="lazy" />
-          <div>
-            <strong>Goddess</strong>
-            <span>Your school assistant</span>
-          </div>
-          <span className="lpm-g-tag">Premium</span>
-        </div>
-        <span className="lpm-g-ask">How much fee is pending in Grade 5?</span>
-        <div className="lpm-g-reply">
-          <p>
-            <b>{rupees(142800)}</b> is pending from 23 students in Grade 5. Six of them are more than two months behind.
-          </p>
-          <div className="lpm-g-card">
-            <span>Grade 5 fees collected</span>
-            <span className="lpm-meter">
-              <i style={{ "--w": "78%" }} />
+    <div className="lpm lpm-demi">
+      <img src="/demi/still.jpg" alt="" loading="lazy" />
+      <span className="lpm-d-ask">How much fee is pending in Grade 5?</span>
+      <div className="lpm-d-reply">
+        <p>
+          <b>{rupees(142800)}</b> is pending from 23 students. Six of them are more than two months behind.
+        </p>
+        <span className="lpm-meter">
+          <i style={{ "--w": "78%" }} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const AI_STAFF = [
+  ["speech-balloon", "Receptionist", 2000],
+  ["rupee", "Accountant", 3000],
+  ["admission", "Admissions officer", 3000],
+];
+
+export function EmployeeMock() {
+  return (
+    <div className="lpm lpm-her">
+      <strong className="lpm-her-name">AI staff</strong>
+      <div className="lpm-her-work">
+        {AI_STAFF.map(([pic, title, price]) => (
+          <div key={title}>
+            <img src={`/icons/godview/${pic}.webp`} alt="" width="30" height="30" loading="lazy" />
+            <span>
+              <b>{title}</b>
+              {rupees(price)}/month
             </span>
-            <b>78%</b>
+            <em>Hire</em>
           </div>
-        </div>
-        <div className="lpm-g-input">
-          <span>Ask Goddess anything</span>
-          <Icon name="mic" size={16} />
-        </div>
+        ))}
       </div>
     </div>
   );

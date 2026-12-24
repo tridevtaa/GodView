@@ -22,6 +22,7 @@ import { fillRows } from "../data/homeOrder.js";
 import { useFeeTrend, useWide } from "./HomeTrend.jsx";
 import { usePerms } from "../data/permissions.js";
 import CheckInCard from "./CheckIn.jsx";
+import DemiRun from "./DemiRun.jsx";
 import { localDay as iso } from "../data/dates.js";
 
 const n = (v) => Number(v || 0).toLocaleString("en-IN");
@@ -391,6 +392,7 @@ export default function HomePage({ school, me, role, students, loading, session,
 
   return (
     <div className="hc">
+      <DemiRun />
       {/* The film with the main card beside it (computers) or over its foot
           (phones); what needs doing underneath */}
       <div className="hc-lead">
