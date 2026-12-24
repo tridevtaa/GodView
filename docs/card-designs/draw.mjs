@@ -110,6 +110,9 @@ scene.visitor=()=>shade()+z(r(65,20,84,102,3,'wood')+r(70,25,74,97,1,'navy')+p('
 scene.funnel=()=>shade()+mail(104,78,1.03,-9,'jade')+z(turn(t(104,73,'?',51,'#1a645e',800),7))+star(48,33)+star(161,52,.62,teal);
 scene.seats=()=>shade()+chair(56,101,.89,'sky')+chair(147,100,.89,'teal')+chair(101,125,1.28,'sun')+star(116,23);
 scene.certs=()=>shade()+turn(z(page(41,27,121,83,'page')+r(46,32,111,73,3,'none','brass',2)+t(101,52,'Certificate',14,ink,700,'Georgia')+lines(62,61,78,3,8)+l('M66 94Q85 73 77 90T89 89L109 91',blue,1.3)),-10)+medal(142,96,.56,'sun',-14);
+// A UPI payment on the parent's Fees: the school checking it, and one it couldn't find
+scene.checking=()=>shade()+slip(84,68,1.08,-9,'#698498')+glass(121,70,1.02,-4)+t(121,82,'₹',34,teal,700,'Arial')+star(46,42,.9)+star(167,40,.5,teal);
+scene.notfound=()=>shade()+slip(92,68,1.1,-9,'#698498')+z(o(138,95,23,23,'red')+r(135.6,82,4.8,16,2.4,white)+o(138,104.5,3,3,white))+star(166,48,.7,coral);
 scene.docs=()=>shade()+file(97,78,1.07,-7,'sky')+glass(123,73,.96,-5);
 scene.records=()=>shade()+z(rep(4,i=>at(r(0,0,25,85,3,['teal','sky','red','sun'][i])+r(3,11,19,30,2,'page')+lines(6,17,13,3,5)+o(12,65,5,5,ink,white,1.3),41+i*28,32,1,i===3?-13:0)))+tick(165,100,1.84);
 scene.approvals=()=>shade()+at(sheet('teal'),88,73,1,-15)+at(z(p('M-12 -9Q-2 -24 -16 -41Q-32 -71 0 -70Q32 -71 16 -41Q2 -24 12 -9Z','wood')+r(-37,-15,74,16,4,'wood')+r(-35,0,70,6,2,'navy')),129,104,1,11)+tick(68,89,1.8)+star(41,45,.92);

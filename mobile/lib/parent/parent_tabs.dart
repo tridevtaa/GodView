@@ -160,7 +160,7 @@ class _FeesBodyState extends State<_FeesBody> {
     }
     final today = localDay();
     final f = FeeView(dues!, today);
-    final now = f.dueNow;
+    final now = f.dueNow, upi = widget.child.school['upi_id'] != null;
     final later = all ? f.upcoming : f.upcoming.take(3).toList();
     return RefreshIndicator(
       onRefresh: _load,
@@ -168,8 +168,10 @@ class _FeesBodyState extends State<_FeesBody> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 110),
         children: [
           if (error != null) ErrorNote('Couldn’t refresh balances. Check before paying.', onRetry: _load),
-          _FeesHero(f: f, dues: dues!, upi: widget.child.school['upi_id'] != null),
-          if (error == null && widget.child.school['upi_id'] != null) UpiPayCard(key: ValueKey(revision), child: widget.child, due: f.dueTotal, onSent: _load),
+          if (error == null && upi)
+            UpiPayCard(child: widget.child, due: f.dueTotal, revision: revision, onSent: _load, hero: (action) => _FeesHero(f: f, dues: dues!, upi: true, action: action))
+          else
+            _FeesHero(f: f, dues: dues!, upi: upi),
           if (now.isNotEmpty) ...[const SectionLabel('To pay now'), _Dues(dues: now, today: today, isNew: (d) => st.isNew('fees', d.raw['created_at']))],
           if (f.upcoming.isNotEmpty) ...[
             const SectionLabel('Coming up'),
@@ -324,10 +326,11 @@ class _Dues extends StatelessWidget {
 // The top of Fees: what's due now on the coloured card, how much of the
 // year is paid, and what's next.
 class _FeesHero extends StatelessWidget {
-  const _FeesHero({required this.f, required this.dues, this.upi = false});
+  const _FeesHero({required this.f, required this.dues, this.upi = false, this.action});
   final FeeView f;
   final List<Due> dues;
-  final bool upi; // the school takes UPI (UpiPayCard, under this)
+  final bool upi; // the school takes UPI (see UpiPayCard)
+  final Widget? action; // its Pay by UPI buttons
 
   @override
   Widget build(BuildContext context) {
@@ -372,6 +375,7 @@ class _FeesHero extends StatelessWidget {
               style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w500),
             ),
           ],
+          ?action,
         ],
       ),
     );

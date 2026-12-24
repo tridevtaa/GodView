@@ -1075,19 +1075,25 @@ function FeesTab({ child, family, onPick, since }) {
   if (!view) return <div className="pa-card pa-skeleton" aria-busy="true" />;
 
   const later = showAll ? view.upcoming : view.upcoming.slice(0, 3);
+  const total = (pay) =>
+    view.dueNow.length > 0 ? (
+      <section className="pa-due navy-card">
+        <span className="row-sub">Due now</span>
+        <strong>{rupees(view.dueTotal)}</strong>
+        {!child.school?.upi_id && <span className="row-sub">Pay at the school office.</span>}
+        {pay}
+      </section>
+    ) : (
+      <Empty small done about="payment" title="Nothing due right now" />
+    );
   return (
     <>
       {/* Each card carries its own total, so there's no separate summary. */}
       {family?.length > 1 && <FamilyFees family={family} child={child} current={view.dueTotal} onPick={onPick}/>}
-      {view.dueNow.length > 0 ? (
-        <>
-          {/* The total in the school's navy, then what it's made of */}
-          <section className="pa-due navy-card">
-            <span className="row-sub">Due now</span>
-            <strong>{rupees(view.dueTotal)}</strong>
-            {!child.school?.upi_id && <span className="row-sub">Pay at the school office.</span>}
-          </section>
-          {child.school?.upi_id && <UpiPay key={child.id} onRefresh={refresh} child={child} due={view.dueTotal} />}
+      {/* The total in the school's navy, with Pay by UPI on it, then payments
+          the school is checking, then what the total is made of */}
+      {child.school?.upi_id ? <UpiPay key={child.id} onRefresh={refresh} child={child} due={view.dueTotal} hero={total} /> : total()}
+      {view.dueNow.length > 0 && (
           <section className="pa-card">
             <ul className="pa-list">
               {view.dueNow.map((d) => (
@@ -1095,13 +1101,6 @@ function FeesTab({ child, family, onPick, since }) {
               ))}
             </ul>
           </section>
-        </>
-      ) : (
-        <>
-          <Empty small done about="payment" title="Nothing due right now" />
-          {/* Still shows UPI payments the school is checking */}
-          {child.school?.upi_id && <UpiPay onRefresh={refresh} child={child} due={0} />}
-        </>
       )}
 
       {view.upcoming.length > 0 && (

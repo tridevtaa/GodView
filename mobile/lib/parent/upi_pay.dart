@@ -14,8 +14,10 @@ import '../data/api.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
-import '../widgets/school_pass.dart';
+import '../widgets/card_shapes.dart' show hues;
 import '../widgets/common.dart';
+import '../widgets/school_pass.dart';
+import '../widgets/fact_card.dart';
 import 'parent_api.dart';
 import 'parent_home.dart' show shortDay;
 
@@ -55,7 +57,7 @@ String upiLink({String note = 'School fees', required String upiId, required Str
 Future<List<DbRow>> Function(String studentId) loadUpiClaims = (studentId) async => List<DbRow>.from(
   await db
       .from('upi_claims')
-      .select('id, amount, utr, paid_on, status, reason, created_at')
+      .select('id, amount, utr, paid_on, status, reason, decided_at, created_at')
       .eq('student_id', studentId)
       .or('status.eq.pending,created_at.gte.${DateTime.now().toUtc().subtract(const Duration(days: 14)).toIso8601String()}')
       .order('created_at', ascending: false),
@@ -64,12 +66,40 @@ Future<List<DbRow>> Function(String studentId) loadUpiClaims = (studentId) async
 Future<void> Function(String studentId, num amount, String utr, String paidOn) claimUpiPayment = (studentId, amount, utr, paidOn) =>
     db.rpc('claim_upi_payment', params: {'p_student': studentId, 'p_amount': amount, 'p_utr': utr, 'p_paid_on': paidOn});
 
-// On Fees, under the coloured card: payments the school is checking, and
-// the Pay by UPI button while something is due.
+num _amount(DbRow c) => num.tryParse('${c['amount']}') ?? 0;
+
+// What to tell the parent about payments they've sent in, newest first: those
+// the school is checking, those it couldn't find in the last two weeks (unless
+// sent again since), and the last one it confirmed, for three days. The website
+// has the same (data/upiNews.js).
+({List<DbRow> checking, List<DbRow> notFound, DbRow? received}) upiNews(List<DbRow> claims, DateTime now) {
+  bool within(Object? time, int days) {
+    final at = DateTime.tryParse('$time');
+    return at != null && now.difference(at).inDays < days;
+  }
+
+  final notFound = <DbRow>[];
+  for (final (i, c) in claims.indexed) {
+    final again = claims.take(i).any((n) => n['status'] != 'rejected' && _amount(n) == _amount(c));
+    if (c['status'] == 'rejected' && !again && within(c['created_at'], 14)) notFound.add(c);
+  }
+  return (
+    checking: [for (final c in claims) if (c['status'] == 'pending') c],
+    notFound: notFound,
+    received: claims.where((c) => c['status'] == 'confirmed' && within(c['decided_at'] ?? c['created_at'], 3)).firstOrNull,
+  );
+}
+
+// The top of Fees: the coloured card with Pay by UPI on it while something is
+// due, and a card under it for each payment the school is checking, couldn't
+// find or has just received. While one is being checked, it looks for the
+// school's answer by itself.
 class UpiPayCard extends StatefulWidget {
-  const UpiPayCard({super.key, required this.child, required this.due, this.onSent});
+  const UpiPayCard({super.key, required this.child, required this.due, required this.hero, this.revision = 0, this.onSent});
   final Child child;
   final num due;
+  final Widget Function(Widget? action) hero; // the coloured card, with the buttons on it
+  final int revision; // changes when the fees load again
   final VoidCallback? onSent;
 
   @override
@@ -79,66 +109,131 @@ class UpiPayCard extends StatefulWidget {
 class _UpiPayCardState extends State<UpiPayCard> {
   List<DbRow> claims = const [];
   bool checking = true, failed = false;
+  Timer? timer;
+  late final AppLifecycleListener opened;
 
   @override
   void initState() {
     super.initState();
+    opened = AppLifecycleListener(onResume: _look);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(UpiPayCard old) {
+    super.didUpdateWidget(old);
+    if (old.revision == widget.revision) return;
+    checking = true;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    opened.dispose();
+    timer?.cancel();
+    super.dispose();
   }
 
   Future<void> _load() async {
     try {
       final got = await loadUpiClaims(widget.child.id);
-      if (mounted) {
-        setState(() {
-          claims = got;
-          failed = false;
-          checking = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        claims = got;
+        failed = checking = false;
+      });
     } catch (_) {
-      if (mounted) {
-        setState(() {
-          failed = true;
-          checking = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        failed = true;
+        checking = false;
+      });
+    }
+    timer?.cancel();
+    if (claims.any((c) => c['status'] == 'pending')) timer = Timer.periodic(const Duration(seconds: 20), (_) => _look());
+  }
+
+  // Has the school answered? Then the balance and receipts have changed too.
+  Future<void> _look() async {
+    final waiting = {for (final c in claims) if (c['status'] == 'pending') c['id']};
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (waiting.isEmpty || checking || (state != null && state != AppLifecycleState.resumed)) return;
+    try {
+      final got = await loadUpiClaims(widget.child.id);
+      if (!mounted || checking) return;
+      final still = {for (final c in got) if (c['status'] == 'pending') c['id']};
+      if (!waiting.any((id) => !still.contains(id))) return;
+      if (widget.onSent case final reload?) return reload();
+      setState(() => claims = got);
+    } catch (_) {
+      // No internet for a moment: the next look will do.
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (checking) return const LinearProgressIndicator();
-    if (failed) return ErrorNote('Couldn’t check pending UPI payments.', onRetry: _load);
-    final pending = claims.where((c) => c['status'] == 'pending').fold<num>(0, (n, c) => n + (num.tryParse('${c['amount']}') ?? 0));
+    final news = upiNews(claims, DateTime.now());
+    final pending = news.checking.fold<num>(0, (n, c) => n + _amount(c));
     final remaining = ((widget.due - pending) * 100).round() / 100;
-    final recent = claims.where((c) {
-      final made = DateTime.tryParse('${c['created_at']}');
-      return c['status'] == 'pending' || (made != null && DateTime.now().difference(made).inDays < 14);
-    }).toList();
-    if (remaining <= 0 && recent.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Tile(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final c in recent) _status(c),
-            if (recent.isNotEmpty && widget.due > 0) const SizedBox(height: 10),
-            if (pending > 0) ...[
-              Text('${_money(pending)} awaiting school verification', style: const TextStyle(fontWeight: FontWeight.bold)),
-              const Text('Do not pay this amount again. The receipt appears after confirmation.'),
-              TextButton.icon(onPressed: widget.onSent ?? _load, icon: const Icon(Icons.refresh), label: const Text('Refresh payment status')),
-            ],
-            if (remaining > 0) ...[
-              FilledButton.icon(onPressed: () => _openPayment(remaining), icon: const Icon(Icons.qr_code_rounded, size: 19), label: Text('Pay ${_money(remaining)} by UPI')),
-              TextButton(onPressed: () => _openPayment(remaining, enterUtr: true), child: const Text('I’ve already paid · Enter UTR')),
-            ],
-          ],
-        ),
-      ),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      widget.hero(remaining <= 0 || failed ? null : _pay(remaining)),
+      if (failed)
+        Padding(padding: const EdgeInsets.only(top: 12), child: ErrorNote('Couldn’t check your UPI payments.', onRetry: _load))
+      else ...[
+        if (news.checking.isNotEmpty)
+          CardName(
+            'upi-checking',
+            'With the school',
+            child: CardFrame(
+              value: _money(pending),
+              text: news.checking.length == 1 ? _paidOn(news.checking.first) : 'in ${news.checking.length} payments',
+              note: 'Don’t pay this again.',
+              child: const _Steps(),
+            ),
+          ),
+        for (final c in news.notFound)
+          CardName(
+            'upi-notfound',
+            'Not confirmed',
+            child: CardFrame(
+              value: _money(_amount(c)),
+              text: _paidOn(c),
+              note: switch ('${c['reason'] ?? ''}'.trim()) { '' => 'The school couldn’t find it.', final why => why },
+              child: remaining <= 0
+                  ? null
+                  : Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(backgroundColor: hues['clay']!.deep, minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 18)),
+                        onPressed: checking ? null : () => _openPayment(remaining, enterUtr: true),
+                        child: const Text('Enter the UTR again'),
+                      ),
+                    ),
+            ),
+          ),
+        if (news.received case final c?)
+          CardName('upi-received', 'Payment received', child: CardFrame(value: _money(_amount(c)), text: _paidOn(c), note: 'Your receipt is below.')),
+      ],
+    ]);
   }
+
+  String _paidOn(DbRow c) => 'paid ${shortDay('${c['paid_on']}')}';
+
+  Widget _pay(num remaining) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const SizedBox(height: 18),
+    FilledButton.icon(
+      style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: C.brand, disabledBackgroundColor: const Color(0x99FFFFFF), disabledForegroundColor: C.brand),
+      onPressed: checking ? null : () => _openPayment(remaining),
+      icon: const Icon(Icons.qr_code_rounded, size: 19),
+      label: Text(checking ? 'Checking payments…' : 'Pay ${_money(remaining)} by UPI'),
+    ),
+    const SizedBox(height: 2),
+    TextButton(
+      style: TextButton.styleFrom(foregroundColor: Colors.white, disabledForegroundColor: const Color(0x99FFFFFF), minimumSize: const Size(0, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      onPressed: checking ? null : () => _openPayment(remaining, enterUtr: true),
+      child: const Text('I’ve already paid'),
+    ),
+  ]);
 
   Future<void> _openPayment(num due, {bool enterUtr = false}) async {
     final sent = await showModalBottomSheet<bool>(
@@ -156,37 +251,42 @@ class _UpiPayCardState extends State<UpiPayCard> {
       widget.onSent?.call();
     }
   }
+}
 
-  Widget _status(DbRow c) {
-    final status = c['status'] as String? ?? 'pending';
-    final (icon, color, text) = switch (status) {
-      'confirmed' => (Icons.check_circle_rounded, C.success, 'received, receipt below'),
-      'rejected' => (Icons.cancel_rounded, C.danger, 'not confirmed. ${c['reason'] ?? ''}'),
-      _ => (Icons.schedule_rounded, C.warning, 'the school is checking it'),
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: _money((c['amount'] as num?) ?? 0),
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  TextSpan(text: ' by UPI, ${shortDay('${c['paid_on']}')}: $text'),
-                ],
-              ),
-              style: const TextStyle(fontSize: 13.5, color: C.text2),
-            ),
-          ),
-        ],
-      ),
+// Where a sent payment has got to: paid, the school checks it, the receipt.
+class _Steps extends StatelessWidget {
+  const _Steps();
+
+  @override
+  Widget build(BuildContext context) {
+    final hue = hues['sun']!;
+    const good = Color(0xFF41A690), quiet = Color(0xFFDDE2E6);
+    Widget dot(Color color, Widget child, {Color? ring}) => Container(
+      width: 28,
+      height: 28,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: ring == null ? null : Border.all(color: ring, width: 2)),
+      child: child,
+    );
+    Widget line(Color a, Color b) => Expanded(child: Container(height: 3, decoration: BoxDecoration(gradient: LinearGradient(colors: [a, b]))));
+    Widget word(String text, TextAlign align, {bool on = false}) => Expanded(
+      child: Text(text, textAlign: align, style: TextStyle(fontSize: 12.5, height: 1.3, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: on ? hue.deep : C.text2)),
+    );
+    return Semantics(
+      label: 'Paid. The school is checking it. The receipt comes next.',
+      excludeSemantics: true,
+      child: Column(children: [
+        const SizedBox(height: 4),
+        Row(children: [
+          dot(good, const Icon(Icons.check_rounded, size: 17, color: Colors.white)),
+          line(good, hue.main),
+          dot(hue.main, const Icon(Icons.search_rounded, size: 17, color: Colors.white)),
+          line(quiet, quiet),
+          dot(Colors.white, const Icon(Icons.receipt_long_rounded, size: 14, color: Color(0xFF8A96A3)), ring: quiet),
+        ]),
+        const SizedBox(height: 6),
+        Row(children: [word('Paid', TextAlign.left), word('School checks', TextAlign.center, on: true), word('Receipt', TextAlign.right)]),
+      ]),
     );
   }
 }

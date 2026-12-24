@@ -21814,17 +21814,24 @@ button.hc-card:active {
 }
 
 /* Paying the school's UPI ID (UpiPay.jsx, the parent's Fees) */
-.upi-pay-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
+.pa-due:has(.upi-pay) { padding-bottom: 10px; }
+.upi-pay { display: grid; gap: 4px; margin-top: 16px; }
+.upi-pay .btn { justify-content: center; min-height: 50px; border-radius: 999px; font-size: 16px; font-weight: 700; }
+.upi-already { min-height: 42px; border: 0; background: none; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.upi-already:hover { text-decoration: underline; }
+.upi-already:focus-visible { outline: 2px solid #fff; border-radius: 12px; }
 
-.upi-pay-row .btn {
-  margin-left: auto;
-}
+/* Where a sent payment has got to */
+.hcx-body > .upi-steps { position: relative; display: flex; justify-content: space-between; }
+.upi-steps > span { position: relative; display: grid; justify-items: center; gap: 6px; flex: 1; font-weight: 500; }
+.upi-steps > span:first-child { justify-items: start; }
+.upi-steps > span:last-child { justify-items: end; }
+.upi-steps i { z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid #dde2e6; border-radius: 50%; background: #fff; color: #6d7a88; }
+.upi-steps .is-done i { border-color: #41a690; background: #41a690; color: #fff; }
+.upi-steps .is-now i { border-color: var(--main); background: var(--main); color: #fff; }
+.upi-steps .is-now { color: var(--deep); font-weight: 700; }
+.upi-steps::before { content: ""; position: absolute; top: 13px; left: 26px; right: 26px; height: 3px; background: linear-gradient(90deg, #41a690, var(--main) 50%, #dde2e6 50%); }
+.hcx-body .upi-again:not(.hc-mini) { min-height: 40px; padding: 0 18px; border-radius: 999px; background: var(--deep); color: #fff; font-size: 14px; font-weight: 600; }
 
 .upi-sheet {
   box-sizing: border-box;
@@ -21987,31 +21994,6 @@ button.hc-card:active {
   background: transparent;
 }
 .upi-sheet-body button:disabled { opacity: .5; cursor: default; }
-
-.upi-status {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-  font-size: 13.5px;
-}
-
-.upi-status li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.upi-status li .icon {
-  flex: none;
-  margin-top: 2px;
-}
-
-.upi-status .is-pending .icon { color: var(--warning); }
-.upi-status .is-confirmed .icon { color: var(--success); }
-.upi-status .is-rejected .icon { color: var(--danger); }
 
 a.btn.is-disabled {
   opacity: 0.5;
