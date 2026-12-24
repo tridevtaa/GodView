@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- Draws the home screen widgets to look at (WidgetPreview.kt); only adb may ask. -->
+        <receiver android:name="in.godview.godview.WidgetPreview" android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
 </manifest>

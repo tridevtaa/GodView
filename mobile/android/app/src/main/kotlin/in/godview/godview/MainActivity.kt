@@ -13,7 +13,6 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        Cutout.register(messenger)
         MethodChannel(messenger, "in.godview.app/upi").setMethodCallHandler { call, result ->
             val png = call.arguments as? ByteArray
             when {

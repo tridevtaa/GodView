@@ -4,13 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.res.ColorStateList
-import android.graphics.Color
-import android.net.Uri
-import android.os.Build
-import android.util.SizeF
-import android.view.View
-import android.widget.RemoteViews
+import android.graphics.BitmapFactory
+import android.os.Bundle
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -18,7 +13,7 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetPlugin
 import es.antonborri.home_widget.HomeWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -30,11 +25,11 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-// The home screen widget: a ring for attendance and up to three figures, as
-// on Home. The app saves them when Home loads (lib/data/widget_sync.dart);
-// GodviewRefresh fetches them every 15 minutes with the app closed. A tap
-// opens the app.
-class GodviewWidget : HomeWidgetProvider() {
+// What every Godview widget shares: refreshed every 15 minutes while there is
+// one, and drawn again when it's resized.
+abstract class GodviewDrawnWidget : HomeWidgetProvider() {
+    abstract fun show(context: Context, manager: AppWidgetManager, id: Int, data: SharedPreferences)
+
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         GodviewRefresh.schedule(context)
@@ -47,59 +42,35 @@ class GodviewWidget : HomeWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray, widgetData: SharedPreferences) {
         GodviewRefresh.schedule(context)
-        for (id in appWidgetIds) {
-            // Wide: the school's building too, at the top right (WidgetLook).
-            val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                RemoteViews(mapOf(SizeF(110f, 100f) to build(context, widgetData, false), SizeF(230f, 100f) to build(context, widgetData, true)))
-            } else {
-                build(context, widgetData, true)
-            }
-            appWidgetManager.updateAppWidget(id, views)
-        }
+        for (id in appWidgetIds) show(context, appWidgetManager, id, widgetData)
     }
 
-    private fun build(context: Context, widgetData: SharedPreferences, wide: Boolean): RemoteViews {
-        run {
-            val v = RemoteViews(context.packageName, R.layout.godview_widget)
-            fun s(key: String) = widgetData.getString(key, null) ?: ""
-            val title = s("gv_title")
-            // A tap opens the page it's about (the app routes ?go= as a notification's).
-            fun open(go: String) = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, Uri.parse("in.godview.app://widget?homeWidget&go=$go"))
-            v.setOnClickPendingIntent(R.id.widget_root, open("home"))
-            if (title.isEmpty()) {
-                v.setTextViewText(R.id.title, "Godview")
-                v.setViewVisibility(R.id.body, View.GONE)
-                v.setViewVisibility(R.id.signed_out, View.VISIBLE)
-                WidgetLook.apply(v, widgetData, false, false, false, R.id.updated)
-                return v
-            }
-            v.setViewVisibility(R.id.body, View.VISIBLE)
-            v.setViewVisibility(R.id.signed_out, View.GONE)
-            v.setTextViewText(R.id.title, title)
-            v.setTextViewText(R.id.ring_text, s("gv_ring_text"))
-            v.setTextViewText(R.id.ring_label, s("gv_ring_label"))
-            v.setTextViewText(R.id.updated, s("gv_updated"))
-            v.setViewVisibility(R.id.updated, View.VISIBLE)
-            WidgetLook.apply(v, widgetData, true, wide, false, R.id.updated)
-            val share = s("gv_ring").toDoubleOrNull() ?: 0.0
-            v.setOnClickPendingIntent(R.id.ring_box, open("attendance"))
-            v.setProgressBar(R.id.ring, 100, Math.round(share * 100).toInt(), false)
-            val color = try { Color.parseColor(s("gv_color")) } catch (e: Exception) { context.getColor(R.color.godview_accent) }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                v.setColorStateList(R.id.ring, "setProgressTintList", ColorStateList.valueOf(color))
-            }
-            val labels = intArrayOf(R.id.s1_label, R.id.s2_label, R.id.s3_label)
-            val values = intArrayOf(R.id.s1_value, R.id.s2_value, R.id.s3_value)
-            val rows = intArrayOf(R.id.s1, R.id.s2, R.id.s3)
-            for (i in 0..2) {
-                val label = s("gv_s${i + 1}_label")
-                v.setViewVisibility(rows[i], if (label.isEmpty()) View.GONE else View.VISIBLE)
-                v.setTextViewText(labels[i], label)
-                v.setTextViewText(values[i], s("gv_s${i + 1}_value"))
-                v.setOnClickPendingIntent(rows[i], open(s("gv_s${i + 1}_go").ifEmpty { "home" }))
-            }
-            return v
-        }
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        show(context, appWidgetManager, appWidgetId, HomeWidgetPlugin.getData(context))
+    }
+}
+
+// The Godview widget: attendance and the figure that matters most, as on
+// Home. The app saves them when Home loads (lib/data/widget_sync.dart);
+// GodviewRefresh fetches them every 15 minutes with the app closed.
+class GodviewWidget : GodviewDrawnWidget() {
+    override fun show(context: Context, manager: AppWidgetManager, id: Int, data: SharedPreferences) {
+        fun s(key: String) = data.getString(key, null) ?: ""
+        val child = s("gv_ring_label") == "Present this month"
+        val figure = if (s("gv_s1_label").isEmpty()) null else CardRow(s("gv_s1_label"), s("gv_s1_value"), s("gv_s1_go"))
+        val day = if (s("gv_title").isEmpty()) null else Summary(
+            s("gv_title"), s("gv_ring").toDoubleOrNull(), figure, s("gv_updated"),
+            // A school wears its logo, a child their initials
+            if (child || s("gv_logo").isEmpty()) null else BitmapFactory.decodeFile(s("gv_logo")),
+        )
+        val says = if (day == null) "Open Godview to see your day here." else
+            "${day.title}. Attendance ${WidgetArt.percent(day.ring)}. ${figure?.label ?: ""} ${figure?.value ?: ""}"
+        val art = WidgetArt.of(context)
+        WidgetViews.show(
+            context, manager, id, "home", says, large = false,
+            halves = if (figure == null) emptyList() else listOf("attendance", figure.go), rows = emptyList(), draw = { w, h, d -> art.summary(day, w, h, d) },
+        )
     }
 }
 
