@@ -22,7 +22,7 @@ import 'package:godview/parent/parent_state.dart';
 import 'package:godview/screens/checkin.dart';
 import 'package:godview/screens/home_cards.dart';
 import 'package:godview/widgets/fact_card.dart';
-import 'package:godview/screens/goddess.dart';
+import 'package:godview/screens/demi.dart';
 import 'package:godview/screens/messages.dart';
 import 'package:godview/screens/two_step.dart';
 import 'package:godview/screens/notices.dart';
@@ -73,9 +73,11 @@ Future<void> loadFonts() async {
   }
 }
 
-AppState sample(String role) {
+bool premiumFamily = false; // the parents' school is on Premium
+
+AppState sample(String role, {String plan = 'free'}) {
   final user = User(id: 'u1', appMetadata: const {}, userMetadata: const {'full_name': 'Priya Sharma'}, aud: 'authenticated', createdAt: '2026-01-01', email: 'priya@example.com');
-  final school = School({'id': 's1', 'name': 'Demo Public School', 'slug': 'demo', 'created_at': '2026-01-01'});
+  final school = School({'id': 's1', 'name': 'Demo Public School', 'slug': 'demo', 'plan': plan, 'created_at': '2026-01-01'});
   final app = AppState(user: user, memberships: [Membership(role: role, school: school, fullName: 'Priya Sharma')], membership: Membership(role: role, school: school, fullName: 'Priya Sharma'));
   app.session = AcademicSession({'id': 'x', 'name': '2026-27', 'starts_on': '2026-04-01', 'ends_on': '2027-03-31'});
   final names = ['Aarav Mehta', 'Diya Gupta', 'Kabir Singh', 'Isha Rani', 'Vivaan Jain', 'Anaya Kaur', 'Reyansh Rao', 'Myra Bansal', 'Arjun Verma', 'Sara Khan'];
@@ -307,8 +309,8 @@ void main() {
           {'id': 'u2', 'student_id': 'st9', 'amount': 2200, 'utr': '512398765432', 'paid_on': localDayPlus(0), 'created_at': at(0, 9), 'student': {'name': 'Kabir Rani'}},
         ];
     papi.parentFamily = () async => [
-          papi.Child(student: Student({'id': 'st3', 'name': 'Isha Rani', 'admission_no': 'A/1203', 'school_id': 's1'}, {'class': '4', 'section': 'A'}, null), school: school, sessionId: 'x', sessionName: '2026-27'),
-          papi.Child(student: Student({'id': 'st9', 'name': 'Kabir Rani', 'admission_no': 'A/1290', 'school_id': 's1'}, {'class': 'KG 2'}, null), school: school, sessionId: 'x', sessionName: '2026-27'),
+          papi.Child(student: Student({'id': 'st3', 'name': 'Isha Rani', 'admission_no': 'A/1203', 'school_id': 's1'}, {'class': '4', 'section': 'A'}, null), school: {...school, 'plan': premiumFamily ? 'premium' : 'free'}, sessionId: 'x', sessionName: '2026-27'),
+          papi.Child(student: Student({'id': 'st9', 'name': 'Kabir Rani', 'admission_no': 'A/1290', 'school_id': 's1'}, {'class': 'KG 2'}, null), school: {...school, 'plan': premiumFamily ? 'premium' : 'free'}, sessionId: 'x', sessionName: '2026-27'),
         ];
     papi.parentUnread = () async => [
           {'student_id': 'st3', 'section': 'homework', 'unread': 2, 'seen_at': at(1)},
@@ -428,20 +430,42 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/home-customise.png'));
   });
 
-  testWidgets('goddess: a swipe across Home (owner)', skip: !preview, (t) async {
-    askGoddess = (_) async => {'say': 'Fees due now are ₹13,000 from 4 students. Opening Fees for you.', 'mood': 'concerned', 'action': {'type': 'go', 'target': 'fees'}};
-    await shot(t, AppScope(state: sample('owner'), child: const Shell()), 'goddess-pre');
+  testWidgets('Demi: a swipe across Home (owner)', skip: !preview, (t) async {
+    askDemi = (_) async => {'say': 'Fees due now are ₹13,000 from 4 students. Opening Fees for you.', 'mood': 'concerned', 'action': {'type': 'go', 'target': 'fees'}};
+    await shot(t, AppScope(state: sample('owner', plan: 'premium'), child: const Shell()), 'demi-home');
     await t.fling(find.text('Collected today'), const Offset(300, 0), 1500);
     await t.pumpAndSettle();
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/goddess.png'));
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi.png'));
     await t.tap(find.text('How much fee is due?'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/goddess-answer.png'));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-answer.png'));
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();
-    expect(find.byType(GoddessScreen), findsNothing); // she went to Fees
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/goddess-went.png'));
+    expect(find.byType(DemiScreen), findsNothing); // on to Fees
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-went.png'));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Demi: a teacher sends no figures, only Premium has the face', skip: !preview, (t) async {
+    Map<String, Object?>? sent;
+    askDemi = (b) async {
+      sent = b;
+      return {'say': 'Two are away in Grade 4 A today, Kabir and Myra. Everyone else is in!', 'mood': 'neutral', 'action': {'type': 'none', 'target': ''}};
+    };
+    await shot(t, AppScope(state: sample('teacher'), child: const Shell()), 'demi-pre');
+    expect(find.byTooltip('Ask Demi'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await shot(t, AppScope(state: sample('teacher', plan: 'premium'), child: const Shell()), 'demi-pre');
+    await t.tap(find.byTooltip('Ask Demi'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Who’s absent today?'));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(sent!['facts'], isEmpty);
+    expect(sent!.containsKey('student_id'), isFalse);
+    expect([for (final p in sent!['pages'] as List) p[0]], isNot(contains('fees')));
+    await t.pump(const Duration(seconds: 8));
     await t.pumpWidget(const SizedBox());
   });
 
@@ -772,6 +796,32 @@ void main() {
   });
 
   ParentScope parentApp() => ParentScope(state: ParentState(phone: '+919876543213'), child: const ParentShell());
+
+  testWidgets('Demi: a parent asks about their child', skip: !preview, (t) async {
+    premiumFamily = true;
+    addTearDown(() => premiumFamily = false);
+    Map<String, Object?>? sent;
+    askDemi = (b) async {
+      sent = b;
+      return {'say': 'There’s Maths for today: page 24, questions 1 to 10.', 'mood': 'neutral', 'action': {'type': 'go', 'target': 'homework'}, 'student_id': 'st9'};
+    };
+    await shot(t, parentApp(), 'demi-parent-home');
+    await t.tap(find.byTooltip('Ask Demi'));
+    await t.pumpAndSettle();
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-parent.png'));
+    await t.tap(find.text('What’s the homework?'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-parent-answer.png'));
+    expect(sent!['student_id'], 'st3');
+    expect(sent!['facts'], isEmpty);
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    expect(find.byType(DemiScreen), findsNothing);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-parent-went.png')); // the child it was about
+    await t.pumpWidget(const SizedBox());
+  });
 
   testWidgets('UPI: parent pays, staff confirm', skip: !preview, (t) async {
     await shot(t, parentApp(), 'upi-pre');

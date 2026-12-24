@@ -10,10 +10,10 @@ import 'package:video_player/video_player.dart';
 import '../data/api.dart';
 import '../env.dart';
 
-// Goddess's voice, as on the web: her own voice from the voice function
-// (Google, cached, free up to a monthly allowance), or the phone's voice
-// when that is off, slow or used up.
-class GoddessVoice {
+// Demi's voice, as on the web: a young, playful one from the voice function
+// (Google, cached, free up to a monthly allowance), or the phone's voice,
+// pitched up, when that is off, slow or used up.
+class DemiVoice {
   final _tts = FlutterTts();
   VideoPlayerController? _player;
   int _seq = 0;
@@ -30,19 +30,20 @@ class GoddessVoice {
     try {
       await _tts.awaitSpeakCompletion(true);
       await _tts.setLanguage('en-IN');
-      await _tts.setSpeechRate(defaultTargetPlatform == TargetPlatform.iOS ? 0.5 : 0.48);
+      await _tts.setSpeechRate(defaultTargetPlatform == TargetPlatform.iOS ? 0.52 : 0.5);
+      await _tts.setPitch(1.3);
       if (defaultTargetPlatform == TargetPlatform.iOS) {
-        await _female();
+        await _brightVoice();
         await _tts.setSharedInstance(true);
         await _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [IosTextToSpeechAudioCategoryOptions.mixWithOthers, IosTextToSpeechAudioCategoryOptions.duckOthers]);
       }
     } catch (_) {}
   }
 
-  // The iPhone's Indian English voice is a man's (Rishi): she is a woman, so
-  // pick a woman's voice, Indian English first, then British (as her own
-  // voice), then any English; the best quality installed.
-  Future<void> _female() async {
+  // The iPhone's Indian English voice (Rishi) is deep: Demi sounds young, so
+  // pick a higher voice, Indian English first, then British, then any
+  // English; the best quality installed.
+  Future<void> _brightVoice() async {
     final all = [for (final v in (await _tts.getVoices as List? ?? const [])) if (v is Map) Map<String, dynamic>.from(v)];
     int rank(Map<String, dynamic> v) {
       final locale = '${v['locale']}';
@@ -56,7 +57,7 @@ class GoddessVoice {
     await _tts.setVoice({'name': '${pick['name']}', 'locale': '${pick['locale']}', if (pick['identifier'] != null) 'identifier': '${pick['identifier']}'});
   }
 
-  // Stops whatever she is saying.
+  // Stops whatever is being said.
   Future<void> stop() async {
     _seq++;
     speaking = false;
@@ -69,7 +70,7 @@ class GoddessVoice {
   }
 
   // Says [text]. [onStart] runs when the sound begins; the future ends when
-  // she has finished (or was stopped). mood: pleased, concerned, sorry or ''.
+  // it is finished (or was stopped). mood: pleased, concerned, sorry or ''.
   Future<void> say(String schoolId, String text, String mood, {required void Function() onStart}) async {
     await stop();
     final n = ++_seq;
@@ -79,7 +80,7 @@ class GoddessVoice {
         final bytes = await _cloud(schoolId, text, mood).timeout(_cloudWait);
         if (n != _seq) return;
         final dir = await getTemporaryDirectory();
-        final file = File('${dir.path}/goddess-$n.mp3');
+        final file = File('${dir.path}/demi-$n.mp3');
         await file.writeAsBytes(bytes, flush: true);
         final p = VideoPlayerController.file(file);
         await p.initialize();
@@ -117,7 +118,7 @@ class GoddessVoice {
     if (n == _seq) speaking = false;
   }
 
-  // Her voice as an MP3, straight from the function (the client library
+  // Demi's voice as an MP3, straight from the function (the client library
   // would read it as text).
   static Future<Uint8List> _cloud(String schoolId, String text, String mood) async {
     final token = db.auth.currentSession?.accessToken;
@@ -129,7 +130,7 @@ class GoddessVoice {
         ..set('Authorization', 'Bearer $token')
         ..set('apikey', supabaseKey)
         ..contentType = ContentType.json;
-      req.add(utf8.encode(jsonEncode({'school_id': schoolId, 'text': text, 'mood': mood})));
+      req.add(utf8.encode(jsonEncode({'school_id': schoolId, 'text': text, 'mood': mood, 'voice': 'demi'})));
       final res = await req.close();
       final bytes = await consolidateHttpClientResponseBytes(res);
       if (res.statusCode != 200 || bytes.isEmpty || res.headers.contentType?.subType == 'json') throw 'voice';

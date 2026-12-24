@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "react";
 
-// The Goddess's small portrait: mostly still, and every so often she tilts
-// her head and looks away in thought (cut from think.mp4 in /concierge/).
-// Nothing is downloaded until her first move; with reduced motion, or if
-// the phone refuses to play it, she just stays still.
-const REST_MS = 14000;
+// Demi's small face: still, and every so often a blink and a look around
+// (cut from an idle clip). Nothing is downloaded until the first move; with
+// reduced motion, or if the phone refuses to play it, it stays still.
+const REST_MS = 9000;
 
-export default function GoddessFace({ wait = 3000 }) {
+export default function DemiFace({ wait = 2500 }) {
   const video = useRef(null);
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -27,5 +26,5 @@ export default function GoddessFace({ wait = 3000 }) {
       v.pause();
     };
   }, [wait]);
-  return <video ref={video} className="goddess-face" src="/concierge/face.mp4" poster="/concierge/face.jpg" muted playsInline preload="none" aria-hidden="true" />;
+  return <video ref={video} className="demi-face" src="/demi/face.mp4" poster="/demi/face.jpg" muted playsInline preload="none" aria-hidden="true" />;
 }

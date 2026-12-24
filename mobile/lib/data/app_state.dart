@@ -47,6 +47,8 @@ class AppState extends ChangeNotifier {
   String get role => membership.role;
   bool get leads => role != 'teacher';
   int level(String area) => perms[area] ?? defaultLevel(role, area);
+  // Demi, the assistant: Premium schools.
+  bool get hasDemi => school.raw['plan'] == 'premium' && level('assistant') >= 1;
   bool get seesFees => level('fees') >= 1;
   bool get collectsFees => level('fees') >= 2;
   // Teachers mark only the classes they're class teacher of; leads see all.

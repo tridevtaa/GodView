@@ -1,0 +1,244 @@
+/* Demi's page: the assistant (concierge.css) in Demi's light studio instead
+   of a room. Demi stands on the left, on a phone at the top; dark words on
+   soft colour, white cards. The clips have a flat backdrop (--dm-floor) that
+   fades out at the edges, so there is no frame to see. */
+
+:root .cg.cg-demi {
+  --dm-floor: #f1eef6;
+  --cg-ink: #17182b;
+  --cg-ink-2: #5b5d72;
+  --cg-glass: rgba(255, 255, 255, 0.78);
+  --cg-glass-2: #fff;
+  --cg-line: rgba(23, 24, 43, 0.1);
+  --cg-glow: #2a7fc9;
+  /* Colour only around Demi, never behind: the clips carry the plain floor. */
+  background:
+    radial-gradient(75% 26% at 40% -12%, #fddccd 0%, transparent 100%),
+    radial-gradient(48% 60% at 100% 0%, #cdeeea 0%, transparent 100%),
+    radial-gradient(48% 70% at 100% 100%, #e0d2f3 0%, transparent 100%),
+    radial-gradient(60% 24% at 15% 112%, #cfeef0 0%, transparent 100%),
+    var(--dm-floor);
+}
+
+:root .cg.cg-demi .cg-shade,
+:root .cg.cg-demi .cv-col::before {
+  display: none;
+}
+
+/* Demi: the frame is 5:4 and Demi fills most of its height. */
+:root .cg.cg-demi .cg-stage,
+:root .cg.cg-demi .cg-still {
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: calc(var(--cg-side) * 0.2);
+  width: min(56vw, 100vh);
+  height: auto;
+  aspect-ratio: 5 / 4;
+  transform: translateY(-50%);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 8%, #000 95%, transparent);
+  -webkit-mask-composite: source-in;
+  mask: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent) intersect, linear-gradient(transparent, #000 8%, #000 95%, transparent);
+}
+
+:root .cg.cg-demi .cg-stage video,
+:root .cg.cg-demi .cg-still {
+  object-fit: contain;
+  object-position: 50% 50%;
+}
+
+:root .cg.cg-demi .cg-brand {
+  color: var(--cg-ink);
+  font-weight: 600;
+  text-shadow: none;
+}
+
+:root .cg.cg-demi .cg-icon {
+  background: var(--cg-glass);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root .cg.cg-demi .cg-icon:hover {
+  background: #fff;
+}
+
+:root .cg.cg-demi .cg-icon.is-on {
+  background: #e5533d;
+  color: #fff;
+  box-shadow: 0 0 0 6px rgba(229, 83, 61, 0.18);
+}
+
+:root .cg.cg-demi .cv-title,
+:root .cg.cg-demi .cv-reply-text {
+  color: var(--cg-ink);
+  text-shadow: none;
+}
+
+:root .cg.cg-demi .cg-error {
+  color: #b3392a;
+}
+
+:root .cg.cg-demi .cg-ask,
+:root .cg.cg-demi .cv-ask,
+:root .cg.cg-demi .cv-link,
+:root .cg.cg-demi .cv-close,
+:root .cg.cg-demi .cv-page,
+:root .cg.cg-demi .cg-card {
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 1px 2px rgba(40, 36, 70, 0.06), 0 10px 28px rgba(40, 36, 70, 0.08);
+  color: var(--cg-ink);
+  text-shadow: none;
+}
+
+:root .cg.cg-demi .cg-ask {
+  padding: 7px 7px 7px 22px;
+  background: #fff;
+}
+
+:root .cg.cg-demi .cg-ask:focus-within {
+  box-shadow: 0 0 0 2px var(--cg-glow), 0 10px 28px rgba(40, 36, 70, 0.1);
+}
+
+:root .cg.cg-demi .cg-ask input::placeholder {
+  color: #7a7c90;
+}
+
+:root .cg.cg-demi .cg-ask .cg-icon:not(.is-on) {
+  border-color: transparent;
+  background: #17182b;
+  color: #fff;
+}
+
+:root .cg.cg-demi .cv-ask:hover,
+:root .cg.cg-demi .cv-link:hover,
+:root .cg.cg-demi .cv-close:hover,
+:root .cg.cg-demi .cv-page:hover {
+  background: #fff;
+  color: var(--cg-ink);
+}
+
+:root .cg.cg-demi .cv-ask.is-on {
+  background: #fff;
+}
+
+:root .cg.cg-demi .cv-ask-icon,
+:root .cg.cg-demi .cv-link-icon,
+:root .cg.cg-demi .cv-page-icon {
+  background: #e3f1fc;
+  color: #1c66a8;
+}
+
+/* Questions to tap: as wide as their words. */
+:root .cg.cg-demi .dm-asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+:root .cg.cg-demi .dm-asks .cv-link {
+  padding: 0 18px;
+  font-weight: 500;
+}
+
+:root .cg.cg-demi button:focus-visible {
+  outline: 2px solid var(--cg-glow);
+  outline-offset: 2px;
+}
+
+/* The report cards: dark on white. */
+:root .cg.cg-demi .cg-card {
+  background: #fff;
+}
+
+:root .cg.cg-demi .cg-meter {
+  flex: none;
+}
+
+@media (min-width: 761px) {
+  /* A report needs the height. */
+  :root .cg.cg-demi.has-card .cg-talk {
+    --cg-top: 92px;
+  }
+}
+
+:root .cg.cg-demi .cg-card-open {
+  border-color: var(--cg-line);
+}
+
+:root .cg.cg-demi .cg-card-open:hover,
+:root .cg.cg-demi .cg-card-x:hover {
+  background: #f1f1f6;
+}
+
+:root .cg.cg-demi .cg-meter,
+:root .cg.cg-demi .cg-col i {
+  background: #dfe6ef;
+}
+
+:root .cg.cg-demi .cg-meter i,
+:root .cg.cg-demi .cg-col.is-now i {
+  background: #2a7fc9;
+}
+
+:root .cg.cg-demi .cg-col b {
+  border-bottom-color: var(--cg-line);
+}
+
+:root .cg.cg-demi .cg-rows {
+  border-top-color: var(--cg-line);
+}
+
+:root .cg.cg-demi.is-dragging {
+  box-shadow: 0 12px 48px rgba(40, 36, 70, 0.22);
+}
+
+@media (max-width: 760px) {
+  :root .cg.cg-demi {
+    background:
+      radial-gradient(90% 26% at 0% 72%, #fde6da 0%, transparent 100%),
+      radial-gradient(90% 34% at 100% 96%, #e0d2f3 0%, transparent 100%),
+      radial-gradient(80% 26% at 0% 104%, #cfeef0 0%, transparent 100%),
+      var(--dm-floor);
+  }
+
+  :root .cg.cg-demi .cg-stage,
+  :root .cg.cg-demi .cg-still {
+    top: calc(56px + env(safe-area-inset-top));
+    left: 50%;
+    width: min(118vw, 62vh);
+    transform: translateX(-50%);
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* A report open: Demi steps back to make room. */
+  :root .cg.cg-demi.has-card .cg-stage,
+  :root .cg.cg-demi.has-card .cg-still {
+    width: min(70vw, 38vh);
+  }
+
+  :root .cg.cg-demi .cg-talk {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  /* No row of pages below: the question box sits at the foot. */
+  :root .cg.cg-demi.no-pages .cg-talk {
+    bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  :root .cg.cg-demi .dm-asks {
+    gap: 8px;
+  }
+
+  :root .cg.cg-demi .dm-asks .cv-link {
+    padding: 0 14px;
+  }
+
+  /* On a phone the box comes last, under the thumb. */
+  :root .cg.cg-demi .cg-talk > .cg-ask {
+    order: 6 !important;
+  }
+}

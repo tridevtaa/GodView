@@ -94,9 +94,11 @@ async function run(e, schoolId, section) {
 // enabled: this person can see insights here (Premium, and a role allowed
 // to); auto: and may start the daily refresh.
 export function useInsights(school, section, enabled = true) {
-  // Goddess off for this person (role permissions): no insights.
+  // Demi off for this person (role permissions): no insights. Others on the
+  // staff have Demi without them (can_see_insight in the database).
   const perms = usePerms();
-  const on = Boolean(enabled && perms.assistant >= 1 && school?.plan === "premium");
+  const leads = ["owner", "admin", "principal"].includes(perms.role ?? "owner");
+  const on = Boolean(enabled && leads && perms.assistant >= 1 && school?.plan === "premium");
   const key = `${school?.id}:${section}`;
   const [, rerender] = useReducer((x) => x + 1, 0);
   useEffect(() => {

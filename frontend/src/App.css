@@ -384,7 +384,7 @@ a:hover {
   object-fit: cover;
 }
 
-/* The account, and the assistant beside it (Premium leads) */
+/* The account, and Demi beside it (Premium) */
 .topbar-right {
   display: flex;
   flex-shrink: 0;
@@ -392,13 +392,13 @@ a:hover {
   gap: 10px;
 }
 
-/* Her small portrait in the top bar */
-.goddess-face {
+/* Demi's small face in the top bar */
+.demi-face {
   display: block;
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: #cdbfae;
+  background: #f1eef6;
   object-fit: cover;
 }
 
@@ -17101,12 +17101,12 @@ button.class-face:hover {
   }
 }
 
-/* Goddess coming down over Home with the finger (pwa/goddessSwipe.js) */
+/* Demi coming down over Home with the finger (pwa/goddessSwipe.js) */
 .cg-scrim {
   position: fixed;
   inset: 0;
   z-index: 149;
-  background: #0e0b09;
+  background: #2a2838;
   opacity: 0;
   pointer-events: none;
   will-change: opacity;

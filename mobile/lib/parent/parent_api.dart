@@ -74,7 +74,7 @@ Future<List<Child>> _parentFamily() async {
       .inFilter('id', ids)
       .order('name');
   final schoolIds = {for (final k in kids) '${k['school_id']}'}.toList();
-  const fields = 'id, name, short_name, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email';
+  const fields = 'id, name, short_name, plan, logo_path, hero_video_path, hero_poster_path, theme_color, upi_id, upi_name, address, city, state, pincode, phone, phone_2, email';
   Future<List<DbRow>> schoolsForFamily() async {
     if (schoolIds.isEmpty) return [];
     try {

@@ -9,7 +9,9 @@ import '../widgets/account_switcher.dart';
 import '../widgets/ph.dart';
 
 import '../push.dart' as push;
+import '../data/demi_asks.dart';
 import '../data/widget_sync.dart';
+import '../screens/demi.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kept_nav.dart';
@@ -28,6 +30,9 @@ class ParentShell extends StatefulWidget {
 
   // For screens inside: switch tabs (e.g. Home's cards).
   static void goTo(BuildContext context, String tab) => context.findAncestorStateOfType<_ParentShellState>()?.go(tab);
+
+  // Demi, about this parent's own children (Premium schools).
+  static void askDemi(BuildContext context) => context.findAncestorStateOfType<_ParentShellState>()?._askDemi();
 
   @override
   State<ParentShell> createState() => _ParentShellState();
@@ -167,6 +172,20 @@ class _ParentShellState extends State<ParentShell> with WidgetsBindingObserver {
       'requests' || 'inbox' => 'messages',
       _ => 'home',
     });
+  }
+
+  void _askDemi() {
+    final child = state.child;
+    if (child == null) return;
+    openDemi(
+      context,
+      schoolId: child.schoolId,
+      name: '',
+      child: (child.id, child.name),
+      pages: const [('home', 'Home'), ('fees', 'Fees'), ('results', 'Results'), ('homework', 'Homework'), ('datesheet', 'Datesheet'), ('inbox', 'Messages'), ('attendance', 'Attendance'), ('notices', 'Notices'), ('calendar', 'Calendar')],
+      asks: demiAsks('parent'),
+      onAct: (_, target, id) => _open(push.PushTarget(go: target, child: id)),
+    );
   }
 
   void _shown(String title, String body, push.PushTarget? to) {

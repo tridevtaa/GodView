@@ -2,6 +2,7 @@
 // Google Chirp 3 HD voice (British English by default) and returns an MP3. The mood
 // sets her pace a little (a touch brighter for good news, slower for
 // worrying news or an apology); the voice itself follows the wording.
+// Demi's voice (voice: "demi") is a younger one, a touch quicker.
 // Lines already spoken ("Opening Fees.") come from a private storage
 // cache, so they cost nothing the second time.
 //
@@ -23,7 +24,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const KEY = Deno.env.get("GOOGLE_TTS_KEY") ?? "";
 const VOICE = Deno.env.get("VOICE_NAME") || "en-GB-Chirp3-HD-Sulafat";
-const LANG = VOICE.split("-").slice(0, 2).join("-");
+const DEMI = Deno.env.get("DEMI_VOICE_NAME") || "en-IN-Chirp3-HD-Leda";
 const MONTHLY = Number(Deno.env.get("VOICE_MONTHLY_CHARS")) || 900_000;
 const SCHOOL_DAILY = Number(Deno.env.get("VOICE_SCHOOL_DAILY_CHARS")) || 30_000;
 const BUCKET = "voice-cache";
@@ -39,6 +40,7 @@ const audio = (body: Blob | Uint8Array) => new Response(body as BodyInit, { head
 
 // Mood from the app -> speaking rate.
 const PACE: Record<string, number> = { pleased: 1.03, concerned: 0.94, sorry: 0.94 };
+const DEMI_PACE: Record<string, number> = { "": 1.06, pleased: 1.1, concerned: 0.98, sorry: 0.98 };
 
 async function sha(s: string) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -95,21 +97,26 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  // Same people as the assistant: owners, admins and the principal of a
-  // Premium school. Checked while the cache is looked up.
+  // Same people as the assistant: staff who have it on, and the parents, of
+  // a Premium school. Checked while the cache is looked up.
   let uid = "";
   const allowed = (async () => {
     const { data: auth } = await user.auth.getUser();
     if (!auth?.user) return "signed_out";
     uid = auth.user.id;
-    const { data: isAdmin } = await user.rpc("is_school_admin", { school: school_id });
-    const { data: isPrincipal } = isAdmin ? { data: false } : await user.rpc("is_principal", { school: school_id });
-    if (!isAdmin && !isPrincipal) return "not_allowed";
+    const [{ data: isStaff }, { data: isParent }] = await Promise.all([
+      user.rpc("can", { p_school: school_id, p_area: "assistant", p_level: 1 }),
+      user.rpc("is_parent_in_school", { school: school_id }),
+    ]);
+    if (!isStaff && !isParent) return "not_allowed";
     const { data: school } = await user.from("schools").select("plan").eq("id", school_id).single();
     return school?.plan === "premium" ? "" : "premium";
   })();
-  const rate = PACE[mood] ?? 1;
-  const path = `lines/${await sha(`${VOICE}|${rate}|${text}`)}.mp3`;
+  // Apps from before Demi don't send a voice, and keep the one they had.
+  const demi = body.voice === "demi";
+  const speaker = demi ? DEMI : VOICE;
+  const rate = demi ? DEMI_PACE[mood] ?? DEMI_PACE[""] : PACE[mood] ?? 1;
+  const path = `lines/${await sha(`${speaker}|${rate}|${text}`)}.mp3`;
   const [no, cached, used] = await Promise.all([allowed, store().download(path), usedThisMonth()]);
   if (no) return fail(no, no === "signed_out" ? 401 : 403);
   if (cached.data) return audio(cached.data);
@@ -131,7 +138,7 @@ Deno.serve(async (req) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       input: { text },
-      voice: { languageCode: LANG, name: VOICE },
+      voice: { languageCode: speaker.split("-").slice(0, 2).join("-"), name: speaker },
       audioConfig: { audioEncoding: "MP3", speakingRate: rate },
     }),
   }).catch(() => null);
