@@ -46,7 +46,7 @@ class SmallCard extends InheritedWidget {
   bool updateShouldNotify(SmallCard old) => false;
 }
 
-// Which of Home's cards this is, for its name, picture and colours.
+// Which of Home's cards this is, for its name and picture.
 class CardName extends InheritedWidget {
   const CardName(this.id, this.label, {super.key, required super.child});
   final String id, label;
@@ -66,15 +66,12 @@ class CardFrame extends StatelessWidget {
   final Widget? child;
   final VoidCallback? onTap;
 
-  static Hue hueOf(BuildContext context) => hues[(cardLooks[CardName.of(context)?.id] ?? plainLook).$2]!;
-
   @override
   Widget build(BuildContext context) {
     final name = CardName.of(context), small = SmallCard.of(context);
-    final (scene, hueName, _) = cardLooks[name?.id] ?? plainLook;
-    final hue = hues[hueName]!;
+    final (scene, _) = cardLooks[name?.id] ?? plainLook;
     final bare = child == null; // nothing under the words: a larger picture
-    final eyebrow = name == null ? null : Text(name.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w600, color: hue.deep));
+    final eyebrow = name == null ? null : Text(name.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, height: 1.25, fontWeight: FontWeight.w600, color: C.text2));
     final head = value == null
         ? Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: small ? 15 : 17, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: -.4, color: C.text))
         : Text.rich(
@@ -94,13 +91,6 @@ class CardFrame extends StatelessWidget {
     return HomeTile(
       onTap: onTap,
       inset: EdgeInsets.zero,
-      behind: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: bare && !small
-              ? LinearGradient(begin: const Alignment(-.5, -.2), end: Alignment.centerRight, colors: [Colors.white, Color.lerp(Colors.white, hue.wash, .25)!, hue.wash], stops: const [0, .45, 1])
-              : LinearGradient(begin: Alignment.topRight, end: const Alignment(-.1, 1), colors: [hue.wash, Color.lerp(Colors.white, hue.wash, .24)!, Colors.white], stops: const [0, .38, .7]),
-        ),
-      ),
       child: small
           ? Padding(
               padding: const EdgeInsets.fromLTRB(15, 10, 10, 15),
@@ -160,10 +150,10 @@ class FactCard extends StatelessWidget {
       return null;
     }
 
-    final (_, hue, usual) = cardLooks[CardName.of(context)?.id] ?? plainLook;
+    final (_, usual) = cardLooks[CardName.of(context)?.id] ?? plainLook;
     final small = SmallCard.of(context);
     // Nothing to show: no empty chart, only its lines if it has any
-    final drawn = small || (f.value == null && f.rows.isEmpty) ? null : child ?? cardShape(shape ?? usual, f, hues[hue]!, open: open, who: who);
+    final drawn = small || (f.value == null && f.rows.isEmpty) ? null : child ?? cardShape(shape ?? usual, f, cardHue, open: open, who: who);
     return CardFrame(value: f.value, text: f.text, onTap: onTap, child: drawn);
   }
 }

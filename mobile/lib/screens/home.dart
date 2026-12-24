@@ -6,6 +6,7 @@ import '../data/format.dart';
 import '../data/home_facts.dart';
 import '../widgets/common.dart';
 import '../widgets/customise_home.dart';
+import '../widgets/card_shapes.dart' show cardHue;
 import '../widgets/fact_card.dart';
 import '../widgets/home_art.dart';
 import '../widgets/hero_home.dart';
@@ -461,7 +462,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
     collected == null ? null : Fact(short(collected!.$1), 'in ${DateFormat('MMMM').format(DateTime.now())}', [row('This time last month', short(collected!.$2))]),
     failed: collectionFailed ? 'this month’s fees' : null,
     onTap: () => Shell.goTo(context, 'fees'),
-    child: collected == null ? null : Builder(builder: (context) => MonthLine(now: collected!.$3, last: collected!.$4, color: CardFrame.hueOf(context).main)),
+    child: collected == null ? null : MonthLine(now: collected!.$3, last: collected!.$4, color: cardHue.main),
   );
 
   Widget _week() {

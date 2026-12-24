@@ -18,9 +18,9 @@ export const EmptyPic = ({ text, done }) => {
 };
 
 // Which of Home's cards this is: { id, label, people }, for its name,
-// picture and colours, and the faces of the students on it.
+// picture, and the faces of the students on it.
 export const CardName = createContext(null);
-const PLAIN = ["tasks", "ash", "lines"];
+const PLAIN = ["tasks", "lines"];
 const lookOf = (name) => LOOKS[name?.id] ?? PLAIN;
 
 // The frame every card on Home shares: its name, one figure (or a few words
@@ -29,10 +29,10 @@ const lookOf = (name) => LOOKS[name?.id] ?? PLAIN;
 // go sits above that.
 export function CardFrame({ value = null, text, note, onClick, children }) {
   const name = useContext(CardName);
-  const [scene, hue] = lookOf(name);
+  const [scene] = lookOf(name);
   const Head = onClick ? "button" : "div";
   return (
-    <section className={`hc-card hcx h-${hue}${children ? "" : " is-bare"}`}>
+    <section className={`hc-card hcx${children ? "" : " is-bare"}`}>
       <img className="hcx-pic" src={`/cards/${scene}.webp`} alt="" width={150} height={115} loading="lazy" decoding="async" />
       <Head className="hcx-head" {...(onClick && { type: "button", onClick })}>
         {name && <span className="hcx-name">{name.label}</span>}
@@ -61,6 +61,6 @@ export default function FactCard({ fact, name, onClick, onStudent, shape, childr
   };
   // Nothing to show: no empty chart, only its lines if it has any
   const quiet = fact.value === null && !fact.rows.length;
-  const drawn = quiet ? null : children || CardShape({ shape: shape ?? lookOf(card)[2], fact, open, people: card?.people });
+  const drawn = quiet ? null : children || CardShape({ shape: shape ?? lookOf(card)[1], fact, open, people: card?.people });
   return <CardFrame value={fact.value} text={fact.text} note={fact.note} onClick={onClick}>{drawn}</CardFrame>;
 }
