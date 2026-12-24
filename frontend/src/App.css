@@ -20918,6 +20918,18 @@ button.hc-card:active {
   box-shadow: var(--shadow-sm);
 }
 
+.gva-asked {
+  margin-bottom: 16px;
+}
+
+.gva-asked .gva-row {
+  cursor: default;
+}
+
+.gva-asked .gva-row-name {
+  white-space: normal;
+}
+
 .gva-skeleton {
   height: 240px;
 }

@@ -3,6 +3,7 @@ import '../widgets/ph.dart';
 
 import '../data/app_state.dart';
 import 'academics.dart';
+import 'ai_employee.dart';
 import 'fees.dart';
 import 'home.dart';
 import '../push.dart';
@@ -130,8 +131,13 @@ class _ShellState extends State<Shell> {
         openStaffAccess(nav.context, app);
         return;
       }
+      if (to.go == 'ai-employee' && app.hasEmployee) {
+        go('home');
+        openEmployee(nav.context, app);
+        return;
+      }
       if (to.go == 'attendance' && !app.seesAttendance) return go('home');
-      if (to.go == 'attendance' || to.go == 'homework') {
+      if (to.go == 'attendance' || to.go == 'homework' || to.go == 'results') {
         go('home'); // over Home, so the tab bar doesn't point at another tab
         return go('academics', to.go);
       }

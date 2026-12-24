@@ -2,6 +2,8 @@ import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   adminAddOwner,
+  adminAiSet,
+  adminAiStaff,
   adminArchiveSchool,
   adminCreateSchool,
   adminDeleteSchool,
@@ -14,6 +16,7 @@ import {
   heroUrl,
   logoUrl,
 } from "../data/api.js";
+import { AI_ROLES, monthly } from "../data/aiEmployee.js";
 import { logOut } from "./AuthGate.jsx";
 import { LogoMark } from "./Logo.jsx";
 import Icon from "./Icon.jsx";
@@ -70,15 +73,15 @@ export default function AdminSchools({ user, inSchool }) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState(null); // school id being edited
+  const [hired, setHired] = useState([]); // AI staff asked for or at work, every school
 
-  const load = useCallback(
-    () =>
-      adminSchools().then(
+  const load = useCallback(() => {
+    adminAiStaff().then(setHired, () => {});
+    return adminSchools().then(
         (rows) => (setSchools(rows), setError("")),
         (e) => setError(why(e, "Couldn’t load schools. Check your connection."))
-      ),
-    []
-  );
+      );
+  }, []);
   useEffect(() => {
     load();
   }, [load]);
@@ -133,6 +136,8 @@ export default function AdminSchools({ user, inSchool }) {
           </label>
         )}
 
+        <HireRequests asked={hired.filter((h) => h.status === "asked")} onChanged={load} />
+
         {error && <p className="field-error">{error}</p>}
         {!schools && !error && <div className="gva-list gva-skeleton" aria-busy="true" />}
 
@@ -176,8 +181,50 @@ export default function AdminSchools({ user, inSchool }) {
           }}
         />
       )}
-      {editing && <EditSchool school={editing} onClose={() => setOpen(null)} onChanged={load} onDeleted={() => (setOpen(null), load())} />}
+      {editing && <EditSchool school={editing} hired={hired.filter((h) => h.school_id === editing.id)} onClose={() => setOpen(null)} onChanged={load} onDeleted={() => (setOpen(null), load())} />}
     </main>
+  );
+}
+
+// Owners asking to hire AI staff: once they have paid, switch them on.
+function HireRequests({ asked, onChanged }) {
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  if (!asked.length) return null;
+  async function set(h, on) {
+    setBusy(h.school_id + h.role);
+    setError("");
+    try {
+      await adminAiSet(h.school_id, h.role, on);
+      await onChanged();
+    } catch (e) {
+      setError(why(e, "Couldn’t save. Check your connection and try again."));
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <section className="gva-list gva-asked" aria-label="Hire requests">
+      {asked.map((h) => (
+        <div key={h.school_id + h.role} className="gva-row">
+          <span className="gva-row-main">
+            <span className="gva-row-name">
+              {h.school}: AI {h.title}, {monthly(h.price)}
+            </span>
+            <span className="row-sub">
+              {[h.asked_by, new Date(h.asked_at).toLocaleDateString("en-IN", { day: "numeric", month: "short" }), h.plan !== "premium" && "Not on Premium"].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          <button className="btn btn-secondary btn-sm" disabled={!!busy} onClick={() => set(h, false)}>
+            Decline
+          </button>
+          <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => set(h, true)}>
+            {busy === h.school_id + h.role ? "Starting…" : "Paid, start"}
+          </button>
+        </div>
+      ))}
+      {error && <p className="field-error">{error}</p>}
+    </section>
   );
 }
 
@@ -281,7 +328,7 @@ function AddSchool({ taken, onClose, onAdded }) {
   );
 }
 
-function EditSchool({ school, onClose, onChanged, onDeleted }) {
+function EditSchool({ school, hired, onClose, onChanged, onDeleted }) {
   const initial = { name: school.name, short_name: school.short_name ?? "", slug: school.slug, plan: school.plan };
   const [form, setForm] = useState(initial);
   const [busy, setBusy] = useState(""); // what's saving
@@ -423,6 +470,26 @@ function EditSchool({ school, onClose, onChanged, onDeleted }) {
               <span className="row-sub">MP4, up to 20 MB. Plays on Home in the phone app.</span>
             </div>
           </div>
+
+          <h3>AI staff{hired.some((h) => h.status === "working") && ` · ${monthly(hired.filter((h) => h.status === "working").reduce((a, h) => a + h.price, 0))}`}</h3>
+          <ul className="gva-owners">
+            {Object.entries(AI_ROLES).map(([role, { title }]) => {
+              const h = hired.find((x) => x.role === role);
+              const on = h?.status === "working";
+              return (
+                <li key={role}>
+                  <span>
+                    {title}
+                    {h && <span className="row-sub"> {[h.name, monthly(h.price), !on && "asked"].filter(Boolean).join(" · ")}</span>}
+                  </span>
+                  <button className="btn btn-secondary btn-sm" disabled={!!busy} onClick={() => run(`ai-${role}`, () => adminAiSet(school.id, role, !on), on ? `${title} stopped` : `${title} started`)}>
+                    {busy === `ai-${role}` ? "Saving…" : on ? "Stop" : "Start"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {form.plan !== "premium" && <p className="row-sub gva-note">They only work on the Premium plan.</p>}
 
           <h3>Owners</h3>
           <ul className="gva-owners">

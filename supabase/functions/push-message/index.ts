@@ -8,8 +8,9 @@
 // A cancelled payment ({ cancel }: its payment-log row) comes from a trigger
 // in the database; cancel_push() tells each owner (see its migration).
 // So does a request to join ({ access }: its id); access_push() tells owners.
-// And an approved attendance reminder ({ nudge }: its ai_employee_log id);
-// nudge_push() tells the class teachers.
+// And the AI staff's: an approved note to staff ({ nudge }: its
+// ai_employee_log id; nudge_push()), and a hire asked for, started or ended
+// ({ hire }: its ai_staff id; hire_push() tells Godview or the owners).
 // The everyday ones ({ slot }: attendance reminders, morning to-do…) come
 // from pg_cron; daily_push() decides those (see its migration).
 // Who may ask: the daily slots, cancels, join requests and reminders carry the database's secret
@@ -83,8 +84,8 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply({ sent: 0 }, 405);
 
-  const { message, notice, batch, slot, cancel, access, nudge } = await req.json().catch(() => ({}));
-  const id = message ?? notice ?? batch ?? access ?? nudge;
+  const { message, notice, batch, slot, cancel, access, nudge, hire } = await req.json().catch(() => ({}));
+  const id = message ?? notice ?? batch ?? access ?? nudge ?? hire;
   const daily = typeof slot === "string" && /^[a-z-]{2,30}$/.test(slot);
   const cancelled = Number.isSafeInteger(cancel) && cancel > 0;
   if (!daily && !cancelled && (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id))) return reply({ sent: 0 }, 400);
@@ -92,7 +93,7 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  if (daily || cancelled || access || nudge) {
+  if (daily || cancelled || access || nudge || hire) {
     if (!same(req.headers.get("x-push-secret") ?? "", Deno.env.get("PUSH_SECRET") ?? "")) return reply({ sent: 0 }, 401);
   } else {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
@@ -107,6 +108,8 @@ Deno.serve(async (req) => {
     ? await admin.rpc("access_push", { p_request: id })
     : nudge
     ? await admin.rpc("nudge_push", { p_log: id })
+    : hire
+    ? await admin.rpc("hire_push", { p_hire: id })
     : message
     ? await admin.rpc("message_push", { p_message: id })
     : batch

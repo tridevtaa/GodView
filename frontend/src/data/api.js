@@ -1457,15 +1457,20 @@ export async function sendBulkMessage(schoolId, studentIds, body) {
   return batch;
 }
 
-// The school's AI employee: what she has ready, doing one job once approved,
-// and her name (owner only).
+// The AI staff: who there is to hire, who works here and what they have ready;
+// doing one job once approved; hiring, naming and letting go (owner only).
 export const aiEmployeeJobs = async (schoolId) => must(await supabase.rpc("ai_employee_jobs", { p_school: schoolId }));
-export async function runAiJob(schoolId, job, studentIds, body) {
-  const r = must(await supabase.rpc("ai_employee_run", { p_school: schoolId, p_job: job, p_students: studentIds ?? null, p_body: studentIds ? body : null }));
+export async function runAiJob(schoolId, job, ids, body) {
+  const r = must(await supabase.rpc("ai_staff_run", { p_school: schoolId, p_job: job, p_ids: ids, p_body: body ?? null }));
   if (r.batch) announceBatch(r.batch);
   return r;
 }
-export const nameAiEmployee = async (schoolId, name) => must(await supabase.rpc("name_ai_employee", { p_school: schoolId, p_name: name }));
+export const hireAi = async (schoolId, role, name, price) => must(await supabase.rpc("ai_hire", { p_school: schoolId, p_role: role, p_name: name, p_price: price }));
+export const nameAi = async (schoolId, role, name) => must(await supabase.rpc("ai_rename", { p_school: schoolId, p_role: role, p_name: name }));
+export const letGoAi = async (schoolId, role) => must(await supabase.rpc("ai_let_go", { p_school: schoolId, p_role: role }));
+// Godview admins: everyone asked for or at work, and switching one on or off
+export const adminAiStaff = async () => must(await supabase.rpc("admin_ai_staff"));
+export const adminAiSet = async (schoolId, role, on) => must(await supabase.rpc("admin_ai_set", { p_school: schoolId, p_role: role, p_on: on }));
 
 export async function sendMessage(studentId, body) {
   const saved = must(await supabase.rpc("send_message", { student: studentId, p_body: body }));
