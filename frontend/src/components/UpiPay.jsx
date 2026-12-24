@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle, Copy, PencilSimple, QrCode } from "@phosphor-icons/react";
+import { Check, CheckCircle, Copy, MagnifyingGlass, PencilSimple, QrCode, Receipt } from "@phosphor-icons/react";
 import qrcode from "qrcode-generator";
 import { claimUpiPayment, parentUpiClaims } from "../data/api.js";
 import { rupees } from "../data/money.js";
 import { localDay, today } from "../data/dates.js";
 import { feeNote, upiLink, upiReference } from "../data/upi.js";
+import { upiNews } from "../data/upiNews.js";
+import { CardFrame, CardName } from "./FactCard.jsx";
 import Icon from "./Icon.jsx";
 
 const day = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -192,60 +194,102 @@ function PayDetails({ child, amount, startAtUtr, onDismiss, onSent }) {
   </dialog>;
 }
 
-export function UpiPay({ child, due: balance, onRefresh }) {
-  const [checking,setChecking]=useState(true);
-  const [unavailable,setUnavailable]=useState(false);
+// The top of Fees: the coloured card (hero) with Pay by UPI on it while
+// something is due, and a card under it for each payment the school is
+// checking, couldn't find or has just received. While one is being checked,
+// it looks for the school's answer by itself.
+export function UpiPay({ child, due: balance, onRefresh, hero }) {
+  const [checking, setChecking] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
   const [claims, setClaims] = useState([]);
-  const pending = claims.filter((c)=>c.status==="pending").reduce((s,c)=>s+Number(c.amount),0);
-  const due = Math.max(0, balance - pending);
+  const [step, setStep] = useState("idle"); // idle | pay | utr
   const school = child.school;
-  const [step, setStep] = useState("idle"); // idle | pay | utr | sent
+
   const load = useCallback(() => {
     setChecking(true);
-    return parentUpiClaims(child.id).then((rows)=>{setClaims(rows);setUnavailable(false);},()=>setUnavailable(true)).finally(()=>setChecking(false));
-  },[child.id]);
+    return parentUpiClaims(child.id)
+      .then((rows) => { setClaims(rows); setUnavailable(false); }, () => setUnavailable(true))
+      .finally(() => setChecking(false));
+  }, [child.id]);
+  useEffect(() => { load(); }, [load]);
+
+  const news = upiNews(claims);
+  const pending = news.checking.reduce((s, c) => s + Number(c.amount), 0);
+  const n = Number(Math.max(0, balance - pending).toFixed(2));
+
+  // Has the school answered? Then the balance and receipts have changed too.
+  const waiting = news.checking.map((c) => c.id).join();
+  const answered = useRef(onRefresh);
+  answered.current = onRefresh;
   useEffect(() => {
-    load();
-  }, [load]);
-  const n = Number(due.toFixed(2));
-  const recent = claims.filter((c) => c.status === "pending" || Date.now() - new Date(c.created_at) < 14 * 864e5);
+    if (!waiting) return;
+    let live = true;
+    const look = async () => {
+      if (document.hidden) return;
+      try {
+        const rows = await parentUpiClaims(child.id);
+        const still = new Set(rows.filter((c) => c.status === "pending").map((c) => c.id));
+        if (live && !waiting.split(",").every((id) => still.has(id))) answered.current();
+      } catch {
+        // No internet for a moment: the next look will do
+      }
+    };
+    const t = setInterval(look, 20000);
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      live = false;
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [waiting, child.id]);
 
-  if(checking) return <p role="status">Checking UPI payments…</p>;
-  if(unavailable) return <p role="alert">Couldn’t check pending payments. <button className="link-btn" onClick={load}>Retry</button></p>;
-  if (n <= 0 && !recent.length) return null;
+  const paid = (c) => `paid ${day(c.paid_on)}`;
   return (
-    <section className="pa-card">
-      {pending > 0 && <div role="status">
-        <strong>{rupees(pending)} awaiting school verification</strong>
-        <p>Do not pay this amount again. The receipt appears after confirmation.</p>
-        <button type="button" className="link-btn" onClick={onRefresh ?? load}>Refresh payment status</button>
-      </div>}
-      {recent.length > 0 && (
-        <ul className="upi-status">
-          {recent.map((c) => (
-            <li key={c.id} className={`is-${c.status}`}>
-              <Icon name={c.status === "rejected" ? "x" : c.status === "confirmed" ? "check" : "refresh"} size={14} />
-              <span>
-                <strong>{rupees(c.amount)}</strong> by UPI, {day(c.paid_on)}:{" "}
-                {c.status === "pending" ? "the school is checking it" : c.status === "confirmed" ? "received, receipt below" : `not confirmed. ${c.reason ?? ""}`}
-              </span>
-            </li>
-          ))}
-        </ul>
+    <>
+      {hero(
+        n > 0 && !unavailable && (
+          <div className="upi-pay">
+            <button type="button" className="btn btn-primary" disabled={checking} onClick={() => setStep("pay")}>
+              {checking ? "Checking payments…" : <><QrCode size={19} aria-hidden="true" /> Pay {rupees(n)} by UPI</>}
+            </button>
+            <button type="button" className="upi-already" disabled={checking} onClick={() => setStep("utr")}>I’ve already paid</button>
+          </div>
+        )
       )}
-
-      {n > 0 && (
-        <div className="upi-pay-row">
-          {step === "sent" && <span className="row-sub">Sent. The school will confirm it and your receipt will appear here.</span>}
-          <button type="button" className="link-btn" onClick={() => setStep("utr")}>I’ve already paid · Enter UTR</button>
-          <button type="button" className="btn btn-primary" onClick={() => setStep("pay")}>
-            Pay {rupees(n)} by UPI
-          </button>
-          {(step === "pay" || step === "utr") && <PayDetails key={[child.id, school.upi_id, school.upi_name, school.upi_mcc, n].join(":")}
-            child={child} amount={n} startAtUtr={step === "utr"}
-            onDismiss={() => setStep("idle")} onSent={() => { setStep("sent"); load(); }} />}
-        </div>
+      {unavailable && <p role="alert" className="pa-card">Couldn’t check your UPI payments. <button type="button" className="link-btn" onClick={load}>Retry</button></p>}
+      {!unavailable && news.checking.length > 0 && (
+        <CardName.Provider value={{ id: "upi-checking", label: "With the school" }}>
+          <CardFrame value={rupees(pending)} text={news.checking.length === 1 ? paid(news.checking[0]) : `in ${news.checking.length} payments`} note="Don’t pay this again.">
+            <Steps />
+          </CardFrame>
+        </CardName.Provider>
       )}
-    </section>
+      {!unavailable && news.notFound.map((c) => (
+        <CardName.Provider key={c.id} value={{ id: "upi-notfound", label: "Not confirmed" }}>
+          <CardFrame value={rupees(c.amount)} text={paid(c)} note={c.reason?.trim() || "The school couldn’t find it."}>
+            {n > 0 && <button type="button" className="upi-again" disabled={checking} onClick={() => setStep("utr")}>Enter the UTR again</button>}
+          </CardFrame>
+        </CardName.Provider>
+      ))}
+      {!unavailable && news.received && (
+        <CardName.Provider value={{ id: "upi-received", label: "Payment received" }}>
+          <CardFrame value={rupees(news.received.amount)} text={paid(news.received)} note="Your receipt is below." />
+        </CardName.Provider>
+      )}
+      {step !== "idle" && n > 0 && (
+        <PayDetails key={[child.id, school.upi_id, school.upi_name, school.upi_mcc, n].join(":")}
+          child={child} amount={n} startAtUtr={step === "utr"}
+          onDismiss={() => setStep("idle")} onSent={() => { setStep("idle"); load(); }} />
+      )}
+    </>
   );
 }
+
+// Where a sent payment has got to: paid, the school checks it, the receipt.
+const Steps = () => (
+  <span className="upi-steps" role="img" aria-label="Paid. The school is checking it. The receipt comes next.">
+    <span className="is-done"><i><Check size={16} weight="bold" /></i>Paid</span>
+    <span className="is-now"><i><MagnifyingGlass size={16} weight="bold" /></i>School checks</span>
+    <span><i><Receipt size={15} /></i>Receipt</span>
+  </span>
+);

@@ -91,11 +91,8 @@ AppState sample(String role) {
   return app;
 }
 
-Future<void> shot(WidgetTester t, Widget w, String name, {Size size = const Size(390, 844)}) async {
-  t.view.physicalSize = size * 3;
-  t.view.devicePixelRatio = 3;
-  await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: w));
-  await t.pumpAndSettle();
+// Pictures load outside a test's own clock.
+Future<void> pictures(WidgetTester t) async {
   await t.runAsync(() async {
     for (final e in find.byType(Image).evaluate()) {
       final image = (e.widget as Image).image;
@@ -103,6 +100,14 @@ Future<void> shot(WidgetTester t, Widget w, String name, {Size size = const Size
     }
   });
   await t.pumpAndSettle();
+}
+
+Future<void> shot(WidgetTester t, Widget w, String name, {Size size = const Size(390, 844)}) async {
+  t.view.physicalSize = size * 3;
+  t.view.devicePixelRatio = 3;
+  await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: w));
+  await t.pumpAndSettle();
+  await pictures(t);
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
 }
 
@@ -923,6 +928,24 @@ void main() {
     await t.tap(find.bySemanticsLabel(RegExp(r'^Fees(,|$)')).last);
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-fees.png'));
+    // Every answer the school can give to a payment sent in
+    final claims = upip.loadUpiClaims;
+    final now = DateTime.now().toIso8601String();
+    upip.loadUpiClaims = (_) async => [
+      {'id': 'u1', 'amount': 1500, 'paid_on': localDayPlus(0), 'status': 'pending', 'created_at': now},
+      {'id': 'u2', 'amount': 1000, 'paid_on': localDayPlus(-1), 'status': 'pending', 'created_at': now},
+      {'id': 'u3', 'amount': 2200, 'paid_on': localDayPlus(-3), 'status': 'rejected', 'reason': 'This UTR isn’t in our bank statement', 'created_at': now},
+      {'id': 'u4', 'amount': 3000, 'paid_on': localDayPlus(-4), 'status': 'confirmed', 'decided_at': now, 'created_at': now},
+    ];
+    await t.fling(find.text('To pay now'), const Offset(0, 400), 1000); // pull to refresh
+    await t.pumpAndSettle();
+    t.view.physicalSize = const Size(390, 1500) * 3;
+    await t.pumpAndSettle();
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-fees-upi.png'));
+    t.view.physicalSize = const Size(390, 844) * 3;
+    await t.pumpAndSettle();
+    upip.loadUpiClaims = claims;
     await t.tap(find.bySemanticsLabel(RegExp(r'^Homework(,|$)')).last);
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/parent-homework.png'));

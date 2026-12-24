@@ -30,11 +30,13 @@ void main() {
     final child = Child(student: Student({'id': '1', 'name': 'Sam'}, {}, null), school: {'upi_id': 'demo@bank', 'name': 'A & B'});
     await t.pumpWidget(
       MaterialApp(
-        home: Scaffold(body: UpiPayCard(child: child, due: 200)),
+        home: Scaffold(body: SingleChildScrollView(child: UpiPayCard(child: child, due: 200, hero: (action) => ColoredBox(color: Colors.black, child: action ?? const SizedBox())))),
       ),
     );
     await t.pumpAndSettle();
-    await t.tap(find.textContaining('by UPI').last);
+    expect(find.text('With the school'), findsOneWidget);
+    expect(find.text('School checks'), findsOneWidget);
+    await t.tap(find.text('Pay ₹150 by UPI'));
     await t.pumpAndSettle();
     expect(find.text('₹150'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
@@ -44,7 +46,7 @@ void main() {
     expect(find.text('Show QR'), findsOneWidget);
     await t.tap(find.byTooltip('Close'));
     await t.pumpAndSettle();
-    await t.tap(find.text('I’ve already paid · Enter UTR'));
+    await t.tap(find.text('I’ve already paid'));
     await t.pumpAndSettle();
     expect(find.text('Send to school'), findsOneWidget);
     // They paid part of it
@@ -68,5 +70,63 @@ void main() {
     await t.tap(find.text('Send to school'));
     await t.pumpAndSettle();
     expect(sent, 100.5);
+  });
+
+  test('what to say about payments sent in', () {
+    final now = DateTime(2026, 12, 24, 12);
+    DbRow claim(String id, String status, num amount, int days, [int? decided]) => {
+      'id': id,
+      'status': status,
+      'amount': amount,
+      'created_at': now.subtract(Duration(days: days)).toIso8601String(),
+      if (decided != null) 'decided_at': now.subtract(Duration(days: decided)).toIso8601String(),
+    };
+    final news = upiNews([
+      claim('a', 'pending', 2000, 0),
+      claim('b', 'rejected', 2000, 1), // sent again since
+      claim('c', 'rejected', 500, 2),
+      claim('d', 'confirmed', 700, 9, 1),
+      claim('e', 'rejected', 900, 20), // long ago
+      claim('f', 'pending', 100, 40),
+    ], now);
+    expect([for (final c in news.checking) c['id']], ['a', 'f']);
+    expect([for (final c in news.notFound) c['id']], ['c']);
+    expect(news.received?['id'], 'd');
+    expect(upiNews([claim('d', 'confirmed', 700, 9, 4)], now).received, isNull);
+  });
+
+  testWidgets('the school’s answer shows by itself, and a payment it couldn’t find can be sent again', (t) async {
+    final old = loadUpiClaims;
+    addTearDown(() => loadUpiClaims = old);
+    DbRow claim(String status) => {'id': 'x', 'status': status, 'amount': 50, 'paid_on': '2026-12-23', 'reason': 'Not in our bank statement', 'created_at': DateTime.now().toIso8601String()};
+    var now = 'pending', reloads = 0;
+    loadUpiClaims = (_) async => [claim(now)];
+    final child = Child(student: Student({'id': '1', 'name': 'Sam'}, {}, null), school: {'upi_id': 'demo@bank', 'name': 'A'});
+    var revision = 0;
+    await t.pumpWidget(
+      StatefulBuilder(
+        builder: (context, set) => MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: UpiPayCard(child: child, due: 200, revision: revision, hero: (action) => action ?? const SizedBox(), onSent: () => set(() => (reloads++, revision++))),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Pay ₹150 by UPI'), findsOneWidget);
+    await t.pump(const Duration(seconds: 21));
+    expect(reloads, 0);
+    now = 'rejected';
+    await t.pump(const Duration(seconds: 21));
+    await t.pumpAndSettle();
+    expect(reloads, 1);
+    expect(find.text('With the school'), findsNothing);
+    expect(find.text('Not in our bank statement'), findsOneWidget);
+    expect(find.text('Pay ₹200 by UPI'), findsOneWidget);
+    await t.tap(find.text('Enter the UTR again'));
+    await t.pumpAndSettle();
+    expect(find.text('Send to school'), findsOneWidget);
   });
 }

@@ -1169,7 +1169,7 @@ export async function parentUpiClaims(studentId) {
   // Pending amounts still reduce the payable balance even after newer payments.
   const since = new Date(Date.now() - 14 * 864e5).toISOString();
   return must(
-    await supabase.from("upi_claims").select("id, amount, utr, paid_on, status, reason, created_at")
+    await supabase.from("upi_claims").select("id, amount, utr, paid_on, status, reason, decided_at, created_at")
       .eq("student_id", studentId).or(`status.eq.pending,created_at.gte.${since}`).order("created_at", { ascending: false })
   );
 }
