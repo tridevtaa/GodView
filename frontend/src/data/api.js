@@ -1460,6 +1460,8 @@ export async function sendBulkMessage(schoolId, studentIds, body) {
 // The AI staff: who there is to hire, who works here and what they have ready;
 // doing one job once approved; hiring, naming and letting go (owner only).
 export const aiEmployeeJobs = async (schoolId) => must(await supabase.rpc("ai_employee_jobs", { p_school: schoolId }));
+// One of them: since when, this month, and what was done with what came of it
+export const aiHistory = async (schoolId, role) => must(await supabase.rpc("ai_history", { p_school: schoolId, p_role: role }));
 export async function runAiJob(schoolId, job, ids, body) {
   const r = must(await supabase.rpc("ai_staff_run", { p_school: schoolId, p_job: job, p_ids: ids, p_body: body ?? null }));
   if (r.batch) announceBatch(r.batch);

@@ -1,40 +1,30 @@
 # Portraits for the AI staff
 
-One clip each, made in Google Flow, landscape (16:9), 8 seconds, no sound needed.
-Save them as `arjun.mp4`, `meera.mp4` and so on.
+Made in Google Flow with the prompts in the clip studio
+(`node ~/Desktop/GodView-clips/staff-studio/server.mjs`, http://localhost:5181),
+which checks each still or video, cuts the round face and saves both in
+`~/Desktop/GodView-clips/STAFF`.
 
-## Arjun, Accountant
+| File there | Role | On the site and app |
+| --- | --- | --- |
+| arjun | accountant | film |
+| meera | hr | to come |
+| kavya | admissions | to come |
+| dev | transport | to come |
+| ira | academic | to come |
+| riya | sales | to come |
 
-```
-A fictional character, not a real person and not resembling anyone real. A photorealistic Indian man in his early thirties, short neat black hair, trimmed beard, thin round glasses, light blue shirt with rolled sleeves, seated and facing the camera in a warm wooden study with shelves of ledgers and a brass desk lamp, late afternoon light. Medium shot from the waist up, face centred a little left of the middle, eyes at the upper third. They look at the camera with a calm, friendly expression, blink naturally, tilt their head slightly, glance to one side in thought, then return to exactly the starting pose. Mouth closed the whole time, no talking. The camera is locked and does not move. The first and last frames are identical. Soft cinematic light, shallow depth of field, natural skin texture. No text, no logos, no captions, no other people, no music.
-```
+To add one:
 
-## Meera, HR manager
+1. Copy `<name>.jpg` and `<name>-face.jpg` to `frontend/public/staff/` and
+   `mobile/assets/employee/` as `<role>.jpg` and `<role>-face.jpg`, and
+   `<name>.mp4`, if there is one, to `frontend/public/staff/<role>.mp4` (the app
+   plays it from godview.in).
+2. In `frontend/src/data/aiEmployee.js` give the role `portrait: "still"`, or
+   `"film"` with a video. In `mobile/lib/data/ai_employee.dart`: `photo: true`,
+   and `film: true` with a video.
+3. If the face isn't centred, set `focus` in both: with the face at x in the
+   studio's `faces.json`, it is (x - 0.225) / 0.55.
 
-```
-A fictional character, not a real person and not resembling anyone real. A photorealistic Indian woman in her late thirties, shoulder-length dark hair, soft smile, deep green kurta with a cream dupatta, seated and facing the camera in a bright office lounge with plants and a linen sofa, morning light. Medium shot from the waist up, face centred a little left of the middle, eyes at the upper third. They look at the camera with a calm, friendly expression, blink naturally, tilt their head slightly, glance to one side in thought, then return to exactly the starting pose. Mouth closed the whole time, no talking. The camera is locked and does not move. The first and last frames are identical. Soft cinematic light, shallow depth of field, natural skin texture. No text, no logos, no captions, no other people, no music.
-```
-
-## Kavya, Admissions officer
-
-```
-A fictional character, not a real person and not resembling anyone real. A photorealistic Indian woman in her mid twenties, long dark hair tied back, cheerful, mustard yellow blazer over a white top, seated and facing the camera in a sunny school reception with tall windows and a view of trees. Medium shot from the waist up, face centred a little left of the middle, eyes at the upper third. They look at the camera with a calm, friendly expression, blink naturally, tilt their head slightly, glance to one side in thought, then return to exactly the starting pose. Mouth closed the whole time, no talking. The camera is locked and does not move. The first and last frames are identical. Soft cinematic light, shallow depth of field, natural skin texture. No text, no logos, no captions, no other people, no music.
-```
-
-## Dev, Academic coordinator
-
-```
-A fictional character, not a real person and not resembling anyone real. A photorealistic Indian man in his mid forties, salt and pepper hair, clean shaven, kind eyes, navy sweater vest over a white shirt, seated and facing the camera in a quiet library with wooden shelves and soft window light. Medium shot from the waist up, face centred a little left of the middle, eyes at the upper third. They look at the camera with a calm, friendly expression, blink naturally, tilt their head slightly, glance to one side in thought, then return to exactly the starting pose. Mouth closed the whole time, no talking. The camera is locked and does not move. The first and last frames are identical. Soft cinematic light, shallow depth of field, natural skin texture. No text, no logos, no captions, no other people, no music.
-```
-
-## Ira, Exam coordinator
-
-```
-A fictional character, not a real person and not resembling anyone real. A photorealistic Indian woman in her early forties, dark hair in a low bun, rectangular glasses, calm and precise, maroon cotton saree, seated and facing the camera in a tidy study with a large wall clock and pale stone walls, soft daylight. Medium shot from the waist up, face centred a little left of the middle, eyes at the upper third. They look at the camera with a calm, friendly expression, blink naturally, tilt their head slightly, glance to one side in thought, then return to exactly the starting pose. Mouth closed the whole time, no talking. The camera is locked and does not move. The first and last frames are identical. Soft cinematic light, shallow depth of field, natural skin texture. No text, no logos, no captions, no other people, no music.
-```
-
-## Riya, Parent relations officer
-
-```
-A fictional character, not a real person and not resembling anyone real. A photorealistic Indian woman in her early thirties, wavy dark hair, bright friendly smile, coral pink kurta, seated and facing the camera in a cosy sitting area with two armchairs and warm evening light. Medium shot from the waist up, face centred a little left of the middle, eyes at the upper third. They look at the camera with a calm, friendly expression, blink naturally, tilt their head slightly, glance to one side in thought, then return to exactly the starting pose. Mouth closed the whole time, no talking. The camera is locked and does not move. The first and last frames are identical. Soft cinematic light, shallow depth of field, natural skin texture. No text, no logos, no captions, no other people, no music.
-```
+Until then a role shows a picture of its work, gently floating. A still drifts
+slowly. The receptionist has Goddess's clips (`frontend/public/concierge/`).

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { aiEmployeeJobs, hireAi, letGoAi, nameAi, runAiJob } from "../data/api.js";
-import { AI_JOBS, AI_ROLES, approveWords, cleanName, goodName, monthly } from "../data/aiEmployee.js";
+import { aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob } from "../data/api.js";
+import { AI_JOBS, AI_ROLES, approveWords, cameOf, cleanName, goodName, monthFigures, monthly } from "../data/aiEmployee.js";
 import { picUrl } from "../data/icons.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
 import EmployeeFace from "./EmployeeFace.jsx";
@@ -9,10 +9,11 @@ import Icon from "./Icon.jsx";
 import "./employee.css";
 
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-const when = (at) => {
+const timeOf = (at) => new Date(at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+const dayOf = (at) => {
   const d = new Date(at);
-  const time = d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
-  return d.toDateString() === new Date().toDateString() ? time : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const ago = (n) => new Date(Date.now() - n * 864e5).toDateString();
+  return d.toDateString() === ago(0) ? "Today" : d.toDateString() === ago(1) ? "Yesterday" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 };
 
 function useEscape(onClose, busy) {
@@ -23,28 +24,44 @@ function useEscape(onClose, busy) {
   }, [onClose, busy]);
 }
 
-// The receptionist in her room. hello: she greets first.
-function Portrait({ hello = false, children }) {
-  const m = useClips();
-  const [greeting, setGreeting] = useState(hello);
+// One of them in their room, moving. The receptionist has her clips (hello:
+// she greets first); the others their film or still, or until there is one,
+// their work as a picture.
+function Portrait({ role = "receptionist", hello = false, children }) {
+  const { portrait, pic, focus } = AI_ROLES[role];
+  const style = focus ? { objectPosition: `${focus}% 50%` } : undefined;
   return (
-    <div className="aie-portrait">
-      <img src={`${BASE}still.jpg`} alt="" />
-      {m?.clips && !still() && <ClipStage clips={m.clips} want={greeting ? "greet" : "idle"} after="idle" onShotEnd={() => setGreeting(false)} />}
+    <div className={`aie-portrait${portrait || role === "receptionist" ? "" : ` is-room is-${role}`}`}>
+      {role === "receptionist" ? (
+        <HerClips hello={hello} />
+      ) : portrait === "film" && !still() ? (
+        <video src={`/staff/${role}.mp4`} poster={`/staff/${role}.jpg`} style={style} autoPlay loop muted playsInline aria-hidden="true" />
+      ) : portrait ? (
+        <img className="is-drifting" src={`/staff/${role}.jpg`} style={style} alt="" decoding="async" />
+      ) : (
+        <img className="is-pic" src={picUrl(pic)} alt="" decoding="async" />
+      )}
       {children}
     </div>
   );
 }
 
-// The receptionist's moving portrait; the others' work as a picture until
-// they have portraits of their own.
+function HerClips({ hello }) {
+  const m = useClips();
+  const [greeting, setGreeting] = useState(hello);
+  return (
+    <>
+      <img src={`${BASE}still.jpg`} alt="" />
+      {m?.clips && !still() && <ClipStage clips={m.clips} want={greeting ? "greet" : "idle"} after="idle" onShotEnd={() => setGreeting(false)} />}
+    </>
+  );
+}
+
+// The small round one
 function Face({ role }) {
   if (role === "receptionist") return <EmployeeFace />;
-  return (
-    <span className="aie-face">
-      <img src={picUrl(AI_ROLES[role].pic)} alt="" decoding="async" />
-    </span>
-  );
+  const { portrait, pic } = AI_ROLES[role];
+  return <span className={`aie-face${portrait ? " is-photo" : ""}`}><img src={portrait ? `/staff/${role}-face.jpg` : picUrl(pic)} alt="" decoding="async" /></span>;
 }
 
 // Owners: what to call the receptionist, asked on Home the first time (App.jsx).
@@ -87,17 +104,12 @@ export function NameEmployee({ school, onNamed, onClose }) {
   );
 }
 
-function Sheet({ title, busy, onClose, onBack, children, foot }) {
+function Sheet({ title, busy, onClose, children, foot }) {
   useEscape(onClose, busy);
   return createPortal(
     <div className="filter-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <section className="filter-sheet aie-sheet" role="dialog" aria-modal="true" aria-label={title}>
         <header className="filter-head">
-          {onBack && (
-            <button type="button" className="btn-icon" onClick={onBack} disabled={busy} aria-label="Back" title="Back">
-              <Icon name="arrowLeft" size={18} />
-            </button>
-          )}
           <h2>{title}</h2>
           <button type="button" className="btn-icon" onClick={onClose} disabled={busy} aria-label="Close" title="Close">
             <Icon name="x" size={18} />
@@ -111,87 +123,38 @@ function Sheet({ title, busy, onClose, onBack, children, foot }) {
   );
 }
 
-// The seven, each with their price. Those already here say so.
-function Roles({ staff, onPick }) {
-  return (
-    <ul className="aie-roles">
-      {staff.map((p) => (
-        <li key={p.role}>
-          <button type="button" disabled={Boolean(p.status)} onClick={() => onPick(p)}>
-            <Face role={p.role} />
-            <span>
-              <b>{AI_ROLES[p.role].title}</b>
-              <small>{monthly(p.price)}</small>
-            </span>
-            {p.status ? <em>{p.status === "working" ? "Hired" : "Asked"}</em> : <em className="is-hire">Hire</em>}
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-// Hiring one: what they do, their name, and the price agreed to.
-function Hire({ school, staff, first, premium, onDone, onClose }) {
-  const [pick, setPick] = useState(first);
-  const [name, setName] = useState(first?.name ?? "");
+// Hiring them, on their page: their name, and the price agreed to.
+function Hire({ school, person, premium, onDone }) {
+  const [name, setName] = useState(person.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const choose = (p) => (setPick(p), setName(p.name), setError(""));
-  if (!pick)
-    return (
-      <Sheet title="Hire AI staff" onClose={onClose}>
-        <Roles staff={staff} onPick={choose} />
-      </Sheet>
-    );
-  const role = AI_ROLES[pick.role];
-  async function hire() {
+  async function hire(e) {
+    e.preventDefault();
+    if (busy || !goodName(name)) return;
     setBusy(true);
     setError("");
     try {
-      await hireAi(school.id, pick.role, cleanName(name), pick.price);
-      onDone(pick.role, cleanName(name));
+      await hireAi(school.id, person.role, cleanName(name), person.price);
+      onDone(person.role, cleanName(name));
     } catch (e) {
-      setError(/price changed/.test(e?.message ?? "") ? "The price has changed. Close this and look again." : "Couldn’t send that. Try again.");
+      setError(/price changed/.test(e?.message ?? "") ? "The price has changed. Go back and look again." : "Couldn’t send that. Try again.");
       setBusy(false);
     }
   }
   return (
-    <Sheet
-      title={`AI ${role.title}`}
-      busy={busy}
-      onClose={onClose}
-      onBack={first ? null : () => setPick(null)}
-      foot={
-        <>
-          {error && <p className="field-error" role="alert">{error}</p>}
-          <button type="button" className="btn btn-primary" disabled={busy || !goodName(name)} onClick={hire}>
-            {busy ? "Asking…" : `Hire ${role.title} at ${monthly(pick.price)}`}
-          </button>
-          <p className="aie-small">
-            {premium ? "Billed every month, on top of Premium." : "Needs the Premium plan too."} We’ll contact you for the payment, then {cleanName(name) || pick.name} starts.
-          </p>
-        </>
-      }
-    >
-      <div className="aie-meet">
-        <Face role={pick.role} />
-        <label>
-          <span>Name</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} autoComplete="off" autoCapitalize="words" />
-        </label>
-      </div>
-      <ul className="aie-does">
-        {role.does.map((d) => (
-          <li key={d}>
-            <Icon name="check" size={16} /> {d}
-          </li>
-        ))}
-        <li>
-          <Icon name="check" size={16} /> Nothing goes out until you approve it
-        </li>
-      </ul>
-    </Sheet>
+    <form className="aip-hire" onSubmit={hire}>
+      <label>
+        <span>Name</span>
+        <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={20} autoComplete="off" autoCapitalize="words" />
+      </label>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <button className="btn btn-primary" disabled={busy || !goodName(name)}>
+        {busy ? "Asking…" : `Hire at ${monthly(person.price)}`}
+      </button>
+      <p className="aie-small">
+        {premium ? "Billed every month, on top of Premium." : "Needs the Premium plan too."} We’ll contact you for the payment, then {cleanName(name) || person.name} starts.
+      </p>
+    </form>
   );
 }
 
@@ -289,7 +252,7 @@ function Review({ school, job, onDone, onClose }) {
               {p.rupees > 0 && <em>₹{Number(p.rupees).toLocaleString("en-IN")}</em>}
             </label>
             {p.phone && (
-              <a className="btn btn-secondary btn-sm" href={`https://wa.me/91${p.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(body)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${p.name}’s family`}>
+              <a className="btn btn-secondary btn-sm" href={`https://wa.me/91${p.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(body)}`} target="_blank" rel="noreferrer" aria-label={job.job === "papers" ? `WhatsApp the driver of ${p.name}` : `WhatsApp ${p.name}’s family`}>
                 <Icon name="whatsapp" size={16} /> WhatsApp
               </a>
             )}
@@ -300,12 +263,172 @@ function Review({ school, job, onDone, onClose }) {
   );
 }
 
-// The AI staff: who works here and what they have ready, or who there is to
-// hire. Owners, admins and the principal; hiring is the owner's.
+// Everyone as a card: those who work here, then who there is to hire
+function Cards({ staff, jobs, onOpen }) {
+  return (
+    <ul className="ais-grid">
+      {staff.map((p) => {
+        const { title, about } = AI_ROLES[p.role];
+        const ready = jobs.filter((j) => j.role === p.role).length;
+        return (
+          <li key={p.role}>
+            <button type="button" className="ais-card" onClick={() => onOpen(p.role)}>
+              <Portrait role={p.role}>
+                {p.status === "asked" ? <em className="ais-tag">Waiting for payment</em> : ready > 0 && <em className="ais-tag is-live">{ready} to approve</em>}
+                <span className="ais-words">
+                  <b>{p.status ? p.name : title}</b>
+                  <small>{p.status ? title : about}</small>
+                  {!p.status && <span className="ais-price">{monthly(p.price)}</span>}
+                </span>
+                {!p.status && <i className="ais-hire">Hire</i>}
+              </Portrait>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// What was done, newest first, with what came of it
+function History({ past, person }) {
+  const days = [];
+  for (const d of past.done.filter((d) => AI_JOBS[d.job])) {
+    const day = dayOf(d.at);
+    if (days.at(-1)?.day !== day) days.push({ day, list: [] });
+    days.at(-1).list.push(d);
+  }
+  const month = monthFigures(past.month);
+  return (
+    <section className="aip-past">
+      <h2>History</h2>
+      {month.length > 0 && (
+        <dl className="aip-month" aria-label="This month">
+          {month.map(([figure, words]) => (
+            <div key={words}>
+              <dd>{figure}</dd>
+              <dt>{words}</dt>
+            </div>
+          ))}
+          <p>This month</p>
+        </dl>
+      )}
+      <ol className="aip-line">
+        {days.map(({ day, list }) => (
+          <li key={day}>
+            <h3>{day}</h3>
+            <ol>
+              {list.map((d) => {
+                const good = cameOf(d);
+                const more = d.count - d.names.length;
+                return (
+                  <li key={d.id}>
+                    <img src={picUrl(AI_JOBS[d.job].pic)} alt="" width="26" height="26" decoding="async" />
+                    <div>
+                      <b>{AI_JOBS[d.job].done(d.count)}</b>
+                      {d.names.length > 0 && <span>{d.names.join(", ") + (more > 0 ? ` and ${more} more` : "")}</span>}
+                      {good && (
+                        <em>
+                          <Icon name="check" size={14} /> {good}
+                        </em>
+                      )}
+                      <small>
+                        {timeOf(d.at)}, approved by {d.by}
+                      </small>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
+        ))}
+        {past.since && (
+          <li className="is-start">
+            <h3>{dayOf(past.since)}</h3>
+            <ol>
+              <li>
+                <Face role={person.role} />
+                <div>
+                  <b>{person.name} started work</b>
+                </div>
+              </li>
+            </ol>
+          </li>
+        )}
+      </ol>
+    </section>
+  );
+}
+
+// One of them: their portrait, what they do with what is waiting now, the
+// cost, and below it everything they've done.
+function Person({ school, person, jobs, premium, isOwner, past, onJob, onManage, onHired, onBack }) {
+  const { title, about, does } = AI_ROLES[person.role];
+  const ready = (job) => jobs.find((j) => j.job === job);
+  const tasks = Object.keys(does).sort((a, b) => Boolean(ready(b)) - Boolean(ready(a)));
+  return (
+    <div className="aip">
+      <Portrait role={person.role} hello>
+        <button type="button" className="aip-round" onClick={onBack} aria-label="All AI staff" title="All AI staff">
+          <Icon name="arrowLeft" size={18} />
+        </button>
+        {isOwner && person.status && (
+          <button type="button" className="aip-round is-edit" onClick={onManage} aria-label={`Change ${person.name}`} title="Change">
+            <Icon name="edit" size={18} />
+          </button>
+        )}
+        <div className="aie-id">
+          <h1>{person.status ? person.name : title}</h1>
+          <p>{person.status ? `AI ${title}` : about}</p>
+        </div>
+      </Portrait>
+      <section className="aip-card">
+        <ul className="aip-tasks">
+          {tasks.map((job) => {
+            const j = ready(job);
+            return (
+              <li key={job}>
+                {j ? (
+                  <button type="button" className="aie-job" onClick={() => onJob(j)}>
+                    <img src={picUrl(AI_JOBS[job].pic)} alt="" width="40" height="40" decoding="async" />
+                    <span>
+                      <b>{AI_JOBS[job].title}</b>
+                      <small>{AI_JOBS[job].line(j)}</small>
+                    </span>
+                    <em>Review</em>
+                  </button>
+                ) : (
+                  <span className="aip-task">
+                    <img src={picUrl(AI_JOBS[job].pic)} alt="" width="28" height="28" decoding="async" />
+                    {does[job]}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {person.status ? (
+          <footer>
+            <b>{monthly(person.price)}</b>
+            <span>{person.status === "asked" ? "Starts once the payment is confirmed" : !premium ? "Needs the Premium plan" : jobs.length ? "Waiting for your approval" : "All caught up"}</span>
+          </footer>
+        ) : (
+          <Hire school={school} person={person} premium={premium} onDone={onHired} />
+        )}
+      </section>
+      {person.status === "working" && past && <History past={past} person={person} />}
+    </div>
+  );
+}
+
+// The AI staff. Owners, admins and the principal; hiring is the owner's. Each
+// opens as their own page, with Back to everyone.
 export default function EmployeePage({ school, isOwner, onNamed }) {
-  const [got, setGot] = useState(null); // { premium, staff, jobs, done }
+  const [got, setGot] = useState(null); // { premium, staff, jobs }
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState(null); // { job } | { person } | { hire: true, first? }
+  const [role, setRole] = useState(() => window.history.state?.ai ?? null);
+  const [past, setPast] = useState(null); // { role, since, month, done }
+  const [open, setOpen] = useState(null); // { job } | { person }
   const seq = useRef(0);
   const load = useCallback(() => {
     const at = ++seq.current;
@@ -314,97 +437,78 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
       (r) => at === seq.current && setGot(r),
       () => at === seq.current && setFailed(true)
     );
-  }, [school.id]);
+    // Their page stands without its history if that can't be loaded
+    if (role)
+      aiHistory(school.id, role).then(
+        (r) => at === seq.current && setPast({ role, ...r }),
+        () => {}
+      );
+  }, [school.id, role]);
   useEffect(load, [load]);
+  useEffect(() => {
+    const onPop = (e) => setRole(e.state?.ai ?? null);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [role]);
+  const show = (next) => {
+    window.history.pushState({ ...window.history.state, ai: next }, "");
+    setRole(next);
+  };
+  const back = () => (window.history.state?.ai ? window.history.back() : setRole(null));
   const close = useCallback(() => setOpen(null), []);
-  const changed = (role, name) => {
+  const changed = (who, name) => {
     setOpen(null);
-    if (role === "receptionist") onNamed(name);
+    if (who === "receptionist") onNamed(name);
     load();
   };
-  const staff = got?.staff.filter((p) => AI_ROLES[p.role]) ?? [];
-  const here = staff.filter((p) => p.status);
+  const all = got?.staff.filter((p) => AI_ROLES[p.role]) ?? [];
+  const here = all.filter((p) => p.status);
+  const staff = isOwner ? [...here, ...all.filter((p) => !p.status)] : here;
   const jobs = got?.jobs.filter((j) => AI_JOBS[j.job]) ?? [];
+  const person = staff.find((p) => p.role === role);
   return (
-    <div className="aie">
-      <div className="aie-side">
-        <Portrait>
-          <div className="aie-id">
-            <h1>AI staff</h1>
-          </div>
-        </Portrait>
-        {isOwner && here.length > 0 && here.length < staff.length && (
-          <button type="button" className="btn btn-primary aie-hire" onClick={() => setOpen({ hire: true })}>
-            <Icon name="plus" size={18} /> Hire AI staff
+    <>
+      {failed && (
+        <p className="notice notice-error">
+          Couldn’t load your AI staff.{" "}
+          <button type="button" className="link-btn" onClick={load}>
+            Try again
           </button>
-        )}
-      </div>
-      <div className="aie-work">
-        {failed && (
-          <p className="notice notice-error">
-            Couldn’t load your AI staff.{" "}
-            <button type="button" className="link-btn" onClick={load}>
-              Try again
-            </button>
-          </p>
-        )}
-        {!got && !failed && <div className="card card-skeleton aie-skeleton" aria-busy="true" />}
-        {got && !here.length && (
-          <>
-            <h2>{isOwner ? "Hire AI staff" : "No AI staff yet"}</h2>
-            {isOwner ? <Roles staff={staff} onPick={(p) => setOpen({ hire: true, first: p })} /> : <p className="aie-quiet">The school’s owner can hire them here.</p>}
-          </>
-        )}
-        {here.map((p) => {
-          const ready = jobs.filter((j) => j.role === p.role);
-          return (
-            <section key={p.role} className="aie-person">
-              <header>
-                <Face role={p.role} />
-                <span>
-                  <b>{p.name}</b>
-                  <small>AI {AI_ROLES[p.role].title}</small>
-                </span>
-                {isOwner && (
-                  <button type="button" className="btn-icon" onClick={() => setOpen({ person: p })} aria-label={`Change ${p.name}`} title="Change">
-                    <Icon name="edit" size={16} />
-                  </button>
-                )}
-              </header>
-              {ready.map((j) => (
-                <button key={j.job} type="button" className="aie-job" onClick={() => setOpen({ job: j })}>
-                  <img src={picUrl(AI_JOBS[j.job].pic)} alt="" width="40" height="40" decoding="async" />
-                  <span>
-                    <b>{AI_JOBS[j.job].title}</b>
-                    <small>{AI_JOBS[j.job].line(j)}</small>
-                  </span>
-                  <Icon name="chevronRight" size={18} />
-                </button>
+        </p>
+      )}
+      {person ? (
+        <Person
+          key={role}
+          school={school}
+          person={person}
+          jobs={jobs.filter((j) => j.role === role)}
+          premium={got.premium}
+          isOwner={isOwner}
+          past={past?.role === role ? past : null}
+          onJob={(job) => setOpen({ job })}
+          onManage={() => setOpen({ person })}
+          onHired={changed}
+          onBack={back}
+        />
+      ) : (
+        <div className="ais">
+          <h1>AI staff</h1>
+          {!got && !failed && (
+            <div className="ais-grid" aria-busy="true">
+              {[1, 2, 3, 4].map((n) => (
+                <div key={n} className="card-skeleton ais-skeleton" />
               ))}
-              {!ready.length && <p className="aie-quiet">{p.status === "asked" ? "Starts once the payment is confirmed" : !got.premium ? "Needs the Premium plan" : "Nothing waiting right now"}</p>}
-            </section>
-          );
-        })}
-        {got?.done.length > 0 && (
-          <>
-            <h2>Done</h2>
-            <ul className="aie-done">
-              {got.done.map((d) => (
-                <li key={d.at}>
-                  <Icon name="check" size={16} />
-                  <span>{AI_JOBS[d.job]?.done(d.count)}</span>
-                  <small>
-                    {d.by}, {when(d.at)}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
+            </div>
+          )}
+          {got && !staff.length && <p className="aie-quiet">The school’s owner can hire them here.</p>}
+          {got && staff.length > 0 && <Cards staff={staff} jobs={jobs} onOpen={show} />}
+        </div>
+      )}
       {open?.job && <Review school={school} job={open.job} onClose={close} onDone={() => (close(), load())} />}
       {open?.person && <Manage school={school} person={open.person} onClose={close} onDone={changed} />}
-      {open?.hire && <Hire school={school} staff={staff} first={open.first} premium={got.premium} onClose={close} onDone={changed} />}
-    </div>
+    </>
   );
 }

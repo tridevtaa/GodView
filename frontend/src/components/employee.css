@@ -1,11 +1,119 @@
-/* The AI staff: the portrait, who works here, hiring, and what is ready */
-.aie {
+/* The AI staff: everyone as a card, then each one's own page */
+.ais h1 {
+  margin: 4px 0 18px;
+  font-size: 28px;
+}
+
+.ais-grid {
   display: grid;
-  grid-template-columns: minmax(300px, 400px) minmax(0, 560px);
-  gap: 32px;
-  align-items: start;
-  justify-content: center;
-  padding-top: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ais-skeleton {
+  aspect-ratio: 4 / 5;
+  border-radius: 28px;
+}
+
+.ais-card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 28px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ais-card:hover {
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-3px);
+}
+
+.ais-words {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: grid;
+  gap: 2px;
+  padding: 72px 20px 18px;
+  background: linear-gradient(transparent, rgb(12 9 7 / 0.78));
+  color: #fff;
+}
+
+.ais-words b {
+  font-size: 21px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ais-words small {
+  font-size: 14px;
+  line-height: 1.35;
+  opacity: 0.88;
+}
+
+.ais-price {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.ais-hire {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  z-index: 1;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--action);
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.ais-tag {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.92);
+  color: var(--text);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.ais-tag.is-live::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2fa57f;
+  content: "";
+  animation: ai-live 1.8s ease-out infinite;
+}
+
+@keyframes ai-live {
+  from {
+    box-shadow: 0 0 0 0 rgb(47 165 127 / 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 9px rgb(47 165 127 / 0);
+  }
 }
 
 .aie-portrait {
@@ -56,22 +164,330 @@
   color: #fff;
 }
 
+.aie-portrait > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 35% 50%;
+}
+
+/* A still, barely moving until there is a film */
+.aie-portrait > img.is-drifting {
+  transform-origin: 40% 30%;
+  animation: ai-drift 16s ease-in-out infinite alternate;
+}
+
+@keyframes ai-drift {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1) translateY(-0.6%);
+  }
+}
+
+/* No portrait yet: their work, in the light of the room they'll have */
+.is-room {
+  background: radial-gradient(circle at 50% 36%, #fff9, transparent 62%), linear-gradient(160deg, var(--room, #e9dccb), var(--room-2, #bfa88b));
+}
+
+.is-room.is-hr { --room: #dfe8dc; --room-2: #93a68f; }
+.is-room.is-admissions { --room: #d8edf0; --room-2: #7fb3bd; }
+.is-room.is-academic { --room: #e6dccf; --room-2: #8f8069; }
+.is-room.is-transport { --room: #f2d9c8; --room-2: #bd8a72; }
+.is-room.is-sales { --room: #dfe6ee; --room-2: #8d9db1; }
+
+.aie-portrait > img.is-pic {
+  inset: 17% 0 auto;
+  width: 42%;
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  filter: drop-shadow(0 18px 20px rgb(12 9 7 / 0.22));
+  transform: none;
+  animation: ai-float 5s ease-in-out infinite alternate;
+}
+
+@keyframes ai-float {
+  to {
+    transform: translateY(-10px) rotate(2deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aie-portrait > img.is-drifting,
+  .aie-portrait > img.is-pic,
+  .ais-tag.is-live::before {
+    animation: none;
+  }
+}
+
+.aie-id p {
+  margin: 4px 0 0;
+  font-size: 16px;
+  opacity: 0.88;
+}
+
+/* One of them: portrait, tasks and cost, then their history */
+.aip {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 560px);
+  gap: 22px 32px;
+  align-items: start;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.aip-round {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(12 9 7 / 0.4);
+  color: #fff;
+  cursor: pointer;
+}
+
+.aip-round.is-edit {
+  right: 14px;
+  left: auto;
+}
+
+.aip-card {
+  padding: 14px;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.aip-tasks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aip-task {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 52px;
+  padding: 6px 14px 6px 18px;
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.aip-tasks em {
+  flex: none;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--action);
+  color: #fff;
+  font-size: 13.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.aip-card > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin-top: 10px;
+  padding: 16px 8px 6px;
+  border-top: 1px solid var(--border);
+}
+
+.aip-card > footer b {
+  font-size: 18px;
+}
+
+.aip-card > footer span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.aip-hire {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 16px 8px 8px;
+  border-top: 1px solid var(--border);
+}
+
+.aip-hire label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.aip-hire .input {
+  width: 100%;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.aip-hire .btn {
+  justify-content: center;
+  min-height: 50px;
+}
+
+/* What they've done: the month, then a line through the days */
+.aip-past {
+  grid-column: 1 / -1;
+  padding: 22px 26px 26px;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.aip-past h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.aip-month {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 36px;
+  margin: 16px 0 0;
+}
+
+.aip-month > div {
+  display: grid;
+}
+
+.aip-month dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.aip-month dt,
+.aip-month p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.aip-month p {
+  margin-left: auto;
+  color: var(--text-3);
+}
+
+.aip-line,
+.aip-line ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aip-line h3 {
+  margin: 24px 0 12px;
+  font-size: 14px;
+}
+
+.aip-line ol > li {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  padding-bottom: 20px;
+}
+
+/* The line runs from each picture to the next, through the days */
+.aip-line ol > li::before {
+  position: absolute;
+  top: 44px;
+  bottom: 0;
+  left: 21px;
+  width: 2px;
+  background: var(--border);
+  content: "";
+}
+
+.aip-line > li:last-child ol > li:last-child {
+  padding-bottom: 0;
+}
+
+.aip-line > li:last-child ol > li:last-child::before {
+  display: none;
+}
+
+.aip-line ol > li > img {
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #e9f1fa;
+}
+
+.aip-line .ai-face,
+.aip-line .aie-face {
+  width: 44px;
+  height: 44px;
+}
+
+.aip-line ol > li > div {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  justify-items: start;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.aip-line b {
+  font-size: 15px;
+}
+
+.aip-line span {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.aip-line div > em {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+  padding: 4px 11px 4px 9px;
+  border-radius: 999px;
+  background: #e5f4ee;
+  color: #1c6b50;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.aip-line small {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
 .aie-id h1 {
   margin: 0;
   color: #fff;
   font-size: 30px;
   line-height: 1.15;
   overflow-wrap: anywhere;
-}
-
-.aie-side {
-  display: grid;
-  gap: 14px;
-}
-
-.aie-hire {
-  justify-content: center;
-  min-height: 50px;
 }
 
 /* One of the staff without a portrait yet: their work as a picture */
@@ -90,97 +506,14 @@
   height: 34px;
 }
 
-/* Those to hire, with their price */
-.aie-roles {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.aie-work > .aie-roles,
-.aie-person {
-  padding: 6px 18px;
-  border: 1px solid rgb(0 0 0 / 0.05);
-  border-radius: 24px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-.aie-roles li + li {
-  border-top: 1px solid var(--border);
-}
-
-.aie-roles button,
-.aie-person header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+.aie-face.is-photo img,
+.aie-meet .aie-face.is-photo img {
   width: 100%;
-  min-height: 76px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
+  height: 100%;
+  border-radius: 50%;
 }
 
-.aie-roles button {
-  cursor: pointer;
-}
-
-.aie-roles button:disabled {
-  cursor: default;
-}
-
-.aie-roles button > span:nth-child(2),
-.aie-person header > span:nth-child(2) {
-  display: grid;
-  flex: 1;
-  gap: 2px;
-  min-width: 0;
-}
-
-.aie-roles b,
-.aie-person header b {
-  font-size: 16px;
-}
-
-.aie-roles small,
-.aie-person header small {
-  color: var(--text-2);
-  font-size: 13.5px;
-}
-
-.aie-roles em {
-  flex: none;
-  color: var(--text-3);
-  font-size: 14px;
-  font-style: normal;
-  font-weight: 600;
-}
-
-.aie-roles em.is-hire {
-  padding: 9px 20px;
-  border-radius: 999px;
-  background: var(--action);
-  color: #fff;
-}
-
-.aie-roles button:hover em.is-hire {
-  opacity: 0.88;
-}
-
-.aie-person {
-  padding-bottom: 14px;
-}
-
-.aie-person .aie-quiet {
-  padding: 0 0 6px 66px;
-  font-size: 14px;
-}
-
-/* Hiring one, or changing one */
+/* Changing one */
 .aie-meet {
   display: flex;
   align-items: flex-end;
@@ -214,26 +547,6 @@
   font-size: 16px;
 }
 
-.aie-does {
-  display: grid;
-  gap: 12px;
-  margin: 22px 0 12px;
-  padding: 0;
-  list-style: none;
-  font-size: 15px;
-}
-
-.aie-does li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.aie-does li > :first-child {
-  flex: none;
-  color: #41a690;
-}
-
 .aie-small {
   margin: 2px 0 0;
   color: var(--text-3);
@@ -247,29 +560,6 @@
   color: var(--danger);
 }
 
-.aie-sheet .filter-head h2 {
-  flex: 1;
-}
-
-.aie-work {
-  display: grid;
-  gap: 12px;
-}
-
-.aie-work h2 {
-  margin: 6px 0 2px;
-  font-size: 20px;
-}
-
-.aie-work h2:not(:first-child) {
-  margin-top: 20px;
-  font-size: 15px;
-}
-
-.aie-skeleton {
-  height: 84px;
-}
-
 .aie-quiet {
   margin: 0;
   color: var(--text-2);
@@ -281,7 +571,6 @@
   gap: 14px;
   width: 100%;
   min-height: 66px;
-  margin-top: 8px;
   padding: 11px 14px 11px 12px;
   border: 0;
   border-radius: 18px;
@@ -290,10 +579,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-
-.aie-job:first-of-type {
-  margin-top: 0;
 }
 
 .aie-job:hover {
@@ -315,44 +600,6 @@
   color: var(--text-2);
   font-size: 13.5px;
   line-height: 1.4;
-}
-
-.aie-job > .icon,
-.aie-job > svg {
-  flex: none;
-  color: var(--text-3);
-}
-
-.aie-done {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.aie-done li {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 14px;
-}
-
-.aie-done li > svg,
-.aie-done li > .icon {
-  flex: none;
-  align-self: center;
-  color: #41a690;
-}
-
-.aie-done li > span {
-  flex: 1;
-}
-
-.aie-done small {
-  color: var(--text-3);
-  font-size: 13px;
-  white-space: nowrap;
 }
 
 /* Reviewing a job */
@@ -481,13 +728,92 @@
 }
 
 @media (max-width: 760px) {
-  .aie {
+  .ais h1 {
+    margin: 0 0 14px;
+    font-size: 24px;
+  }
+
+  .ais-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .ais-card,
+  .ais-card .aie-portrait {
+    border-radius: 22px;
+  }
+
+  .ais-card .aie-portrait {
+    aspect-ratio: 2 / 3;
+  }
+
+  .ais-words {
+    padding: 48px 13px 13px;
+  }
+
+  .ais-words b {
+    font-size: 16px;
+  }
+
+  .ais-words small,
+  .ais-price {
+    font-size: 12.5px;
+  }
+
+  .ais-price {
+    margin-top: 5px;
+    line-height: 1.4;
+  }
+
+  .ais-hire {
+    top: 10px;
+    right: 10px;
+    bottom: auto;
+    padding: 4px 13px;
+    font-size: 13px;
+  }
+
+  .ais-tag {
+    top: 10px;
+    left: 10px;
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+
+  .aip {
     grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
+    gap: 16px;
     padding-top: 0;
   }
 
-  .aie-portrait {
+  .aip-past {
+    padding: 20px 18px 22px;
+  }
+
+  .aip-month {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 8px 14px;
+    align-items: start;
+    justify-content: space-between;
+  }
+
+  .aip-month dd {
+    font-size: 21px;
+  }
+
+  .aip-month dt {
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .aip-month p {
+    grid-column: 1 / -1;
+    order: -1;
+    margin: 0;
+  }
+
+  .aip > .aie-portrait {
     aspect-ratio: 1 / 0.92;
   }
 
