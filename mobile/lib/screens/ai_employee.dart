@@ -267,8 +267,7 @@ class _NameHerState extends State<NameHer> {
 
 Future<void> openEmployee(BuildContext context, AppState app) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmployeeScreen(app: app)));
 
-// The receptionist's moving portrait; the others' face, or their work as a
-// picture until they have one.
+// The receptionist's moving portrait, or the others' face
 class _Face extends StatelessWidget {
   const _Face(this.role, {this.size = 52});
   final String role;
@@ -277,68 +276,57 @@ class _Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) => role == 'receptionist'
       ? EmployeeFace(size: size)
-      : aiRoles[role]!.photo
-      ? ClipOval(child: Image.asset('assets/employee/$role-face.jpg', width: size, height: size, fit: BoxFit.cover, excludeFromSemantics: true))
-      : _Dot(aiRoles[role]!.pic, size: size);
+      : ClipOval(child: Image.asset('assets/employee/$role-face.jpg', width: size, height: size, fit: BoxFit.cover, excludeFromSemantics: true));
 }
 
 // A small picture on the round blue
 class _Dot extends StatelessWidget {
-  const _Dot(this.pic, {this.size = 44});
+  const _Dot(this.pic);
   final String pic;
-  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
+    width: 44,
+    height: 44,
     alignment: Alignment.center,
     decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFE9F1FA)),
-    child: Pic(pic, size: size * 0.62),
+    child: Pic(pic, size: 27),
   );
 }
 
-// Any of them, large: the receptionist's clips, the others' film or a still
-// that barely moves, or their work in the light of the room they'll have.
+// Any of them, large: the receptionist's clips, or the others' film, over
+// their still until it is ready. card: the small film.
 class _Moving extends StatefulWidget {
-  const _Moving(this.role, {this.hello = false});
+  const _Moving(this.role, {this.hello = false, this.card = false});
   final String role;
-  final bool hello;
+  final bool hello, card;
 
   @override
   State<_Moving> createState() => _MovingState();
 }
 
-class _MovingState extends State<_Moving> with SingleTickerProviderStateMixin {
-  late final drift = AnimationController(vsync: this, duration: Duration(seconds: aiRoles[widget.role]!.photo ? 16 : 5));
-  late final curve = CurvedAnimation(parent: drift, curve: Curves.easeInOut);
+class _MovingState extends State<_Moving> {
   VideoPlayerController? film;
   bool started = false;
-
-  static const _rooms = {
-    'hr': (Color(0xFFDFE8DC), Color(0xFF93A68F)),
-    'admissions': (Color(0xFFD8EDF0), Color(0xFF7FB3BD)),
-    'academic': (Color(0xFFE6DCCF), Color(0xFF8F8069)),
-    'transport': (Color(0xFFF2D9C8), Color(0xFFBD8A72)),
-    'sales': (Color(0xFFDFE6EE), Color(0xFF8D9DB1)),
-  };
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (started || widget.role == 'receptionist' || _stillFor(context)) return;
     started = true;
-    drift.repeat(reverse: true);
-    if (aiRoles[widget.role]!.film) _play();
+    _play();
   }
 
   Future<void> _play() async {
     try {
-      final file = await DefaultCacheManager().getSingleFile('https://godview.in/staff/${widget.role}.mp4');
+      final file = await DefaultCacheManager().getSingleFile('https://godview.in/staff/${widget.role}${widget.card ? '-card' : ''}.mp4');
+      if (!mounted) return;
       final c = VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
       await c.initialize();
       await c.setVolume(0);
       await c.setLooping(true);
+      // Each starts at another moment, so they don't all look up at once
+      await c.seekTo(Duration(milliseconds: aiRoles.keys.toList().indexOf(widget.role) * 2900 % math.max(1, c.value.duration.inMilliseconds)));
       if (!mounted) return await c.dispose();
       setState(() => film = c);
       await c.play();
@@ -349,8 +337,6 @@ class _MovingState extends State<_Moving> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
-    curve.dispose();
-    drift.dispose();
     film?.dispose();
     super.dispose();
   }
@@ -358,31 +344,12 @@ class _MovingState extends State<_Moving> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     if (widget.role == 'receptionist') return _Portrait(hello: widget.hello);
-    final r = aiRoles[widget.role]!, v = film;
-    final at = Alignment(r.focus * 2 - 1, 0);
-    if (v != null) return ExcludeSemantics(child: FittedBox(fit: BoxFit.cover, alignment: at, clipBehavior: Clip.hardEdge, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v))));
-    if (r.photo) {
-      return ExcludeSemantics(
-        child: ClipRect(
-          child: ScaleTransition(
-            alignment: const Alignment(-0.2, -0.4),
-            scale: Tween(begin: 1.0, end: 1.08).animate(curve),
-            child: Image.asset('assets/employee/${widget.role}.jpg', fit: BoxFit.cover, alignment: at),
-          ),
-        ),
-      );
-    }
-    final (light, deep) = _rooms[widget.role] ?? (const Color(0xFFE9DCCB), const Color(0xFFBFA88B));
+    final v = film;
     return ExcludeSemantics(
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [light, deep])),
-        child: LayoutBuilder(
-          builder: (context, box) => Align(
-            alignment: const Alignment(0, -0.5),
-            child: SlideTransition(position: Tween(begin: Offset.zero, end: const Offset(0, -0.08)).animate(curve), child: Pic(r.pic, size: box.biggest.shortestSide * 0.42)),
-          ),
-        ),
-      ),
+      child: Stack(fit: StackFit.expand, children: [
+        Image.asset('assets/employee/${widget.role}.jpg', fit: BoxFit.cover),
+        if (v != null) FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v))),
+      ]),
     );
   }
 }
@@ -457,7 +424,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
-          _Moving(role),
+          _Moving(role, card: true),
           _shade,
           Positioned(
             left: 14,

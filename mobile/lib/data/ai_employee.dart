@@ -15,23 +15,19 @@ String _families(num c) => _some(c, 'family', 'families');
 String monthly(num price) => '₹${_n.format(price)}/month';
 
 class AiRole {
-  const AiRole(this.title, this.pic, this.about, this.does, {this.photo = false, this.film = false, this.focus = 0.35});
-  final String title, pic, about; // about: the one line under their title
+  const AiRole(this.title, this.about, this.does);
+  final String title, about; // about: the one line under their title
   final Map<String, String> does; // their jobs, as their page says them
-  // photo: assets/employee/<role>.jpg and <role>-face.jpg are there; film: so
-  // is godview.in/staff/<role>.mp4. The receptionist has Goddess's clips.
-  final bool photo, film;
-  final double focus; // how far across the picture to look, 0 to 1
 }
 
 const aiRoles = <String, AiRole>{
-  'receptionist': AiRole('Receptionist', 'woman', 'Looks after parents and visitors', {'absent': 'Asks why a child is away', 'visitors': 'Signs out forgotten visitors', 'replies': 'Chases replies parents wait for', 'birthdays': 'Wishes children on their birthday'}),
-  'accountant': AiRole('Accountant', 'rupee', 'Gets fees paid on time', {'fees': 'Reminds about overdue fees', 'due': 'Says when fees are due soon'}, photo: true, film: true, focus: 0.48),
-  'hr': AiRole('HR manager', 'staff-checkin', 'Looks after your staff', {'checkin': 'Notices who hasn’t checked in', 'wishes': 'Wishes staff on their birthday'}),
-  'admissions': AiRole('Admissions officer', 'admission', 'Turns enquiries into admissions', {'enquiries': 'Follows up enquiries on WhatsApp', 'welcome': 'Welcomes new families'}),
-  'academic': AiRole('Exam coordinator', 'books', 'Keeps exams and classwork on track', {'exams': 'Reminds families before exams', 'marks': 'Chases marks not entered', 'attendance': 'Chases unmarked attendance', 'homework': 'Chases missing homework'}),
-  'transport': AiRole('Transport head', 'school-bus', 'Keeps buses and stops in order', {'papers': 'Warns before bus papers run out', 'stops': 'Finds bus children with no stop'}),
-  'sales': AiRole('Sales & canvassing', 'loudspeaker', 'Brings in new families', {'winback': 'Wins back enquiries that went quiet', 'referrals': 'Asks happy parents to recommend you'}),
+  'receptionist': AiRole('Receptionist', 'Looks after parents and visitors', {'absent': 'Asks why a child is away', 'visitors': 'Signs out forgotten visitors', 'replies': 'Chases replies parents wait for', 'birthdays': 'Wishes children on their birthday'}),
+  'accountant': AiRole('Accountant', 'Gets fees paid on time', {'fees': 'Reminds about overdue fees', 'due': 'Says when fees are due soon'}),
+  'hr': AiRole('HR manager', 'Looks after your staff', {'checkin': 'Notices who hasn’t checked in', 'wishes': 'Wishes staff on their birthday'}),
+  'admissions': AiRole('Admissions officer', 'Turns enquiries into admissions', {'enquiries': 'Follows up enquiries on WhatsApp', 'welcome': 'Welcomes new families'}),
+  'academic': AiRole('Academics head', 'Keeps exams and classwork on track', {'exams': 'Reminds families before exams', 'marks': 'Chases marks not entered', 'attendance': 'Chases unmarked attendance', 'homework': 'Chases missing homework'}),
+  'transport': AiRole('Transport head', 'Keeps buses and stops in order', {'papers': 'Warns before bus papers run out', 'stops': 'Finds bus children with no stop'}),
+  'sales': AiRole('Sales & canvassing', 'Brings in new families', {'winback': 'Wins back enquiries that went quiet', 'referrals': 'Asks happy parents to recommend you'}),
 };
 
 class AiJob {

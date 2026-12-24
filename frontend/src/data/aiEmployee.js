@@ -11,14 +11,11 @@ export const aiName = (school) => school.ai_name || "AI staff";
 export const monthly = (price) => `₹${n(price)}/month`;
 
 // about: the one line under their title. does: their jobs, as their page says
-// them. portrait: "still" once /staff/<role>.jpg and <role>-face.jpg are there,
-// "film" with <role>.mp4 too; focus: how far across the picture to look, in
-// percent (docs/ai-staff-portraits.md); the receptionist has
-// Goddess's clips.
+// them. Their portraits are /staff/<role>* (docs/ai-staff-portraits.md); the
+// receptionist has Goddess's clips.
 export const AI_ROLES = {
   receptionist: {
     title: "Receptionist",
-    pic: "woman",
     about: "Looks after parents and visitors",
     does: {
       absent: "Asks why a child is away",
@@ -29,10 +26,7 @@ export const AI_ROLES = {
   },
   accountant: {
     title: "Accountant",
-    pic: "rupee",
     about: "Gets fees paid on time",
-    portrait: "film",
-    focus: 48,
     does: {
       fees: "Reminds about overdue fees",
       due: "Says when fees are due soon",
@@ -40,7 +34,6 @@ export const AI_ROLES = {
   },
   hr: {
     title: "HR manager",
-    pic: "staff-checkin",
     about: "Looks after your staff",
     does: {
       checkin: "Notices who hasn’t checked in",
@@ -49,7 +42,6 @@ export const AI_ROLES = {
   },
   admissions: {
     title: "Admissions officer",
-    pic: "admission",
     about: "Turns enquiries into admissions",
     does: {
       enquiries: "Follows up enquiries on WhatsApp",
@@ -57,8 +49,7 @@ export const AI_ROLES = {
     },
   },
   academic: {
-    title: "Exam coordinator",
-    pic: "books",
+    title: "Academics head",
     about: "Keeps exams and classwork on track",
     does: {
       exams: "Reminds families before exams",
@@ -69,7 +60,6 @@ export const AI_ROLES = {
   },
   transport: {
     title: "Transport head",
-    pic: "school-bus",
     about: "Keeps buses and stops in order",
     does: {
       papers: "Warns before bus papers run out",
@@ -78,7 +68,6 @@ export const AI_ROLES = {
   },
   sales: {
     title: "Sales & canvassing",
-    pic: "loudspeaker",
     about: "Brings in new families",
     does: {
       winback: "Wins back enquiries that went quiet",

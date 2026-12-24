@@ -25,25 +25,28 @@ function useEscape(onClose, busy) {
 }
 
 // One of them in their room, moving. The receptionist has her clips (hello:
-// she greets first); the others their film or still, or until there is one,
-// their work as a picture.
-function Portrait({ role = "receptionist", hello = false, children }) {
-  const { portrait, pic, focus } = AI_ROLES[role];
-  const style = focus ? { objectPosition: `${focus}% 50%` } : undefined;
+// she greets first), the others their film; card: the small one.
+function Portrait({ role = "receptionist", hello = false, card = false, children }) {
   return (
-    <div className={`aie-portrait${portrait || role === "receptionist" ? "" : ` is-room is-${role}`}`}>
-      {role === "receptionist" ? (
-        <HerClips hello={hello} />
-      ) : portrait === "film" && !still() ? (
-        <video src={`/staff/${role}.mp4`} poster={`/staff/${role}.jpg`} style={style} autoPlay loop muted playsInline aria-hidden="true" />
-      ) : portrait ? (
-        <img className="is-drifting" src={`/staff/${role}.jpg`} style={style} alt="" decoding="async" />
-      ) : (
-        <img className="is-pic" src={picUrl(pic)} alt="" decoding="async" />
-      )}
+    <div className="aie-portrait">
+      {role === "receptionist" ? <HerClips hello={hello} /> : <Film role={role} card={card} />}
       {children}
     </div>
   );
+}
+
+// Loaded and playing only while it can be seen, each starting at another
+// moment, so they don't all look up at once
+function Film({ role, card }) {
+  const video = useRef(null);
+  useEffect(() => {
+    if (still()) return;
+    const v = video.current;
+    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()));
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  return <video ref={video} src={`/staff/${role}${card ? "-card" : ""}.mp4`} poster={`/staff/${role}.jpg`} preload="none" loop muted playsInline onLoadedMetadata={(e) => (e.target.currentTime = (Object.keys(AI_ROLES).indexOf(role) * 2.9) % e.target.duration)} aria-hidden="true" />;
 }
 
 function HerClips({ hello }) {
@@ -60,8 +63,11 @@ function HerClips({ hello }) {
 // The small round one
 function Face({ role }) {
   if (role === "receptionist") return <EmployeeFace />;
-  const { portrait, pic } = AI_ROLES[role];
-  return <span className={`aie-face${portrait ? " is-photo" : ""}`}><img src={portrait ? `/staff/${role}-face.jpg` : picUrl(pic)} alt="" decoding="async" /></span>;
+  return (
+    <span className="aie-face">
+      <img src={`/staff/${role}-face.jpg`} alt="" decoding="async" />
+    </span>
+  );
 }
 
 // Owners: what to call the receptionist, asked on Home the first time (App.jsx).
@@ -273,7 +279,7 @@ function Cards({ staff, jobs, onOpen }) {
         return (
           <li key={p.role}>
             <button type="button" className="ais-card" onClick={() => onOpen(p.role)}>
-              <Portrait role={p.role}>
+              <Portrait role={p.role} card>
                 {p.status === "asked" ? <em className="ais-tag">Waiting for payment</em> : ready > 0 && <em className="ais-tag is-live">{ready} to approve</em>}
                 <span className="ais-words">
                   <b>{p.status ? p.name : title}</b>

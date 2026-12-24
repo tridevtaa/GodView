@@ -5,26 +5,23 @@ Made in Google Flow with the prompts in the clip studio
 which checks each still or video, cuts the round face and saves both in
 `~/Desktop/GodView-clips/STAFF`.
 
-| File there | Role | On the site and app |
-| --- | --- | --- |
-| arjun | accountant | film |
-| meera | hr | to come |
-| kavya | admissions | to come |
-| dev | transport | to come |
-| ira | academic | to come |
-| riya | sales | to come |
+| File there | Role |
+| --- | --- |
+| arjun | accountant |
+| meera | hr |
+| kavya | admissions |
+| ira | academic |
+| dev | transport |
+| riya | sales |
 
-To add one:
+To change one, copy over from there, with the role as the name:
 
-1. Copy `<name>.jpg` and `<name>-face.jpg` to `frontend/public/staff/` and
-   `mobile/assets/employee/` as `<role>.jpg` and `<role>-face.jpg`, and
-   `<name>.mp4`, if there is one, to `frontend/public/staff/<role>.mp4` (the app
-   plays it from godview.in).
-2. In `frontend/src/data/aiEmployee.js` give the role `portrait: "still"`, or
-   `"film"` with a video. In `mobile/lib/data/ai_employee.dart`: `photo: true`,
-   and `film: true` with a video.
-3. If the face isn't centred, set `focus` in both: with the face at x in the
-   studio's `faces.json`, it is (x - 0.225) / 0.55.
+- `<name>.jpg` and `<name>-face.jpg` to `frontend/public/staff/` and
+  `mobile/assets/employee/`
+- `<name>.mp4` to `frontend/public/staff/`, and the middle of it, small, for the
+  cards: `ffmpeg -i <name>.mp4 -vf "crop=576:720,scale=480:600" -an -crf 25
+  -pix_fmt yuv420p -movflags +faststart <role>-card.mp4`
 
-Until then a role shows a picture of its work, gently floating. A still drifts
-slowly. The receptionist has Goddess's clips (`frontend/public/concierge/`).
+The app plays both films from godview.in and keeps them, so a changed film needs
+a new file name there. The face should be in the middle of the picture. The
+receptionist has Goddess's clips (`frontend/public/concierge/`).
