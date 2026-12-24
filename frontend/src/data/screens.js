@@ -29,17 +29,18 @@ export const SCREEN_AT = {
 };
 
 // The top bar section a page lights up
-export const SECTION_OF = { homework: "academics", calendar: "planner", admissions: "office", certificates: "office", visitors: "office" };
+export const SECTION_OF = { homework: "academics", calendar: "planner", admissions: "office", certificates: "office", visitors: "office", "ai-employee": "employees" };
 
 // section: which top bar section it's under, for the More sheet's groups
 // computerOnly: an owner or admin on a phone, without the reports and fee
 // structure (App.jsx)
 // seesX: role permissions for each area (data/permissions.js); left out,
 // they follow the role as before.
-export function listScreens({ isAdmin, isOwner, leads, classroom = true, seesAttendance, canWrite, reviewsResults = false, computerOnly = false, pendingCount = 0, seesFees = isAdmin, seesAdmissions = leads, seesCertificates = isAdmin, seesTransport = isAdmin, seesStaff = leads, seesNotices = true, editsFees = false, structureCount = 0 }) {
+export function listScreens({ isAdmin, isOwner, leads, classroom = true, seesAttendance, canWrite, reviewsResults = false, computerOnly = false, pendingCount = 0, seesFees = isAdmin, seesAdmissions = leads, seesCertificates = isAdmin, seesTransport = isAdmin, seesStaff = leads, seesNotices = true, editsFees = false, structureCount = 0, employee = null }) {
   // classroom: parent chats and classroom screens (homework, syllabus,
   // datesheet, timetable); not for accountants or academic heads.
   // reviewsResults: every class's results, read-only (ResultsReview).
+  // employee: the AI employee's name, for the people who run the school.
   return [
     { key: "home", label: "Home", icon: "home", words: "dashboard" },
     { key: "students", label: "Students", icon: "scholar", words: "active inactive" },
@@ -95,6 +96,7 @@ export function listScreens({ isAdmin, isOwner, leads, classroom = true, seesAtt
     ...(seesStaff ? [{ key: "staff-attendance", label: "Staff attendance", icon: "register", section: "school", words: "check in check out late present teachers staff" }] : []),
     ...(seesStaff ? [{ key: "org-chart", label: "Org chart", icon: "users", section: "school", words: "staff hierarchy" }] : []),
     ...(isOwner ? [{ key: "access", label: "App access", icon: "lock", section: "school", words: "staff login invite", count: pendingCount }] : []),
+    ...(employee ? [{ key: "ai-employee", label: employee, icon: "users", section: "school", words: "ai employee assistant reminders approve" }] : []),
     ...(seesTransport ? [{ key: "transport", label: "Transport", icon: "bus", section: "school", words: "bus routes map stops" }] : []),
   ];
 }

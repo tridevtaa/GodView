@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -13,6 +15,7 @@ import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
 import '../widgets/home_more.dart';
 import '../data/api.dart';
+import 'ai_employee.dart' show askHerName;
 import '../data/models.dart';
 import 'account.dart';
 import 'checkin.dart';
@@ -126,6 +129,7 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
     ]);
     loaded = true;
     _syncWidget();
+    if (mounted) unawaited(askHerName(context, app));
   }
 
   bool loaded = false; // once, so the widget never shows a half-loaded Home

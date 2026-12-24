@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:godview/data/ai_employee.dart';
+import 'package:godview/screens/ai_employee.dart';
+import 'package:godview/screens/home.dart' show HomeScreen;
+import 'package:godview/screens/more.dart' show showMore;
 import 'package:godview/data/profile_api.dart' as profile;
 import 'package:godview/data/signup_api.dart';
 import 'package:godview/screens/staff_signup.dart';
@@ -1145,6 +1149,68 @@ void main() {
     await t.pumpAndSettle();
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/planner-event.png'));
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('AI employee: named on Home, in More, her work', skip: !preview, (t) async {
+    final jobs = <String, dynamic>{
+      'premium': true,
+      'jobs': [
+        {'job': 'fees', 'count': 3, 'rupees': 62400, 'students': [for (final (i, n) in const ['Aarav Mehta', 'Diya Gupta', 'Kabir Singh'].indexed) {'id': 'st$i', 'name': n, 'class': 'Class 4 A', 'rupees': 30000 - i * 9200}]},
+        {'job': 'absent', 'count': 1, 'rupees': null, 'students': [{'id': 'st4', 'name': 'Vivaan Jain', 'class': 'Class 5 A', 'rupees': null}]},
+        {'job': 'attendance', 'count': 2, 'classes': [{'class': 'Class 5 A', 'teacher': 'Priya Sharma'}, {'class': 'Class 6 B', 'teacher': 'Rahul Nair'}]},
+      ],
+      'done': [{'job': 'attendance', 'count': 4, 'by': 'Asha Verma', 'at': '2026-12-22T05:00:00Z'}],
+    };
+    (String, List<String>?, String?)? ran;
+    final was = (aiEmployeeJobs, runAiJob, nameAiEmployee);
+    addTearDown(() {
+      aiEmployeeJobs = was.$1;
+      runAiJob = was.$2;
+      nameAiEmployee = was.$3;
+    });
+    aiEmployeeJobs = (_) async => jobs;
+    runAiJob = (_, job, ids, body) async => ran = (job, ids, body);
+    nameAiEmployee = (_, name) async => name;
+    // Teachers and schools without her: nothing changes
+    expect(sample('teacher').hasEmployee, isFalse);
+    expect(sample('owner').hasEmployee, isFalse);
+
+    final app = sample('owner', plan: 'premium')..school.raw['ai_name'] = null;
+    await shot(t, AppScope(state: app, child: const Shell()), 'ai-name');
+    expect(find.text('Name your AI employee'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Tara, Asha, Mira…'), '  Tara ');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Welcome Tara'));
+    await t.pumpAndSettle();
+    expect(app.employeeName, 'Tara');
+    expect(find.text('Name your AI employee'), findsNothing);
+
+    showMore(t.element(find.byType(HomeScreen)), app);
+    await t.pumpAndSettle();
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-more.png'));
+    await t.tap(find.text('Tara'));
+    await t.pumpAndSettle();
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-employee.png'));
+
+    await t.tap(find.text('Fee reminders'));
+    await t.pumpAndSettle();
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-review.png'));
+    await t.tap(find.text('Diya Gupta'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Approve and send to 2'));
+    await t.pumpAndSettle();
+    expect(ran?.$1, 'fees');
+    expect(ran?.$2, ['st0', 'st2']);
+    expect(ran?.$3, contains('Demo Public School'));
+
+    jobs['premium'] = false;
+    await shot(t, EmployeeScreen(key: UniqueKey(), app: app), 'ai-locked');
+    expect(find.text('Tara starts work on the Premium plan.'), findsOneWidget);
+    await t.tap(find.text('Fee reminders'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Approve'), findsNothing);
   });
 
   testWidgets('visitors and signing in (receptionist)', skip: !preview, (t) async {

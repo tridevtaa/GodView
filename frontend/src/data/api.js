@@ -1457,6 +1457,16 @@ export async function sendBulkMessage(schoolId, studentIds, body) {
   return batch;
 }
 
+// The school's AI employee: what she has ready, doing one job once approved,
+// and her name (owner only).
+export const aiEmployeeJobs = async (schoolId) => must(await supabase.rpc("ai_employee_jobs", { p_school: schoolId }));
+export async function runAiJob(schoolId, job, studentIds, body) {
+  const r = must(await supabase.rpc("ai_employee_run", { p_school: schoolId, p_job: job, p_students: studentIds ?? null, p_body: studentIds ? body : null }));
+  if (r.batch) announceBatch(r.batch);
+  return r;
+}
+export const nameAiEmployee = async (schoolId, name) => must(await supabase.rpc("name_ai_employee", { p_school: schoolId, p_name: name }));
+
 export async function sendMessage(studentId, body) {
   const saved = must(await supabase.rpc("send_message", { student: studentId, p_body: body }));
   announceMessage(saved.id); // notify the other side, without waiting

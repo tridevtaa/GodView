@@ -1,0 +1,338 @@
+/* The school's AI employee: her portrait, what she has ready, and naming her */
+.aie {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 560px);
+  gap: 32px;
+  align-items: start;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+.aie-portrait {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 5;
+  border-radius: 28px;
+  background: #cdbfae;
+  isolation: isolate;
+}
+
+.aie-portrait > img,
+.aie-portrait .cg-stage,
+.aie-portrait .cg-stage video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.aie-portrait > img,
+.aie-portrait .cg-stage video {
+  object-fit: cover;
+  object-position: 35% 50%;
+  /* The film has a thin dark line along its top and bottom */
+  transform: scale(1.02);
+}
+
+.aie-portrait .cg-stage video {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.aie-portrait .cg-stage video.is-front {
+  opacity: 1;
+}
+
+.aie-portrait .cg-stage.is-cut video {
+  transition: none;
+}
+
+.aie-id {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 72px 22px 20px;
+  z-index: 1;
+  background: linear-gradient(transparent, rgb(12 9 7 / 0.72));
+  color: #fff;
+}
+
+.aie-id h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 30px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.aie-id span {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.aie-rename {
+  position: absolute;
+  z-index: 2;
+  right: 16px;
+  bottom: 18px;
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.2);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aie-rename:hover {
+  background: rgb(255 255 255 / 0.32);
+}
+
+.aie-rename:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.aie-work {
+  display: grid;
+  gap: 12px;
+}
+
+.aie-work h2 {
+  margin: 6px 0 2px;
+  font-size: 20px;
+}
+
+.aie-work h2:not(:first-child) {
+  margin-top: 20px;
+  font-size: 15px;
+}
+
+.aie-skeleton {
+  height: 84px;
+}
+
+.aie-quiet {
+  margin: 0;
+  color: var(--text-2);
+}
+
+.aie-job {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 84px;
+  padding: 16px 20px 16px 16px;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 0.18s, transform 0.18s;
+}
+
+.aie-job:not(:disabled):hover {
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-1px);
+}
+
+.aie-job:disabled {
+  cursor: default;
+}
+
+.aie-job > span {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.aie-job b {
+  font-size: 16px;
+}
+
+.aie-job small {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.aie-job > .icon,
+.aie-job > svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.aie-done {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aie-done li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.aie-done li > svg,
+.aie-done li > .icon {
+  flex: none;
+  align-self: center;
+  color: #41a690;
+}
+
+.aie-done li > span {
+  flex: 1;
+}
+
+.aie-done small {
+  color: var(--text-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* Reviewing a job */
+.aie-review .textarea {
+  width: 100%;
+  line-height: 1.5;
+}
+
+.aie-who {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aie-who li + li {
+  border-top: 1px solid var(--border);
+}
+
+.aie-who li > span,
+.aie-who label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+
+.aie-who label {
+  cursor: pointer;
+}
+
+.aie-who input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--action);
+}
+
+.aie-who label > span,
+.aie-who li > span {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+.aie-who b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.aie-who small {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.aie-who em {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.aie-foot {
+  display: grid;
+  gap: 8px;
+  padding: 12px 20px calc(18px + env(safe-area-inset-bottom));
+}
+
+.aie-foot .btn,
+.aie-name .btn {
+  justify-content: center;
+  min-height: 48px;
+}
+
+/* Naming her */
+.aie-name {
+  overflow: auto;
+  width: min(400px, 100%);
+  max-height: 100%;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.aie-name .aie-portrait {
+  aspect-ratio: 4 / 3.3;
+  border-radius: 0;
+}
+
+.aie-name form {
+  display: grid;
+  gap: 12px;
+  padding: 22px 24px 14px;
+  text-align: center;
+}
+
+.aie-name h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.aie-name p {
+  margin: -4px 0 4px;
+  color: var(--text-2);
+}
+
+.aie-name .input {
+  min-height: 48px;
+  font-size: 16px;
+  text-align: center;
+}
+
+.aie-name .link-btn {
+  min-height: 40px;
+}
+
+@media (max-width: 760px) {
+  .aie {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    padding-top: 0;
+  }
+
+  .aie-portrait {
+    aspect-ratio: 1 / 0.92;
+  }
+
+  .aie-name .aie-portrait {
+    aspect-ratio: 4 / 3;
+  }
+}
