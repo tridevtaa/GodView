@@ -36,6 +36,7 @@ import { useDemiSwipe } from "./pwa/demiSwipe.js";
 import { demiAsks } from "./data/demiAsks.js";
 import { PermsContext, useMyPermissions } from "./data/permissions.js";
 import { SCREEN_AT, SECTION_OF, listScreens } from "./data/screens.js";
+import { aiName } from "./data/aiEmployee.js";
 import { NEEDS } from "./data/needs.js";
 import { CERT_KINDS } from "./data/certKinds.js";
 import { AiCard, InsightsButton, useInsights } from "./components/AiInsights.jsx";
@@ -85,6 +86,8 @@ const StudentMap = lazy(() => import("./components/StudentMap.jsx"));
 const MyProfile = lazy(() => import("./components/MyProfile.jsx"));
 const OrgChart = lazy(() => import("./components/OrgChart.jsx"));
 const StaffCheckins = lazy(() => import("./components/StaffCheckins.jsx"));
+const EmployeePage = lazy(() => import("./components/EmployeePage.jsx"));
+const NameEmployee = lazy(() => import("./components/EmployeePage.jsx").then((m) => ({ default: m.NameEmployee })));
 const loadConcierge = () => import("./components/Concierge.jsx");
 const Concierge = lazy(loadConcierge);
 // Today's attendance added up, from the per-class overview
@@ -96,6 +99,22 @@ const attendanceTotals = (rows) => ({
   notMarked: rows.filter((r) => Number(r.unmarked) > 0).length,
   classes: rows.length,
 });
+
+// Small things kept on this device; private windows just don't keep them
+const readKey = (k) => {
+  try {
+    return localStorage.getItem(k) ?? 0;
+  } catch {
+    return 0;
+  }
+};
+const keepKey = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    // fine
+  }
+};
 
 // The page open in this browser tab and its tab, so a reload stays there
 // (sessionStorage: one per browser tab, gone when it closes).
@@ -691,7 +710,18 @@ export default function App() {
       },
     ];
   })();
-  const screens = listScreens({ isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
+  // The AI employee: for the people who run the school. The owner names her
+  // the first time they open Home ("Later" asks again in a few days).
+  const hasEmployee = (isAdmin || isPrincipal) && "ai_name" in school;
+  const laterKey = `gv-ai-name:${school.id}`;
+  const [namedLater, setNamedLater] = useState(false);
+  const askHerName = isOwner && hasEmployee && !school.ai_name && !namedLater && mode === "home" && perms.ready && !loading && !asking && Date.now() - Number(readKey(laterKey)) > 3 * 864e5;
+  const herName = useCallback((name) => setSchool({ ...school, ai_name: name }), [school, setSchool]);
+  const nameLater = useCallback(() => {
+    keepKey(laterKey, Date.now());
+    setNamedLater(true);
+  }, [laterKey]);
+  const screens = listScreens({ employee: hasEmployee ? aiName(school) : null, isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
   // A page kept from before a reload that this person can't open any more
   // (their role or access changed): Home instead.
   useEffect(() => {
@@ -972,6 +1002,7 @@ export default function App() {
         ["Org chart", () => switchMode("org-chart"), { current: mode === "employees" && staffTab === "people" && staffView === "chart" }],
         ...(seesStaff ? [["Attendance", () => switchMode("staff-attendance"), { current: mode === "employees" && staffTab === "checkins" }]] : []),
         ...(isOwner ? [["App access", () => switchMode("access"), { current: mode === "employees" && staffTab === "access", count: pendingCount }]] : []),
+        ...(hasEmployee ? [[aiName(school), () => switchMode("ai-employee"), { current: mode === "ai-employee", face: true }]] : []),
       ],
       columns: seesStaff && perms.staff >= 2 ? [{ title: "Quick actions", links: [["Add staff", () => runAction("staff")]] }] : [],
     },
@@ -1134,7 +1165,7 @@ export default function App() {
       )}
       <main className="page" hidden={studentPage}>
         {/* Phones: where you are, small at the top (pages hide their titles there). */}
-        {!wideScreen && whereSection && (
+        {!wideScreen && whereSection && mode !== "ai-employee" && (
           <p className="page-where">
             <span>{whereSection}</span>
             {wherePage && (
@@ -1146,7 +1177,9 @@ export default function App() {
           </p>
         )}
         <Suspense fallback={<div className="grid" aria-busy="true"><div className="card card-skeleton" /><div className="card card-skeleton" /><div className="card card-skeleton" /></div>}>
-        {mode === "me" ? (
+        {mode === "ai-employee" && hasEmployee ? (
+          <EmployeePage key={school.id} school={school} isOwner={isOwner} onNamed={herName} />
+        ) : mode === "me" ? (
           <MyProfile school={school} session={currentSession} email={user.email} googleName={user.displayName} onBack={() => switchMode("home")} />
         ) : mode === "employees" && isOwner && staffTab === "access" ? (
           <>
@@ -1518,6 +1551,7 @@ export default function App() {
       {!studentPage && <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />}
 
       <Suspense fallback={null}>
+        {askHerName && <NameEmployee school={school} onNamed={herName} onClose={nameLater} />}
         {(asking || askPeek) && canAsk && (
           <Concierge
             dormant={!asking}

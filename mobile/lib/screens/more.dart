@@ -6,6 +6,7 @@ import 'shell.dart';
 import '../widgets/common.dart';
 import '../widgets/ph.dart';
 import 'academics.dart';
+import 'ai_employee.dart';
 import 'checkin.dart';
 import 'notices.dart';
 import 'planner.dart';
@@ -21,11 +22,15 @@ class Place {
   final void Function(BuildContext, AppState) open;
 }
 
+// The AI employee's own row, above the sections
+const _her = '';
+
 void _push(BuildContext context, AppState app, Widget screen) => Shell.nav(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: screen)));
 
 void _academics(BuildContext c, AppState a, String view) => _push(c, a, AcademicsScreen(initial: view));
 
 List<Place> placesFor(AppState app) => [
+  if (app.hasEmployee) Place(_her, app.employeeName ?? 'AI employee', 'ai employee assistant reminders approve', 'teacher', Ph.identificationBadge, (c, a) => openEmployee(c, a)),
   if (app.seesAttendance) Place('Academics', 'Attendance', 'register present absent mark', 'attendance', Ph.checkSquareOffset, (c, a) => _academics(c, a, 'attendance')),
   if (app.classroom) Place('Academics', 'Homework', 'give classwork', 'books', Ph.books, (c, a) => _academics(c, a, 'homework')),
   if (app.classroom) Place('Academics', 'Syllabus', 'chapters', 'syllabus', Ph.bookOpenText, (c, a) => _academics(c, a, 'syllabus')),
@@ -48,7 +53,8 @@ Future<void> showMore(BuildContext context, AppState app) => showModalBottomShee
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(radiusTile))),
   builder: (sheet) {
     final places = placesFor(app);
-    final sections = {for (final p in places) p.section}.toList();
+    final her = places.where((p) => p.section == _her).firstOrNull;
+    final sections = {for (final p in places) if (p != her) p.section}.toList();
     void open(Place p) {
       Navigator.of(sheet).pop();
       p.open(Shell.nav(context).context, app);
@@ -60,6 +66,7 @@ Future<void> showMore(BuildContext context, AppState app) => showModalBottomShee
         Center(
           child: Container(width: 36, height: 4, decoration: BoxDecoration(color: C.border, borderRadius: BorderRadius.circular(2))),
         ),
+        if (her != null) _HerRow(place: her, onTap: () => open(her)),
         for (final (i, s) in sections.indexed)
           Rise(
             delay: Duration(milliseconds: 60 * i),
@@ -73,6 +80,33 @@ Future<void> showMore(BuildContext context, AppState app) => showModalBottomShee
     );
   },
 );
+
+// The AI employee: her moving portrait and her name.
+class _HerRow extends StatelessWidget {
+  const _HerRow({required this.place, required this.onTap});
+  final Place place;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Tile(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(children: [
+        const EmployeeFace(),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(place.label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            if (place.label != 'AI employee') const Text('AI employee', style: TextStyle(fontSize: 13, color: C.text2)),
+          ]),
+        ),
+        const Icon(Icons.chevron_right_rounded, color: C.text3),
+      ]),
+    ),
+  );
+}
 
 // Each section its own soft colour, so the sheet reads at a glance.
 Color _tint(String section) => switch (section) { 'Planner' => const Color(0xFFE8833A), 'Office' => const Color(0xFF14A38B), _ => C.brand };

@@ -392,6 +392,63 @@ a:hover {
   gap: 10px;
 }
 
+/* The AI employee's small portrait: More's first row, the Staff panel */
+.ai-face {
+  display: block;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #cdbfae;
+  object-fit: cover;
+}
+
+.nav-link > .ai-face {
+  width: 36px;
+  height: 36px;
+}
+
+.nav-link:has(> .ai-face) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.more-her {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.more-her:active {
+  background: var(--brand-soft);
+}
+
+.more-her > span {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.more-her b {
+  font-size: 16px;
+}
+
+.more-her small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
 /* Demi's small face in the top bar */
 .demi-face {
   display: block;

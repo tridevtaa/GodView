@@ -4,6 +4,7 @@ import Logo from "./Logo.jsx";
 import GlassPill from "./GlassPill.jsx";
 import AccountMenu from "./AccountMenu.jsx";
 import DemiFace from "./DemiFace.jsx";
+import EmployeeFace from "./EmployeeFace.jsx";
 import Icon from "./Icon.jsx";
 import { SCREEN_PIC, SECTION_PIC, picUrl } from "../data/icons.js";
 import { SECTION_LABEL } from "../data/screens.js";
@@ -229,8 +230,9 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
 // links come in one after another, top to bottom.
 function NavColumns({ label, menu, onPick }) {
   let i = 0;
-  const link = ([text, go, { current, count } = {}], cls) => (
+  const link = ([text, go, { current, count, face } = {}], cls) => (
     <button key={text} type="button" className={`nav-link${cls}${current ? " is-current" : ""}`} aria-current={current ? "page" : undefined} style={{ "--i": i++ }} onClick={() => (onPick(), go())}>
+      {face && <EmployeeFace />}
       {text}
       {count > 0 && <span className="seg-count">{count}</span>}
     </button>
@@ -305,15 +307,27 @@ function MoreSheet({ screens, onPick, onClose }) {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const groups = [...new Set(screens.map((s) => s.section))];
+  const her = screens.find((s) => s.key === "ai-employee");
+  const places = screens.filter((s) => s !== her);
+  const groups = [...new Set(places.map((s) => s.section))];
   return createPortal(
     <div className="more-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <section className="more-sheet" role="dialog" aria-modal="true" aria-label="More">
+        {her && (
+          <button type="button" className="more-her" onClick={() => onPick(her.key)}>
+            <EmployeeFace />
+            <span>
+              <b>{her.label}</b>
+              {her.label !== "AI employee" && <small>AI employee</small>}
+            </span>
+            <Icon name="chevronRight" size={18} />
+          </button>
+        )}
         {groups.map((g) => (
           <div key={g} className="more-group">
             <h3>{SECTION_LABEL[g]}</h3>
             <div className="more-grid">
-              {screens
+              {places
                 .filter((s) => s.section === g)
                 .map((s) => (
                   <button key={s.key} type="button" className="more-item" onClick={() => onPick(s.key)}>

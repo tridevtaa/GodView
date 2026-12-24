@@ -49,6 +49,15 @@ class AppState extends ChangeNotifier {
   int level(String area) => perms[area] ?? defaultLevel(role, area);
   // Demi, the assistant: Premium schools.
   bool get hasDemi => school.raw['plan'] == 'premium' && level('assistant') >= 1;
+  // The school's AI employee: for the people who run it, who the owner names.
+  // (No ai_name at all: the database doesn't have her yet.)
+  bool get hasEmployee => (isAdmin || role == 'principal') && school.raw.containsKey('ai_name');
+  String? get employeeName => school.raw['ai_name'] as String?;
+  void setEmployeeName(String name) {
+    school.raw['ai_name'] = name;
+    notifyListeners();
+  }
+
   bool get seesFees => level('fees') >= 1;
   bool get collectsFees => level('fees') >= 2;
   // Teachers mark only the classes they're class teacher of; leads see all.
