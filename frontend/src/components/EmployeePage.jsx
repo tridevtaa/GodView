@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob } from "../data/api.js";
-import { AI_JOBS, AI_ROLES, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip } from "../data/aiEmployee.js";
+import { CallList, CanvassList, Report } from "./AiWork.jsx";
+import { Sheet, useEscape } from "./AiSheet.jsx";
+import { aiEmployeeJobs, aiHistory, aiReport, hireAi, letGoAi, nameAi, runAiJob } from "../data/api.js";
+import { AI_JOBS, AI_ROLES, AI_WATCH, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip } from "../data/aiEmployee.js";
 import { picUrl } from "../data/icons.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
 import EmployeeFace from "./EmployeeFace.jsx";
@@ -16,77 +18,126 @@ const dayOf = (at) => {
   return d.toDateString() === ago(0) ? "Today" : d.toDateString() === ago(1) ? "Yesterday" : d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 };
 
-function useEscape(onClose, busy) {
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && !busy && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, busy]);
-}
-
 // One of them in their room, moving. The receptionist has her clips (hello:
 // she greets first), the others their film; card: the small one.
 function Portrait({ role = "receptionist", hello = false, card = false, children }) {
   return (
     <div className={`aie-portrait${role === "receptionist" ? " is-her" : ""}`}>
-      {role === "receptionist" ? <HerClips hello={hello} /> : <Film role={role} card={card} />}
+      {role === "receptionist" ? <HerClips hello={hello} /> : AI_ROLES[role].pic ? <img className="aie-soon" src={picUrl(AI_ROLES[role].pic)} alt="" /> : <Film role={role} card={card} />}
       {children}
     </div>
   );
 }
 
 // Their clips in a changing order (/staff/clips.json says how many each has),
-// loaded and playing only while they can be seen. Every clip starts and ends on
-// the still, which lies underneath, so one follows another without a jump. The
-// first starts at another moment for each, so nobody moves in unison. Each is
-// fetched whole: our host never sends part of a file, which starting midway needs.
+// loaded and playing only while they can be seen. The first starts at another
+// moment for each, so nobody moves in unison. Each is fetched whole: our host
+// never sends part of a file, which starting midway needs.
+// Two videos take turns: the next clip waits in the back one, starts as the
+// front one ends, and fades in over its last picture. So nothing blank, and not
+// the still either, shows in between.
+const FADE_MS = 320;
 function Film({ role, card }) {
-  const video = useRef(null);
+  const box = useRef(null);
   const count = useClips("/staff/")?.[role];
   useEffect(() => {
     if (!count || still()) return;
-    const v = video.current;
+    const [a, b] = box.current.children;
     const stop = new AbortController();
+    const { signal } = stop;
+    let front = null;
     let n = 0;
     let seen = false;
-    let url = null;
-    const play = () => v.play().catch(() => {});
-    const next = async () => {
-      const first = !n;
+    let timer;
+    const urls = new Map();
+    const play = (v) => v.play().catch(() => {});
+    const drop = (v) => {
+      if (urls.has(v)) URL.revokeObjectURL(urls.get(v));
+      urls.delete(v);
+    };
+    // Resolves once the clip's first picture is ready
+    const fill = async (v) => {
       n = nextClip(n, count);
+      const r = await fetch(`/staff/${role}${n > 1 ? `-${n}` : ""}${card ? "-card" : ""}.mp4`, { signal });
+      if (!r.ok) throw new Error("no clip");
+      const film = await r.blob();
+      if (signal.aborted) return;
+      drop(v);
+      urls.set(v, URL.createObjectURL(film));
+      const ready = new Promise((done, bad) => {
+        v.addEventListener("loadeddata", done, { once: true, signal });
+        v.addEventListener("error", bad, { once: true, signal });
+      });
+      v.src = urls.get(v);
+      await ready;
+    };
+    const quiet = () => {}; // offline: what was there stays
+    let waiting = Promise.resolve();
+    const show = (v) => {
+      const old = front;
+      front = v;
+      v.style.zIndex = 1;
+      if (old) old.style.zIndex = 0;
+      v.classList.add("is-on");
+      timer = setTimeout(() => {
+        const back = v === a ? b : a;
+        back.classList.remove("is-on");
+        waiting = fill(back);
+        waiting.catch(quiet);
+      }, FADE_MS + 80);
+    };
+    const start = async () => {
+      n = 0;
       try {
-        const r = await fetch(`/staff/${role}${n > 1 ? `-${n}` : ""}${card ? "-card" : ""}.mp4`, { signal: stop.signal });
-        if (!r.ok) return;
-        const film = await r.blob();
-        if (stop.signal.aborted) return;
-        if (url) URL.revokeObjectURL(url);
-        v.src = url = URL.createObjectURL(film);
-        if (first) v.addEventListener("loadedmetadata", () => (v.currentTime = (Object.keys(AI_ROLES).indexOf(role) * 2.9) % v.duration), { once: true });
-        if (seen) play();
+        await fill(a);
+        a.currentTime = (Object.keys(AI_ROLES).indexOf(role) * 2.9) % a.duration;
+        await new Promise((done) => a.addEventListener("seeked", done, { once: true, signal }));
+        show(a);
+        if (seen) play(a);
       } catch {
-        // Offline, or the page closed: the still stays
+        n = 0;
       }
     };
-    v.addEventListener("ended", next);
+    const over = async (e) => {
+      if (e.target !== front) return;
+      const v = front === a ? b : a;
+      try {
+        await waiting;
+      } catch {
+        return void (seen && play(front)); // the same one again
+      }
+      if (signal.aborted) return;
+      await v.play().catch(quiet);
+      if (!signal.aborted) show(v);
+      if (!seen) v.pause();
+    };
+    a.addEventListener("ended", over, { signal });
+    b.addEventListener("ended", over, { signal });
     const io = new IntersectionObserver(([e]) => {
       seen = e.isIntersecting;
-      if (!seen) v.pause();
-      else if (!n) next();
-      else if (url && !v.ended) play();
+      if (!seen) front?.pause();
+      else if (!n) start();
+      else if (front && !front.ended) play(front);
     });
-    io.observe(v);
+    io.observe(box.current);
     return () => {
       stop.abort();
+      clearTimeout(timer);
       io.disconnect();
-      v.removeEventListener("ended", next);
-      v.pause();
-      if (url) URL.revokeObjectURL(url);
+      for (const v of [a, b]) {
+        v.pause();
+        v.classList.remove("is-on");
+        drop(v);
+      }
     };
   }, [role, card, count]);
   return (
     <>
       <img src={`/staff/${role}.jpg`} alt="" decoding="async" />
-      <video ref={video} data-role={role} muted playsInline aria-hidden="true" />
+      <div ref={box} className="aie-film" data-role={role} aria-hidden="true">
+        <video muted playsInline />
+        <video muted playsInline />
+      </div>
     </>
   );
 }
@@ -107,7 +158,7 @@ function Face({ role }) {
   if (role === "receptionist") return <EmployeeFace />;
   return (
     <span className="aie-face">
-      <img src={`/staff/${role}-face.jpg`} alt="" decoding="async" />
+      <img src={AI_ROLES[role].pic ? picUrl(AI_ROLES[role].pic) : `/staff/${role}-face.jpg`} alt="" decoding="async" />
     </span>
   );
 }
@@ -146,25 +197,6 @@ export function NameEmployee({ school, onNamed, onClose }) {
             Later
           </button>
         </form>
-      </section>
-    </div>,
-    document.body
-  );
-}
-
-function Sheet({ title, busy, onClose, children, foot }) {
-  useEscape(onClose, busy);
-  return createPortal(
-    <div className="filter-back" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <section className="filter-sheet aie-sheet" role="dialog" aria-modal="true" aria-label={title}>
-        <header className="filter-head">
-          <h2>{title}</h2>
-          <button type="button" className="btn-icon" onClick={onClose} disabled={busy} aria-label="Close" title="Close">
-            <Icon name="x" size={18} />
-          </button>
-        </header>
-        <div className="filter-body">{children}</div>
-        {foot && <footer className="aie-foot">{foot}</footer>}
       </section>
     </div>,
     document.body
@@ -317,12 +349,14 @@ function Cards({ staff, jobs, onOpen }) {
     <ul className="ais-grid">
       {staff.map((p) => {
         const { title, about } = AI_ROLES[p.role];
-        const ready = jobs.filter((j) => j.role === p.role).length;
+        const mine = jobs.filter((j) => j.role === p.role);
+        const ready = mine.filter((j) => j.kind !== "calls").length;
+        const calls = mine.reduce((a, j) => a + (j.kind === "calls" ? j.count : 0), 0);
         return (
           <li key={p.role}>
             <button type="button" className="ais-card" onClick={() => onOpen(p.role)}>
               <Portrait role={p.role} card>
-                {p.status === "asked" ? <em className="ais-tag">Waiting for payment</em> : ready > 0 && <em className="ais-tag is-live">{ready} to approve</em>}
+                {p.status === "asked" ? <em className="ais-tag">Waiting for payment</em> : ready + calls > 0 && <em className="ais-tag is-live">{ready ? `${ready} to approve` : `${calls} to call`}</em>}
                 <span className="ais-words">
                   <b>{p.status ? p.name : title}</b>
                   <small>{p.status ? title : about}</small>
@@ -381,7 +415,7 @@ function History({ past, person }) {
                         </em>
                       )}
                       <small>
-                        {timeOf(d.at)}, approved by {d.by}
+                        {timeOf(d.at)}, {AI_JOBS[d.job].results ? "called" : "approved"} by {d.by}
                       </small>
                     </div>
                   </li>
@@ -410,9 +444,10 @@ function History({ past, person }) {
 
 // One of them: their portrait, what they do with what is waiting now, the
 // cost, and below it everything they've done.
-function Person({ school, person, jobs, premium, isOwner, past, onJob, onManage, onHired, onBack }) {
+function Person({ school, person, jobs, premium, isOwner, past, report, onJob, onList, onChanged, onManage, onHired, onBack }) {
   const { title, about, does } = AI_ROLES[person.role];
   const ready = (job) => jobs.find((j) => j.job === job);
+  const working = person.status === "working" && premium;
   const tasks = Object.keys(does).sort((a, b) => Boolean(ready(b)) - Boolean(ready(a)));
   return (
     <div className="aip">
@@ -443,11 +478,11 @@ function Person({ school, person, jobs, premium, isOwner, past, onJob, onManage,
                       <b>{AI_JOBS[job].title}</b>
                       <small>{AI_JOBS[job].line(j)}</small>
                     </span>
-                    <em>Review</em>
+                    <em>{j.kind === "calls" ? "Call" : "Review"}</em>
                   </button>
                 ) : (
                   <span className="aip-task">
-                    <img src={picUrl(AI_JOBS[job].pic)} alt="" width="28" height="28" decoding="async" />
+                    <img src={picUrl((AI_JOBS[job] ?? AI_WATCH[job]).pic)} alt="" width="28" height="28" decoding="async" />
                     {does[job]}
                   </span>
                 )}
@@ -455,15 +490,21 @@ function Person({ school, person, jobs, premium, isOwner, past, onJob, onManage,
             );
           })}
         </ul>
+        {working && person.role === "sales" && (
+          <button type="button" className="btn btn-secondary aip-add" onClick={onList}>
+            <Icon name="plus" size={16} /> Canvassing list
+          </button>
+        )}
         {person.status ? (
           <footer>
             <b>{monthly(person.price)}</b>
-            <span>{person.status === "asked" ? "Starts once the payment is confirmed" : !premium ? "Needs the Premium plan" : jobs.length ? "Waiting for your approval" : "All caught up"}</span>
+            <span>{person.status === "asked" ? "Starts once the payment is confirmed" : !premium ? "Needs the Premium plan" : jobs.some((j) => j.kind !== "calls") ? "Waiting for your approval" : jobs.length ? "Calls to make" : "All caught up"}</span>
           </footer>
         ) : (
           <Hire school={school} person={person} premium={premium} onDone={onHired} />
         )}
       </section>
+      {working && report && <Report school={school} role={person.role} report={report} onChanged={onChanged} />}
       {person.status === "working" && past && <History past={past} person={person} />}
     </div>
   );
@@ -476,7 +517,8 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
   const [failed, setFailed] = useState(false);
   const [role, setRole] = useState(() => window.history.state?.ai ?? null);
   const [past, setPast] = useState(null); // { role, since, month, done }
-  const [open, setOpen] = useState(null); // { job } | { person }
+  const [report, setReport] = useState(null); // { role, figures, … }
+  const [open, setOpen] = useState(null); // { job } | { list } | { person }
   const seq = useRef(0);
   const load = useCallback(() => {
     const at = ++seq.current;
@@ -485,12 +527,17 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
       (r) => at === seq.current && setGot(r),
       () => at === seq.current && setFailed(true)
     );
-    // Their page stands without its history if that can't be loaded
-    if (role)
+    // Their page stands without these if they can't be loaded
+    if (role) {
+      aiReport(school.id, role).then(
+        (r) => at === seq.current && setReport({ role, ...r }),
+        () => {}
+      );
       aiHistory(school.id, role).then(
         (r) => at === seq.current && setPast({ role, ...r }),
         () => {}
       );
+    }
   }, [school.id, role]);
   useEffect(load, [load]);
   useEffect(() => {
@@ -536,7 +583,10 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
           premium={got.premium}
           isOwner={isOwner}
           past={past?.role === role ? past : null}
+          report={report?.role === role ? report : null}
           onJob={(job) => setOpen({ job })}
+          onList={() => setOpen({ list: true })}
+          onChanged={load}
           onManage={() => setOpen({ person })}
           onHired={changed}
           onBack={back}
@@ -555,7 +605,9 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
           {got && staff.length > 0 && <Cards staff={staff} jobs={jobs} onOpen={show} />}
         </div>
       )}
-      {open?.job && <Review school={school} job={open.job} onClose={close} onDone={() => (close(), load())} />}
+      {open?.job?.kind === "calls" && <CallList school={school} job={open.job} onClose={(changed) => (close(), changed && load())} />}
+      {open?.list && <CanvassList school={school} onClose={close} onDone={load} />}
+      {open?.job && open.job.kind !== "calls" && <Review school={school} job={open.job} onClose={close} onDone={() => (close(), load())} />}
       {open?.person && <Manage school={school} person={open.person} onClose={close} onDone={changed} />}
     </>
   );

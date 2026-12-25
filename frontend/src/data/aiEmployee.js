@@ -1,4 +1,4 @@
-// The AI staff's words: the seven roles and their jobs. Who can be hired, the
+// The AI staff's words: the eight roles and their jobs. Who can be hired, the
 // prices and who each job is for are decided in the database
 // (supabase/migrations/20261231100000_ai_roles.sql); the app has the same
 // words in mobile/lib/data/ai_employee.dart.
@@ -18,9 +18,11 @@ export const AI_ROLES = {
     about: "Looks after parents and visitors",
     does: {
       absent: "Asks why a child is away",
-      visitors: "Signs out forgotten visitors",
+      away: "Lists who to call after 3 days away",
       replies: "Chases replies parents wait for",
+      visitors: "Signs out forgotten visitors",
       birthdays: "Wishes children on their birthday",
+      report: "Reports how fast parents get an answer",
     },
   },
   accountant: {
@@ -28,7 +30,9 @@ export const AI_ROLES = {
     about: "Gets fees paid on time",
     does: {
       fees: "Reminds about overdue fees",
+      owed: "Lists who to call about old dues",
       due: "Says when fees are due soon",
+      report: "Reports what came in and what is due",
     },
   },
   hr: {
@@ -36,7 +40,9 @@ export const AI_ROLES = {
     about: "Looks after your staff",
     does: {
       checkin: "Notices who hasn’t checked in",
+      details: "Finds gaps in staff records",
       wishes: "Wishes staff on their birthday",
+      report: "Reports who comes on time",
     },
   },
   admissions: {
@@ -44,7 +50,10 @@ export const AI_ROLES = {
     about: "Turns enquiries into admissions",
     does: {
       enquiries: "Follows up enquiries on WhatsApp",
+      tests: "Reminds families before a test",
+      forms: "Asks for missing admission papers",
       welcome: "Welcomes new families",
+      report: "Reports seats filled and left",
     },
   },
   academic: {
@@ -52,9 +61,11 @@ export const AI_ROLES = {
     about: "Keeps exams and classwork on track",
     does: {
       exams: "Reminds families before exams",
+      low: "Warns families below 75% attendance",
       marks: "Chases marks not entered",
       attendance: "Chases unmarked attendance",
       homework: "Chases missing homework",
+      report: "Reports attendance and homework",
     },
   },
   transport: {
@@ -63,20 +74,148 @@ export const AI_ROLES = {
     does: {
       papers: "Warns before bus papers run out",
       stops: "Finds bus children with no stop",
+      report: "Reports how full the buses are",
     },
   },
   sales: {
     title: "Sales & canvassing",
     about: "Brings in new families",
     does: {
+      calls: "Lists new parents to call",
+      canvass: "Follows up your canvassing list",
       winback: "Wins back enquiries that went quiet",
       referrals: "Asks happy parents to recommend you",
+      funnel: "Builds your admissions funnel",
+      leads: "Reports new positive leads",
+    },
+  },
+  // pic: until there is a portrait
+  office: {
+    title: "Admin head",
+    about: "Keeps the paperwork in order",
+    pic: "certificate",
+    does: {
+      docs: "Finds missing student documents",
+      renew: "Warns before school papers run out",
+      cbse: "Checks CBSE for new circulars",
+      report: "Reports what is still missing",
     },
   },
 };
 
+// What they watch rather than get ready: on their page as a report
+export const AI_WATCH = {
+  report: { pic: "results" },
+  funnel: { pic: "results" },
+  leads: { pic: "flag" },
+  renew: { pic: "certificate" },
+  cbse: { pic: "loudspeaker" },
+};
+
+// The report's figures (ai_report). share: as a percentage of all
+export const AI_REPORT = {
+  answered: { label: "Parents answered within a day", share: true },
+  visitors: { label: "Visitors this month" },
+  collected: { label: "Collected this month", money: true },
+  overdue: { label: "Overdue now", money: true },
+  clear: { label: "Families with nothing overdue", share: true },
+  ontime: { label: "Check-ins on time this month", share: true },
+  records: { label: "Staff records complete" },
+  asked: { label: "Enquiries this month" },
+  joined: { label: "Admitted this month" },
+  seats: { label: "Seats filled" },
+  present: { label: "Attendance this month", share: true },
+  homework: { label: "Classes with homework this week" },
+  riders: { label: "Bus seats taken" },
+  stops: { label: "Bus children with a stop" },
+  buses: { label: "Buses with papers in order" },
+  families: { label: "Families", plain: true },
+  keen: { label: "Interested", plain: true },
+  registered: { label: "Registered", plain: true },
+  admitted: { label: "Admitted", plain: true },
+  documents: { label: "Students with documents complete", share: true },
+  papers: { label: "School papers in order" },
+};
+export const figureText = ({ k, n: x, of }) => {
+  const { money, share, plain } = AI_REPORT[k];
+  return money ? `₹${n(x)}` : share ? `${Math.floor((100 * x) / of)}%` : plain || of == null ? n(x) : `${n(x)} of ${n(of)}`;
+};
+
+export const CALL_RESULTS = { good: "Interested", later: "Later", missed: "No answer", no: "Said no" };
+const ALL = ["good", "later", "missed", "no"];
+
 const thanks = (school) => `\n\nThank you,\n${school}`;
 export const AI_JOBS = {
+  // Calls: someone here phones them. say: the words to start with; good: what
+  // a call that went well is called
+  calls: {
+    title: "New parents to call",
+    pic: "telephone",
+    line: s("family to call today", "families to call today"),
+    done: (c) => `Called ${families(c)}`,
+    say: (school) => `Hello, this is ${school}. You asked about admission. Can I answer any questions, or book a visit for you?`,
+    results: ALL,
+  },
+  canvass: {
+    title: "Your canvassing list",
+    pic: "memo",
+    line: s("family to call today", "families to call today"),
+    done: (c) => `Called ${families(c)} from your list`,
+    say: (school) => `Hello, this is ${school}. Admissions are open for the new session. Are you looking for a school for your child?`,
+    results: ALL,
+  },
+  owed: {
+    title: "Old dues to call about",
+    pic: "telephone",
+    line: (j) => `${families(j.count)} to call · ₹${n(j.rupees)}`,
+    done: (c) => `Called ${families(c)} about old dues`,
+    say: (school) => `Hello, this is ${school}. Some school fees have been due for over two months. When would it suit you to pay?`,
+    results: ALL.slice(0, 3),
+    good: "Will pay",
+  },
+  away: {
+    title: "Away for 3 days",
+    pic: "telephone",
+    line: s("family to call today", "families to call today"),
+    done: (c) => `Called ${families(c)} about a long absence`,
+    say: (school) => `Hello, this is ${school}. Your child has been away for three days. Is everything all right?`,
+    results: ALL.slice(0, 3),
+    good: "Spoke to them",
+  },
+  low: {
+    title: "Attendance below 75%",
+    pic: "attendance",
+    line: s("child is below 75%", "children are below 75%"),
+    done: (c) => `Attendance warning to ${families(c)}`,
+    body: (school) => `Dear parent, your child’s attendance over the last two months is below 75%, which the board asks for in the exam classes. Please help them come every day, and tell us here if something is stopping them.${thanks(school)}`,
+  },
+  details: {
+    title: "Gaps in staff records",
+    pic: "id-card",
+    line: s("staff member to remind", "staff to remind"),
+    done: (c) => `Asked ${n(c)} staff for their details`,
+  },
+  tests: {
+    title: "Tests coming up",
+    pic: "pencil",
+    line: s("child has a test in the next 2 days", "children have a test in the next 2 days"),
+    done: (c) => `Test reminder to ${families(c)}`,
+    body: (school) => `Hello, this is ${school}. A reminder that your child’s admission test is in the next two days. Please come 15 minutes early.`,
+  },
+  forms: {
+    title: "Admission papers missing",
+    pic: "certificate",
+    line: s("registered child has papers missing", "registered children have papers missing"),
+    done: (c) => `Asked ${families(c)} for admission papers`,
+    body: (school) => `Hello, this is ${school}. To finish your child’s admission we still need some papers, such as the birth certificate or Aadhaar card. Please send or bring a copy.`,
+  },
+  docs: {
+    title: "Student documents missing",
+    pic: "certificate",
+    line: s("child has documents missing", "children have documents missing"),
+    done: (c) => `Asked ${families(c)} for documents`,
+    body: (school) => `Dear parent, our records are missing a document for your child, such as the birth certificate or Aadhaar card. Please send a copy to the school office this week.${thanks(school)}`,
+  },
   absent: {
     title: "Ask why they’re away",
     pic: "speech-balloon",
@@ -202,9 +341,11 @@ export const AI_JOBS = {
 export const cameOf = ({ job, good, rupees }) =>
   !good
     ? ""
+    : AI_JOBS[job].results
+    ? `${n(good)} ${{ owed: "will pay", away: "spoken to" }[job] ?? "interested"}`
     : ["fees", "due"].includes(job)
       ? `${n(good)} paid since, ₹${n(rupees)}`
-      : ["enquiries", "winback"].includes(job)
+      : ["enquiries", "winback", "forms", "tests"].includes(job)
         ? `${n(good)} registered since`
         : job === "checkin"
           ? `${n(good)} checked in after`
@@ -213,9 +354,11 @@ export const cameOf = ({ job, good, rupees }) =>
 // The month in up to three figures: [figure, words]
 export const monthFigures = (m) =>
   [
+    [m.called, m.called === 1 ? "call made" : "calls made"],
+    [m.keen, "interested"],
     [m.done, m.done === 1 ? "task done" : "tasks done"],
-    [m.people, m.people === 1 ? "person reached" : "people reached"],
     [m.paid, "paid after reminders", "₹"],
+    [m.people, m.people === 1 ? "person reached" : "people reached"],
     [m.registered, "registered since"],
     [m.replied, m.replied === 1 ? "parent replied" : "parents replied"],
     [m.arrived, "checked in after"],
@@ -239,3 +382,37 @@ export const approveWords = (kind, count) =>
 // no digits or symbols.
 export const cleanName = (v) => v.trim().replace(/\s+/g, " ");
 export const goodName = (v) => /^[^\p{Cc}\d<>@/:]{2,20}$/u.test(cleanName(v));
+
+// A canvassing list, pasted (one family on each line) or as a sheet's rows: the
+// number wherever it stands, the first words as the name, a class if there is
+// one. bad: lines with words but no number; a heading isn't counted.
+const PHONE = /^(?:\+?91|0)?([6-9]\d{9})$/;
+const CLASS = /^(pre[- ]?(nursery|school|primary)|play[- ]?(group|school|way)?|nursery|nur|l\.?k\.?g\.?|u\.?k\.?g\.?|kg ?[12]?|prep|(class|grade|std)\b.*|(\d{1,2}|[ivx]{1,4}) ?(st|nd|rd|th)?)$/i;
+export function canvassRows(list) {
+  const lines = typeof list === "string" ? list.split(/\r?\n/).map((l) => l.split(/[,;\t|]/)) : list;
+  const rows = [];
+  let bad = 0;
+  lines.forEach((cells, at) => {
+    const words = (cells ?? []).map((c) => String(c ?? "").trim()).filter(Boolean);
+    if (!words.length) return;
+    let phone;
+    const rest = [];
+    for (const w of words) {
+      // "Sunita 98765 43210" without a comma too
+      const m = PHONE.exec(w.replace(/[\s().-]/g, "")) ?? null;
+      const inside = m ? null : /(?:\+?91[\s-]*|0)?([6-9](?:[\s-]?\d){9})(?!\d)/.exec(w);
+      if (!phone && m) phone = m[1];
+      else if (!phone && inside) {
+        phone = inside[1].replace(/\D/g, "");
+        rest.push(...w.replace(inside[0], "|").split("|").map((x) => x.trim()).filter(Boolean));
+      } else rest.push(w);
+    }
+    if (!phone) return void (at > 0 && bad++);
+    const nameAt = rest.findIndex((w) => !CLASS.test(w) && /\p{L}{2}/u.test(w));
+    const name = rest[nameAt];
+    // A bare number before the name counts the rows
+    const cls = rest.find((w, i) => CLASS.test(w) && (i > nameAt || !/^\d+$/.test(w)));
+    rows.push({ name: name ?? "", phone, class: cls ?? "" });
+  });
+  return { rows, bad };
+}

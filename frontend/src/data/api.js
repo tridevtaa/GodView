@@ -1467,6 +1467,14 @@ export async function runAiJob(schoolId, job, ids, body) {
   if (r.batch) announceBatch(r.batch);
   return r;
 }
+// Their figures, and the lists that go with them
+export const aiReport = async (schoolId, role) => must(await supabase.rpc("ai_report", { p_school: schoolId, p_role: role }));
+// How a call from their list went: good, later, missed or no
+export const callDone = async (schoolId, job, person, result) => must(await supabase.rpc("ai_call_done", { p_school: schoolId, p_job: job, p_person: person, p_result: result }));
+export const addCanvassList = async (schoolId, rows) => must(await supabase.rpc("add_canvass_list", { p_school: schoolId, p_rows: rows }));
+export const saveSchoolPaper = async (schoolId, { id, name, until }) =>
+  must(await (id ? supabase.from("school_papers").update({ name, until }).eq("id", id) : supabase.from("school_papers").insert({ school_id: schoolId, name, until })));
+export const removeSchoolPaper = async (id) => must(await supabase.from("school_papers").delete().eq("id", id));
 export const hireAi = async (schoolId, role, name, price) => must(await supabase.rpc("ai_hire", { p_school: schoolId, p_role: role, p_name: name, p_price: price }));
 export const nameAi = async (schoolId, role, name) => must(await supabase.rpc("ai_rename", { p_school: schoolId, p_role: role, p_name: name }));
 export const letGoAi = async (schoolId, role) => must(await supabase.rpc("ai_let_go", { p_school: schoolId, p_role: role }));
