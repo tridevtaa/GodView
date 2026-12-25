@@ -16,6 +16,8 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
+part 'ai_work.dart';
+
 const _site = 'https://godview.in';
 
 // Reduced motion, or a preview: she stays still.
@@ -111,7 +113,9 @@ class _Moving extends StatefulWidget {
 }
 
 class _MovingState extends State<_Moving> {
-  VideoPlayerController? film;
+  VideoPlayerController? film, last; // last: under the new one while it fades in
+  VideoPlayerController? coming; // the next, on its first picture
+  Timer? soon, gone;
   bool started = false;
   int count = 1, now = 0;
 
@@ -120,7 +124,7 @@ class _MovingState extends State<_Moving> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (started || _stillFor(context)) return;
+    if (started || aiRoles[widget.role]!.pic != null || _stillFor(context)) return;
     started = true;
     unawaited(() async {
       count = her ? 3 : ((await _clipCounts())[widget.role] as num? ?? 1).toInt();
@@ -133,38 +137,104 @@ class _MovingState extends State<_Moving> {
     return her ? '$_site/concierge/idle-$now.mp4' : '$_site/staff/${widget.role}${now > 1 ? '-$now' : ''}${widget.card ? '-card' : ''}.mp4';
   }
 
-  Future<void> _play([String? once]) async {
+  Future<VideoPlayerController?> _open(String url) async {
+    final file = await DefaultCacheManager().getSingleFile(url);
+    if (!mounted) return null;
+    final c = VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
     try {
-      final first = film == null && once == null;
-      final file = await DefaultCacheManager().getSingleFile(once == null ? _next() : '$_site/concierge/$once.mp4');
-      if (!mounted) return;
-      final c = VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
       await c.initialize();
       await c.setVolume(0);
+    } catch (_) {
+      await c.dispose();
+      rethrow;
+    }
+    if (mounted) return c;
+    await c.dispose();
+    return null;
+  }
+
+  // The next clip opens shortly before this one ends, and fades in over its last
+  // picture once it is moving: nothing blank shows in between, and only two
+  // films are open for a moment.
+  Future<void> _play([String? once]) async {
+    try {
+      final c = await _open(once == null ? _next() : '$_site/concierge/$once.mp4');
+      if (c == null) return;
       // The first starts at another moment for each, so nobody moves in unison
-      if (first) await c.seekTo(Duration(milliseconds: aiRoles.keys.toList().indexOf(widget.role) * 2900 % math.max(1, c.value.duration.inMilliseconds)));
+      if (once == null) await c.seekTo(Duration(milliseconds: aiRoles.keys.toList().indexOf(widget.role) * 2900 % math.max(1, c.value.duration.inMilliseconds)));
       if (!mounted) return await c.dispose();
-      var over = false;
-      c.addListener(() {
-        if (over || !c.value.isCompleted || !mounted) return;
-        over = true;
-        _play();
-      });
-      await c.play();
-      final old = film;
-      if (!mounted) return await c.dispose();
-      setState(() => film = c);
-      WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+      await _start(c);
     } catch (_) {
       // No internet or no player: the still stays
     }
   }
 
+  Future<void> _start(VideoPlayerController c) async {
+    coming = null;
+    var over = false, shown = false;
+    void look() {
+      if (!mounted || !c.value.isInitialized) return;
+      if (!shown && c.value.isPlaying && c.value.position > Duration.zero) {
+        shown = true;
+        final old = film;
+        setState(() {
+          last = old;
+          film = c;
+        });
+        gone?.cancel();
+        gone = Timer(const Duration(milliseconds: 420), () {
+          if (!mounted) return;
+          setState(() => last = null);
+          WidgetsBinding.instance.addPostFrameCallback((_) => old?.dispose());
+        });
+        soon?.cancel();
+        final left = c.value.duration - c.value.position - const Duration(milliseconds: 1600);
+        soon = Timer(left < const Duration(milliseconds: 500) ? const Duration(milliseconds: 500) : left, _ready);
+      }
+      if (over || !c.value.isCompleted) return;
+      over = true;
+      _follow(c);
+    }
+
+    c.addListener(look);
+    await c.play();
+  }
+
+  Future<void>? _opening;
+  Future<void> _ready() => _opening = () async {
+    try {
+      coming = await _open(_next());
+    } catch (_) {
+      // The one that ended plays again
+    }
+  }();
+
+  Future<void> _follow(VideoPlayerController ended) async {
+    await _opening;
+    final next = coming;
+    if (!mounted) return;
+    if (next != null) return _start(next);
+    await ended.dispose();
+    film = null;
+    if (mounted) await _play();
+  }
+
   @override
   void dispose() {
+    soon?.cancel();
+    gone?.cancel();
     film?.dispose();
+    last?.dispose();
+    coming?.dispose();
     super.dispose();
   }
+
+  Widget _picture(VideoPlayerController v, Alignment at) => FittedBox(
+    fit: BoxFit.cover,
+    alignment: at,
+    clipBehavior: Clip.hardEdge,
+    child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -175,8 +245,16 @@ class _MovingState extends State<_Moving> {
         child: Transform.scale(
           scale: her ? 1.02 : 1, // her film has a thin dark line along its top and bottom
           child: Stack(fit: StackFit.expand, children: [
-            Image.asset('assets/employee/${her ? 'still' : widget.role}.jpg', fit: BoxFit.cover, alignment: at),
-            if (v != null && v.value.isInitialized) FittedBox(fit: BoxFit.cover, alignment: at, clipBehavior: Clip.hardEdge, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v))),
+            if (aiRoles[widget.role]!.pic case final pic?)
+              Container(color: const Color(0xFFCDBFAE), alignment: const Alignment(0, -0.35), child: Pic(pic, size: widget.card ? 84 : 150))
+            else
+              Image.asset('assets/employee/${her ? 'still' : widget.role}.jpg', fit: BoxFit.cover, alignment: at),
+            if (last case final old?) KeyedSubtree(key: ObjectKey(old), child: _picture(old, at)),
+            if (v != null)
+              KeyedSubtree(
+                key: ObjectKey(v),
+                child: TweenAnimationBuilder(tween: Tween(begin: 0.0, end: 1.0), duration: const Duration(milliseconds: 320), builder: (_, x, child) => Opacity(opacity: x, child: child), child: _picture(v, at)),
+              ),
           ]),
         ),
       ),
@@ -309,21 +387,24 @@ class _Face extends StatelessWidget {
   @override
   Widget build(BuildContext context) => role == 'receptionist'
       ? EmployeeFace(size: size)
+      : aiRoles[role]!.pic != null
+      ? _Dot(aiRoles[role]!.pic!, size: size)
       : ClipOval(child: Image.asset('assets/employee/$role-face.jpg', width: size, height: size, fit: BoxFit.cover, excludeFromSemantics: true));
 }
 
 // A small picture on the round blue
 class _Dot extends StatelessWidget {
-  const _Dot(this.pic);
+  const _Dot(this.pic, {this.size = 44});
   final String pic;
+  final double size;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 44,
-    height: 44,
+    width: size,
+    height: size,
     alignment: Alignment.center,
     decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFE9F1FA)),
-    child: Pic(pic, size: 27),
+    child: Pic(pic, size: size * 0.61),
   );
 }
 
@@ -388,7 +469,8 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
 
   Widget _card(DbRow p) {
     final role = '${p['role']}', r = aiRoles[role]!, status = p['status'];
-    final ready = _rows(got?['jobs']).where((j) => j['role'] == role && aiJobs.containsKey(j['job'])).length;
+    final mine = _rows(got?['jobs']).where((j) => j['role'] == role && aiJobs.containsKey(j['job']));
+    final ready = mine.where((j) => j['kind'] != 'calls').length, calls = mine.where((j) => j['kind'] == 'calls').fold<num>(0, (a, j) => a + (j['count'] as num));
     const white = TextStyle(color: Colors.white);
     return Semantics(
       button: true,
@@ -414,8 +496,8 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             const Positioned(top: 10, right: 10, child: _Tag('Hire'))
           else if (status == 'asked')
             const Positioned(top: 10, left: 10, child: _Tag('Waiting for payment'))
-          else if (ready > 0)
-            Positioned(top: 10, left: 10, child: _Tag('$ready to approve', live: true)),
+          else if (ready + calls > 0)
+            Positioned(top: 10, left: 10, child: _Tag(ready > 0 ? '$ready to approve' : '$calls to call', live: true)),
           Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => _open(role)))),
         ]),
       ),
@@ -523,6 +605,7 @@ class AiPersonScreen extends StatefulWidget {
 class _AiPersonScreenState extends State<AiPersonScreen> {
   late DbRow got = widget.first;
   DbRow? past; // since, month, done
+  DbRow? report; // figures, and what goes with them
 
   AiRole get about => aiRoles[widget.role]!;
   DbRow get person => _rows(got['staff']).firstWhere((p) => p['role'] == widget.role);
@@ -531,6 +614,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   void initState() {
     super.initState();
     _history();
+    _report();
   }
 
   Future<void> _history() async {
@@ -542,8 +626,18 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
     }
   }
 
+  Future<void> _report() async {
+    try {
+      final r = await aiReport(widget.app.school.id, widget.role);
+      if (mounted) setState(() => report = r);
+    } catch (_) {
+      // The same
+    }
+  }
+
   Future<void> _load() async {
     unawaited(_history());
+    unawaited(_report());
     try {
       final r = await aiEmployeeJobs(widget.app.school.id);
       if (mounted) setState(() => got = r);
@@ -557,17 +651,17 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   }
 
   Widget _task(String job, DbRow? j) {
-    final kind = aiJobs[job]!;
     if (j == null) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(18, 11, 12, 11),
         child: Row(children: [
-          Pic(kind.pic, size: 28),
+          Pic(aiJobs[job]?.pic ?? aiWatch[job]!, size: 28),
           const SizedBox(width: 20),
           Expanded(child: Text(about.does[job]!, style: const TextStyle(fontSize: 15, height: 1.35, color: C.text2))),
         ]),
       );
     }
+    final kind = aiJobs[job]!, calls = j['kind'] == 'calls';
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Material(
@@ -575,7 +669,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _then(ReviewJob(app: widget.app, job: j)),
+          onTap: () => _then(calls ? CallList(app: widget.app, job: j) : ReviewJob(app: widget.app, job: j)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             child: Row(children: [
@@ -592,7 +686,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
                 decoration: const ShapeDecoration(shape: StadiumBorder(), color: C.text),
-                child: const Text('Review', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                child: Text(calls ? 'Call' : 'Review', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
               ),
             ]),
           ),
@@ -640,6 +734,11 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
               for (final job in ready.keys) _task(job, ready[job]),
               for (final job in about.does.keys)
                 if (!ready.containsKey(job)) _task(job, null),
+              if (widget.role == 'sales' && status == 'working' && premium)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: OutlinedButton.icon(onPressed: () => _then(CanvassList(app: widget.app)), icon: const Icon(Icons.add_rounded, size: 20), label: const Text('Canvassing list')),
+                ),
               const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: C.border)),
               if (status != null)
                 Padding(
@@ -647,7 +746,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                   child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 16, runSpacing: 2, children: [
                     Text(monthly(p['price'] as num), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                     Text(
-                      status == 'asked' ? 'Starts once the payment is confirmed' : !premium ? 'Needs the Premium plan' : ready.isNotEmpty ? 'Waiting for your approval' : 'All caught up',
+                      status == 'asked' ? 'Starts once the payment is confirmed' : !premium ? 'Needs the Premium plan' : ready.values.any((j) => j['kind'] != 'calls') ? 'Waiting for your approval' : ready.isNotEmpty ? 'Calls to make' : 'All caught up',
                       style: const TextStyle(fontSize: 14, color: C.text2),
                     ),
                   ]),
@@ -656,6 +755,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                 HireAi(app: widget.app, person: p, premium: premium, onDone: _load),
             ]),
           ),
+          if (status == 'working' && premium && report != null) _Report(app: widget.app, role: widget.role, report: report!, then: _then),
           if (status == 'working' && h != null) ...[const SizedBox(height: 14), _History(past: h, person: p)],
         ]),
       ),
@@ -714,7 +814,7 @@ class _History extends StatelessWidget {
             decoration: const ShapeDecoration(shape: StadiumBorder(), color: Color(0xFFE5F4EE)),
             child: Text.rich(TextSpan(children: [const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.check_rounded, size: 15, color: Color(0xFF1C6B50)))), TextSpan(text: good)]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1C6B50))),
           ),
-        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, approved by ${d['by']}', style: quiet)),
+        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, ${aiJobs[d['job']]!.results.isEmpty ? 'approved' : 'called'} by ${d['by']}', style: quiet)),
       ]);
     }
 

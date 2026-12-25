@@ -1,17 +1,34 @@
 # AI staff
 
-Seven roles an owner can hire, each with a monthly price and jobs of their
+Eight roles an owner can hire, each with a monthly price and jobs of their
 own. They get the work ready; a person approves it. Nothing goes out by itself.
 
-| Role | Monthly | Gets ready |
-| --- | --- | --- |
-| Receptionist | ₹2,000 | Asking parents why a child is away; signing out visitors still in after 4 hours; class teachers who left a parent waiting a day; birthday wishes to children |
-| Accountant | ₹3,000 | Reminders for fees over 15 days late; notes that fees are due within 5 days |
-| HR manager | ₹3,000 | Reminders to staff not checked in (when check-in is on); staff birthday wishes |
-| Admissions officer | ₹3,000 | Enquiries whose follow-up date has come, on WhatsApp; a welcome to new families |
-| Academics head (`academic`) | ₹2,500 | Notes to parents 3 days before exams; class teachers with marks missing, attendance unmarked after 9 am, or no homework set after 1 pm |
-| Transport head | ₹2,500 | Drivers, on WhatsApp, when bus papers have ended or end within 30 days; parents of bus children with no stop |
-| Sales & canvassing | ₹2,000 | Enquiries gone quiet or lost, on WhatsApp, every 60 days for a year; asking settled families with nothing overdue to recommend the school, every 120 days |
+| Role | Monthly | Gets ready | Report |
+| --- | --- | --- | --- |
+| Receptionist | ₹2,000 | Asking why a child is away; who to call after 3 days away; class teachers who left a parent waiting a day; visitors still in after 4 hours; birthday wishes | Parents answered within a day, visitors |
+| Accountant | ₹3,000 | Reminders over 15 days late; who to call about dues over 60 days old; notes that fees are due within 5 days | Collected, overdue, families all clear |
+| HR manager | ₹3,000 | Staff not checked in; staff with no phone, date of birth or emergency contact on record; staff birthdays | Check-ins on time, records complete |
+| Admissions officer | ₹3,000 | Enquiries due a follow-up; tests in the next 2 days; registered children with papers missing; a welcome | Enquiries, admitted, seats filled |
+| Academics head (`academic`) | ₹2,500 | Notes before exams; families below 75% attendance over 60 days; marks, attendance and homework not done | Attendance, classes with homework |
+| Transport head | ₹2,500 | Bus papers ending within 30 days; bus children with no stop | Bus seats taken, stops, papers in order |
+| Sales & canvassing | ₹2,000 | New parents to call; the canvassing list; enquiries gone quiet; asking settled families to recommend the school | Admissions funnel over a year, positive leads |
+| Admin head (`office`) | ₹2,500 | Children with no birth certificate or Aadhaar on record | Documents complete, school papers and when they end, new CBSE circulars |
+
+## Calls
+
+The AI staff phone nobody. They list who to call, at most 25 a day for each
+job, with what to say; someone taps the number and then how it went
+(`ai_calls`, `ai_call_done`). Interested: a follow-up in two days. Said no: the
+enquiry is closed, and never written to again by the win-back. Later or no
+answer: back the next day, three unanswered tries at most. A canvassing list
+(Excel or pasted on the website, pasted in the app) becomes enquiries from
+"Canvassing"; numbers already known are left out (`add_canvass_list`).
+
+## CBSE
+
+The database fetches CBSE's own two pages at 7 am and 3 pm (`cbse_ask`,
+`cbse_read`) and keeps titles, dates and links. If CBSE changes its pages, the
+list stops growing and nothing else breaks: fix `cbse_keep`.
 
 ## Hiring
 
@@ -42,8 +59,9 @@ the AI staff don't phone anyone or add registrations themselves.
 ## Where things are
 
 The rules: `supabase/migrations/20261231090000_ai_staff.sql`, and
-`20261231100000_ai_roles.sql` (`ai_jobs` lists the jobs, `ai_found` decides who
-each is about), and `20261231110000_ai_history.sql`. The words:
+`20261231100000_ai_roles.sql`, `20261231110000_ai_history.sql` and
+`20261231130000_ai_duties.sql` (`ai_jobs` lists the jobs, `ai_found` decides who
+each is about, `ai_report` counts). The words:
 `frontend/src/data/aiEmployee.js` and `mobile/lib/data/ai_employee.dart`.
 Notifications go through `push-message` (`{ nudge }`, `{ hire }`).
 

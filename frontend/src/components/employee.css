@@ -169,12 +169,30 @@
   color: #fff;
 }
 
-.aie-portrait > video {
+.aie-film,
+.aie-film video {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* The next clip fades in over the last one's last picture */
+.aie-film video {
   object-fit: cover;
+  opacity: 0;
+}
+
+.aie-film video.is-on {
+  opacity: 1;
+  transition: opacity 0.32s linear;
+}
+
+/* A role still without a portrait */
+.aie-portrait > .aie-soon {
+  inset: 22% 25% auto;
+  width: 50%;
+  height: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -461,6 +479,248 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Calls, the canvassing list, reports */
+.aip-add {
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+}
+
+.aiw-say {
+  margin: 0 0 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+.aiw-calls,
+.aiw-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aiw-calls li {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+}
+
+.aiw-calls li + li,
+.aiw-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.aiw-calls li > div:first-child,
+.aiw-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aiw-calls span,
+.aiw-list span,
+.aiw-list li > a:not(.btn),
+.aiw-list li > button {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aiw-calls b,
+.aiw-list b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.aiw-calls small,
+.aiw-list small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.aiw-calls .btn,
+.aiw-list .btn {
+  flex: none;
+}
+
+.aiw-went {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aiw-went button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.aiw-went button[aria-pressed="true"] {
+  border-color: var(--action);
+  background: var(--action);
+  color: #fff;
+}
+
+.aiw-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.aiw-file .link-btn {
+  flex: none;
+  cursor: pointer;
+}
+
+.aiw-added {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  color: var(--text-2);
+}
+
+.aiw-added b {
+  color: var(--text);
+  font-size: 20px;
+}
+
+.aiw-paper {
+  display: grid;
+  gap: 14px;
+}
+
+.aiw-paper label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.aiw-paper .input {
+  width: 100%;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.aiw-report > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.aiw-report h3 {
+  margin: 24px 0 2px;
+  font-size: 15px;
+}
+
+.aiw-report dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px 36px;
+  margin: 16px 0 0;
+}
+
+.aiw-report dl.is-funnel {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.aiw-report dl > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 12px;
+  align-items: baseline;
+  align-content: start;
+}
+
+.aiw-report dt {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.aiw-report dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.aiw-report dl i {
+  position: relative;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-2);
+}
+
+.aiw-report dl i::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--part) * 100%);
+  border-radius: 99px;
+  background: #3d7fd6;
+  content: "";
+}
+
+.aiw-report dl i.is-over::after {
+  background: var(--danger);
+}
+
+.aiw-list {
+  margin-top: 8px;
+}
+
+.aiw-list li {
+  min-height: 58px;
+  padding: 10px 0;
+}
+
+.aiw-list li > a:not(.btn),
+.aiw-list li > button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.aiw-list .is-bad {
+  color: var(--danger);
+}
+
+.aiw-list .is-soon {
+  color: #a35b00;
+}
+
+.aiw-report .aie-quiet {
+  margin-top: 10px;
+}
+
+.aiw-report > .link-btn {
+  min-height: 40px;
 }
 
 /* Changing one */

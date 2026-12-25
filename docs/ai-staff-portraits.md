@@ -26,7 +26,12 @@ phones only after a while.
 | Ira | academic |
 | Dev | transport |
 | Riya | sales |
+| Rohan | office |
 
 They play in a changing order, never the same one twice running, and each person
 starts at another moment, so nobody moves in unison. The receptionist has
 Goddess's clips (`frontend/public/concierge/`).
+
+A role without a portrait yet shows a picture instead: `pic` in `AI_ROLES`
+(`aiEmployee.js`) and `aiRoles` (`ai_employee.dart`). Take it out once the still
+is in, and make a new app.
