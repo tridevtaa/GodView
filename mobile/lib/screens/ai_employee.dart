@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -15,16 +16,17 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-const _clips = 'https://godview.in/concierge/';
+const _site = 'https://godview.in';
 
 // Reduced motion, or a preview: she stays still.
 bool _stillFor(BuildContext context) => MediaQuery.disableAnimationsOf(context) || WidgetsBinding.instance.runtimeType.toString().contains('Test');
 
 // Her small portrait: mostly still, and every so often she tilts her head and
-// looks away in thought.
+// looks away in thought. team: all of them in turn instead, always moving.
 class EmployeeFace extends StatefulWidget {
-  const EmployeeFace({super.key, this.size = 52});
+  const EmployeeFace({super.key, this.size = 52, this.team = false});
   final double size;
+  final bool team;
 
   @override
   State<EmployeeFace> createState() => _EmployeeFaceState();
@@ -38,13 +40,17 @@ class _EmployeeFaceState extends State<EmployeeFace> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (film != null || _stillFor(context)) return;
-    final c = film = VideoPlayerController.asset('assets/employee/face.mp4', videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+    final c = film = VideoPlayerController.asset('assets/employee/${widget.team ? 'team' : 'face'}.mp4', videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
     unawaited(() async {
       try {
         await c.initialize();
         await c.setVolume(0);
         if (!mounted) return;
         setState(() {});
+        if (widget.team) {
+          await c.setLooping(true);
+          return await c.play();
+        }
         void move() {
           if (!mounted) return;
           c.seekTo(Duration.zero).then((_) => mounted ? c.play() : null);
@@ -71,7 +77,7 @@ class _EmployeeFaceState extends State<EmployeeFace> {
       child: SizedBox.square(
         dimension: widget.size,
         child: Stack(fit: StackFit.expand, children: [
-          Image.asset('assets/employee/face.jpg', fit: BoxFit.cover),
+          Image.asset('assets/employee/${widget.team ? 'team' : 'face'}.jpg', fit: BoxFit.cover),
           if (film?.value.isInitialized ?? false) VideoPlayer(film!),
         ]),
       ),
@@ -79,42 +85,70 @@ class _EmployeeFaceState extends State<EmployeeFace> {
   );
 }
 
-// Her in her room: one quiet clip after another. hello: she greets first. The
-// still sits underneath until the first clip is ready.
-class _Portrait extends StatefulWidget {
-  const _Portrait({this.hello = false});
-  final bool hello;
+// How many clips each of them has. On the website, so more can come without
+// a new app; asked for once.
+Future<Map>? _counts;
+Future<Map> _clipCounts() => _counts ??= () async {
+  try {
+    final file = await DefaultCacheManager().getSingleFile('$_site/staff/clips.json');
+    return jsonDecode(await file.readAsString()) as Map;
+  } catch (_) {
+    _counts = null; // ask again next time
+    return const {};
+  }
+}();
+
+// Any of them in their room, large: one quiet clip after another in a changing
+// order, over their still, which every clip starts and ends on. hello: the
+// receptionist greets first. card: the small films.
+class _Moving extends StatefulWidget {
+  const _Moving(this.role, {this.hello = false, this.card = false});
+  final String role;
+  final bool hello, card;
 
   @override
-  State<_Portrait> createState() => _PortraitState();
+  State<_Moving> createState() => _MovingState();
 }
 
-class _PortraitState extends State<_Portrait> {
+class _MovingState extends State<_Moving> {
   VideoPlayerController? film;
   bool started = false;
-  int last = 0;
+  int count = 1, now = 0;
+
+  bool get her => widget.role == 'receptionist';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (started || _stillFor(context)) return;
     started = true;
-    _play(widget.hello ? 'greet' : 'idle-1');
+    unawaited(() async {
+      count = her ? 3 : ((await _clipCounts())[widget.role] as num? ?? 1).toInt();
+      if (mounted) await _play(her && widget.hello ? 'greet' : null);
+    }());
   }
 
-  Future<void> _play(String clip) async {
+  String _next() {
+    now = nextClip(now, count);
+    return her ? '$_site/concierge/idle-$now.mp4' : '$_site/staff/${widget.role}${now > 1 ? '-$now' : ''}${widget.card ? '-card' : ''}.mp4';
+  }
+
+  Future<void> _play([String? once]) async {
     try {
-      final file = await DefaultCacheManager().getSingleFile('$_clips$clip.mp4');
+      final first = film == null && once == null;
+      final file = await DefaultCacheManager().getSingleFile(once == null ? _next() : '$_site/concierge/$once.mp4');
+      if (!mounted) return;
       final c = VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
       await c.initialize();
       await c.setVolume(0);
+      // The first starts at another moment for each, so nobody moves in unison
+      if (first) await c.seekTo(Duration(milliseconds: aiRoles.keys.toList().indexOf(widget.role) * 2900 % math.max(1, c.value.duration.inMilliseconds)));
       if (!mounted) return await c.dispose();
       var over = false;
       c.addListener(() {
         if (over || !c.value.isCompleted || !mounted) return;
         over = true;
-        last = (last + 1 + math.Random().nextInt(2)) % 3;
-        _play('idle-${last + 1}');
+        _play();
       });
       await c.play();
       final old = film;
@@ -134,15 +168,14 @@ class _PortraitState extends State<_Portrait> {
 
   @override
   Widget build(BuildContext context) {
-    const at = Alignment(-0.3, 0);
+    final at = her ? const Alignment(-0.3, 0) : Alignment.center;
     final v = film;
-    // Scaled a touch: the film has a thin dark line along its top and bottom
     return ExcludeSemantics(
       child: ClipRect(
         child: Transform.scale(
-          scale: 1.02,
+          scale: her ? 1.02 : 1, // her film has a thin dark line along its top and bottom
           child: Stack(fit: StackFit.expand, children: [
-            Image.asset('assets/employee/still.jpg', fit: BoxFit.cover, alignment: at),
+            Image.asset('assets/employee/${her ? 'still' : widget.role}.jpg', fit: BoxFit.cover, alignment: at),
             if (v != null && v.value.isInitialized) FittedBox(fit: BoxFit.cover, alignment: at, clipBehavior: Clip.hardEdge, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v))),
           ]),
         ),
@@ -233,7 +266,7 @@ class _NameHerState extends State<NameHer> {
     return SingleChildScrollView(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AspectRatio(aspectRatio: MediaQuery.viewInsetsOf(context).bottom > 0 ? 2 : 1.2, child: const _Portrait(hello: true)),
+        AspectRatio(aspectRatio: MediaQuery.viewInsetsOf(context).bottom > 0 ? 2 : 1.2, child: const _Moving('receptionist', hello: true)),
         Padding(
           padding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -292,66 +325,6 @@ class _Dot extends StatelessWidget {
     decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFFE9F1FA)),
     child: Pic(pic, size: 27),
   );
-}
-
-// Any of them, large: the receptionist's clips, or the others' film, over
-// their still until it is ready. card: the small film.
-class _Moving extends StatefulWidget {
-  const _Moving(this.role, {this.hello = false, this.card = false});
-  final String role;
-  final bool hello, card;
-
-  @override
-  State<_Moving> createState() => _MovingState();
-}
-
-class _MovingState extends State<_Moving> {
-  VideoPlayerController? film;
-  bool started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (started || widget.role == 'receptionist' || _stillFor(context)) return;
-    started = true;
-    _play();
-  }
-
-  Future<void> _play() async {
-    try {
-      final file = await DefaultCacheManager().getSingleFile('https://godview.in/staff/${widget.role}${widget.card ? '-card' : ''}.mp4');
-      if (!mounted) return;
-      final c = VideoPlayerController.file(file, videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
-      await c.initialize();
-      await c.setVolume(0);
-      await c.setLooping(true);
-      // Each starts at another moment, so they don't all look up at once
-      await c.seekTo(Duration(milliseconds: aiRoles.keys.toList().indexOf(widget.role) * 2900 % math.max(1, c.value.duration.inMilliseconds)));
-      if (!mounted) return await c.dispose();
-      setState(() => film = c);
-      await c.play();
-    } catch (_) {
-      // No internet or no player: the still stays
-    }
-  }
-
-  @override
-  void dispose() {
-    film?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.role == 'receptionist') return _Portrait(hello: widget.hello);
-    final v = film;
-    return ExcludeSemantics(
-      child: Stack(fit: StackFit.expand, children: [
-        Image.asset('assets/employee/${widget.role}.jpg', fit: BoxFit.cover),
-        if (v != null) FittedBox(fit: BoxFit.cover, clipBehavior: Clip.hardEdge, child: SizedBox(width: v.value.size.width, height: v.value.size.height, child: VideoPlayer(v))),
-      ]),
-    );
-  }
 }
 
 const _shade = DecoratedBox(

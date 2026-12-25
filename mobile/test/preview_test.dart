@@ -1226,7 +1226,7 @@ void main() {
     await t.pumpAndSettle();
     await pictures(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-more.png'));
-    await t.tap(find.text('Tara'));
+    await t.tap(find.text('AI staff'));
     await t.pumpAndSettle();
     await pictures(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-staff.png'));

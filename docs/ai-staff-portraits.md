@@ -1,27 +1,32 @@
 # Portraits for the AI staff
 
 Made in Google Flow with the prompts in the clip studio
-(`node ~/Desktop/GodView-clips/staff-studio/server.mjs`, http://localhost:5181),
-which checks each still or video, cuts the round face and saves both in
-`~/Desktop/GodView-clips/STAFF`.
+(`node ~/Desktop/GodView-clips/staff-studio/server.mjs`, http://localhost:5181):
+a still, then up to four clips that start and end on it. The studio checks them,
+cuts the round face and saves everything in `~/Desktop/GodView-clips/STAFF`.
 
-| File there | Role |
+To bring them in, from the repo's folder:
+
+```
+node ~/Desktop/GodView-clips/staff-studio/to-site.mjs .
+```
+
+It copies the stills and faces to the website and the app, and the clips to
+`frontend/public/staff/`: `<role>.mp4`, `<role>-2.mp4` and so on, each with a
+small `-card.mp4` of its middle, and `clips.json` with how many each role has.
+The website and the app read that list, so new clips need no new app; a new
+still does. The app keeps the films it has played, so a changed film shows on
+phones only after a while.
+
+| Name | Role |
 | --- | --- |
-| arjun | accountant |
-| meera | hr |
-| kavya | admissions |
-| ira | academic |
-| dev | transport |
-| riya | sales |
+| Arjun | accountant |
+| Meera | hr |
+| Kavya | admissions |
+| Ira | academic |
+| Dev | transport |
+| Riya | sales |
 
-To change one, copy over from there, with the role as the name:
-
-- `<name>.jpg` and `<name>-face.jpg` to `frontend/public/staff/` and
-  `mobile/assets/employee/`
-- `<name>.mp4` to `frontend/public/staff/`, and the middle of it, small, for the
-  cards: `ffmpeg -i <name>.mp4 -vf "crop=576:720,scale=480:600" -an -crf 25
-  -pix_fmt yuv420p -movflags +faststart <role>-card.mp4`
-
-The app plays both films from godview.in and keeps them, so a changed film needs
-a new file name there. The face should be in the middle of the picture. The
-receptionist has Goddess's clips (`frontend/public/concierge/`).
+They play in a changing order, never the same one twice running, and each person
+starts at another moment, so nobody moves in unison. The receptionist has
+Goddess's clips (`frontend/public/concierge/`).

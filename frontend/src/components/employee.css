@@ -134,7 +134,12 @@
   height: 100%;
 }
 
-.aie-portrait > img,
+.aie-portrait > img {
+  object-fit: cover;
+}
+
+/* The receptionist sits a little to the left */
+.aie-portrait.is-her > img,
 .aie-portrait .cg-stage video {
   object-fit: cover;
   object-position: 35% 50%;

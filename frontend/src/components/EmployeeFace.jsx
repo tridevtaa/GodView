@@ -29,3 +29,12 @@ export default function EmployeeFace({ wait = 900 }) {
   }, [wait]);
   return <video ref={video} className="ai-face" src="/concierge/face.mp4" poster="/concierge/face.jpg" muted playsInline preload="none" aria-hidden="true" />;
 }
+
+// All of them in turn, one face fading into the next: the way in to the AI staff
+export function TeamFace() {
+  const video = useRef(null);
+  useEffect(() => {
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) video.current.play().catch(() => {});
+  }, []);
+  return <video ref={video} className="ai-face" src="/staff/team.mp4" poster="/staff/team.jpg" loop muted playsInline preload="none" aria-hidden="true" />;
+}

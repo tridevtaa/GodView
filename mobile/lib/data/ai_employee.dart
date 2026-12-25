@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:intl/intl.dart';
 
@@ -86,6 +87,14 @@ List<(String, String)> monthFigures(Map m) => [
   ])
     if ((m[k] as num? ?? 0) > 0) ('$sign${_n.format(m[k])}', m[k] == 1 ? one : many),
 ].take(3).toList();
+
+// Which of their clips plays next: any but the one that just did
+final _random = Random();
+int nextClip(int now, int count) {
+  if (count < 2) return 1;
+  final pick = 1 + _random.nextInt(now > 0 ? count - 1 : count);
+  return now > 0 && pick >= now ? pick + 1 : pick;
+}
 
 // What the last button says, by who the job reaches
 String approveWords(String kind, int count) => switch (kind) {
