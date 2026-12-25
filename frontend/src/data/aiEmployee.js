@@ -7,7 +7,6 @@ const some = (x, one, many) => `${n(x)} ${Number(x) === 1 ? one : many}`;
 const s = (one, many) => (j) => some(j.count, one, many);
 const families = (c) => some(c, "family", "families");
 
-export const aiName = (school) => school.ai_name || "AI staff";
 export const monthly = (price) => `₹${n(price)}/month`;
 
 // about: the one line under their title. does: their jobs, as their page says
@@ -224,6 +223,13 @@ export const monthFigures = (m) =>
     .filter(([x]) => Number(x) > 0)
     .slice(0, 3)
     .map(([x, words, sign = ""]) => [sign + n(x), words]);
+
+// Which of their clips plays next: any but the one that just did
+export const nextClip = (now, count, random = Math.random) => {
+  if (count < 2) return 1;
+  const pick = 1 + Math.floor(random() * (now ? count - 1 : count));
+  return now && pick >= now ? pick + 1 : pick;
+};
 
 // What the last button says, by who the job reaches
 export const approveWords = (kind, count) =>

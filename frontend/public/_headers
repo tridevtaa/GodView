@@ -33,6 +33,10 @@
 /concierge/*.jpg
   Cache-Control: public, max-age=86400
 
+# The AI staff's films, the same (their clips.json is checked each time)
+/staff/*.mp4
+  Cache-Control: public, max-age=86400
+
 /demi/*.mp4
   Cache-Control: public, max-age=86400
 

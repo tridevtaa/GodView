@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob } from "../data/api.js";
-import { AI_JOBS, AI_ROLES, approveWords, cameOf, cleanName, goodName, monthFigures, monthly } from "../data/aiEmployee.js";
+import { AI_JOBS, AI_ROLES, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip } from "../data/aiEmployee.js";
 import { picUrl } from "../data/icons.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
 import EmployeeFace from "./EmployeeFace.jsx";
@@ -28,25 +28,67 @@ function useEscape(onClose, busy) {
 // she greets first), the others their film; card: the small one.
 function Portrait({ role = "receptionist", hello = false, card = false, children }) {
   return (
-    <div className="aie-portrait">
+    <div className={`aie-portrait${role === "receptionist" ? " is-her" : ""}`}>
       {role === "receptionist" ? <HerClips hello={hello} /> : <Film role={role} card={card} />}
       {children}
     </div>
   );
 }
 
-// Loaded and playing only while it can be seen, each starting at another
-// moment, so they don't all look up at once
+// Their clips in a changing order (/staff/clips.json says how many each has),
+// loaded and playing only while they can be seen. Every clip starts and ends on
+// the still, which lies underneath, so one follows another without a jump. The
+// first starts at another moment for each, so nobody moves in unison. Each is
+// fetched whole: our host never sends part of a file, which starting midway needs.
 function Film({ role, card }) {
   const video = useRef(null);
+  const count = useClips("/staff/")?.[role];
   useEffect(() => {
-    if (still()) return;
+    if (!count || still()) return;
     const v = video.current;
-    const io = new IntersectionObserver(([e]) => (e.isIntersecting ? v.play().catch(() => {}) : v.pause()));
+    const stop = new AbortController();
+    let n = 0;
+    let seen = false;
+    let url = null;
+    const play = () => v.play().catch(() => {});
+    const next = async () => {
+      const first = !n;
+      n = nextClip(n, count);
+      try {
+        const r = await fetch(`/staff/${role}${n > 1 ? `-${n}` : ""}${card ? "-card" : ""}.mp4`, { signal: stop.signal });
+        if (!r.ok) return;
+        const film = await r.blob();
+        if (stop.signal.aborted) return;
+        if (url) URL.revokeObjectURL(url);
+        v.src = url = URL.createObjectURL(film);
+        if (first) v.addEventListener("loadedmetadata", () => (v.currentTime = (Object.keys(AI_ROLES).indexOf(role) * 2.9) % v.duration), { once: true });
+        if (seen) play();
+      } catch {
+        // Offline, or the page closed: the still stays
+      }
+    };
+    v.addEventListener("ended", next);
+    const io = new IntersectionObserver(([e]) => {
+      seen = e.isIntersecting;
+      if (!seen) v.pause();
+      else if (!n) next();
+      else if (url && !v.ended) play();
+    });
     io.observe(v);
-    return () => io.disconnect();
-  }, []);
-  return <video ref={video} src={`/staff/${role}${card ? "-card" : ""}.mp4`} poster={`/staff/${role}.jpg`} preload="none" loop muted playsInline onLoadedMetadata={(e) => (e.target.currentTime = (Object.keys(AI_ROLES).indexOf(role) * 2.9) % e.target.duration)} aria-hidden="true" />;
+    return () => {
+      stop.abort();
+      io.disconnect();
+      v.removeEventListener("ended", next);
+      v.pause();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [role, card, count]);
+  return (
+    <>
+      <img src={`/staff/${role}.jpg`} alt="" decoding="async" />
+      <video ref={video} data-role={role} muted playsInline aria-hidden="true" />
+    </>
+  );
 }
 
 function HerClips({ hello }) {

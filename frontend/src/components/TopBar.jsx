@@ -4,7 +4,7 @@ import Logo from "./Logo.jsx";
 import GlassPill from "./GlassPill.jsx";
 import AccountMenu from "./AccountMenu.jsx";
 import DemiFace from "./DemiFace.jsx";
-import EmployeeFace from "./EmployeeFace.jsx";
+import { TeamFace } from "./EmployeeFace.jsx";
 import Icon from "./Icon.jsx";
 import { SCREEN_PIC, SECTION_PIC, picUrl } from "../data/icons.js";
 import { SECTION_LABEL } from "../data/screens.js";
@@ -232,7 +232,7 @@ function NavColumns({ label, menu, onPick }) {
   let i = 0;
   const link = ([text, go, { current, count, face } = {}], cls) => (
     <button key={text} type="button" className={`nav-link${cls}${current ? " is-current" : ""}`} aria-current={current ? "page" : undefined} style={{ "--i": i++ }} onClick={() => (onPick(), go())}>
-      {face && <EmployeeFace />}
+      {face && <TeamFace />}
       {text}
       {count > 0 && <span className="seg-count">{count}</span>}
     </button>
@@ -315,10 +315,9 @@ function MoreSheet({ screens, onPick, onClose }) {
       <section className="more-sheet" role="dialog" aria-modal="true" aria-label="More">
         {her && (
           <button type="button" className="more-her" onClick={() => onPick(her.key)}>
-            <EmployeeFace />
+            <TeamFace />
             <span>
               <b>{her.label}</b>
-              {her.label !== "AI staff" && <small>AI staff</small>}
             </span>
             <Icon name="chevronRight" size={18} />
           </button>

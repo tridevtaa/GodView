@@ -36,7 +36,6 @@ import { useDemiSwipe } from "./pwa/demiSwipe.js";
 import { demiAsks } from "./data/demiAsks.js";
 import { PermsContext, useMyPermissions } from "./data/permissions.js";
 import { SCREEN_AT, SECTION_OF, listScreens } from "./data/screens.js";
-import { aiName } from "./data/aiEmployee.js";
 import { NEEDS } from "./data/needs.js";
 import { CERT_KINDS } from "./data/certKinds.js";
 import { AiCard, InsightsButton, useInsights } from "./components/AiInsights.jsx";
@@ -721,7 +720,7 @@ export default function App() {
     keepKey(laterKey, Date.now());
     setNamedLater(true);
   }, [laterKey]);
-  const screens = listScreens({ employee: hasEmployee ? aiName(school) : null, isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
+  const screens = listScreens({ employee: hasEmployee, isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
   // A page kept from before a reload that this person can't open any more
   // (their role or access changed): Home instead.
   useEffect(() => {
@@ -1002,7 +1001,7 @@ export default function App() {
         ["Org chart", () => switchMode("org-chart"), { current: mode === "employees" && staffTab === "people" && staffView === "chart" }],
         ...(seesStaff ? [["Attendance", () => switchMode("staff-attendance"), { current: mode === "employees" && staffTab === "checkins" }]] : []),
         ...(isOwner ? [["App access", () => switchMode("access"), { current: mode === "employees" && staffTab === "access", count: pendingCount }]] : []),
-        ...(hasEmployee ? [[aiName(school), () => switchMode("ai-employee"), { current: mode === "ai-employee", face: true }]] : []),
+        ...(hasEmployee ? [["AI staff", () => switchMode("ai-employee"), { current: mode === "ai-employee", face: true }]] : []),
       ],
       columns: seesStaff && perms.staff >= 2 ? [{ title: "Quick actions", links: [["Add staff", () => runAction("staff")]] }] : [],
     },
