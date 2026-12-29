@@ -109,9 +109,8 @@ Deno.serve(async (req) => {
 
   const [name, at] = (req.headers.get("x-mail-to") ?? "").toLowerCase().split("@");
   if (at !== "godview.in" || !/^[a-z]+-[0-9a-f]{8}$/.test(name)) return reply({ error: "address" }, 404);
-  const box = must(await db.from("school_inboxes").select("school_id, school:schools(plan)").eq("address", name).maybeSingle());
-  if (box?.school?.plan !== "premium") return reply({ error: "address" }, 404);
-  const school = box.school_id;
+  const school = must(await db.rpc("mail_school", { p_address: name }));
+  if (!school) return reply({ error: "address" }, 404);
 
   const raw = new Uint8Array(await req.arrayBuffer());
   if (raw.byteLength > BIGGEST) return reply({ error: "big" }, 413);
