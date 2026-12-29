@@ -39,7 +39,9 @@ function Portrait({ role = "receptionist", hello = false, card = false, children
 const FADE_MS = 320;
 function Film({ role, card }) {
   const box = useRef(null);
-  const count = useClips("/staff/")?.[role];
+  const clips = useClips("/staff/");
+  const count = clips?.[role];
+  const version = clips?.v?.[role]; // new when their films are
   useEffect(() => {
     if (!count || still()) return;
     const [a, b] = box.current.children;
@@ -58,7 +60,7 @@ function Film({ role, card }) {
     // Resolves once the clip's first picture is ready
     const fill = async (v) => {
       n = nextClip(n, count);
-      const r = await fetch(`/staff/${role}${n > 1 ? `-${n}` : ""}${card ? "-card" : ""}.mp4`, { signal });
+      const r = await fetch(`/staff/${role}${n > 1 ? `-${n}` : ""}${card ? "-card" : ""}.mp4${version ? `?v=${version}` : ""}`, { signal });
       if (!r.ok) throw new Error("no clip");
       const film = await r.blob();
       if (signal.aborted) return;
@@ -130,7 +132,7 @@ function Film({ role, card }) {
         drop(v);
       }
     };
-  }, [role, card, count]);
+  }, [role, card, count, version]);
   return (
     <>
       <img src={`/staff/${role}.jpg`} alt="" decoding="async" />

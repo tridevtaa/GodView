@@ -134,8 +134,11 @@
   height: 100%;
 }
 
-.aie-portrait > img {
+/* Tall ones keep the head where the frame is wide */
+.aie-portrait > img,
+.aie-film video {
   object-fit: cover;
+  object-position: 50% 0;
 }
 
 /* The receptionist sits a little to the left */

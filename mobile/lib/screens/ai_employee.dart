@@ -118,6 +118,7 @@ class _MovingState extends State<_Moving> {
   Timer? soon, gone;
   bool started = false;
   int count = 1, now = 0;
+  String version = ''; // new when their films are
 
   bool get her => widget.role == 'receptionist';
 
@@ -127,14 +128,20 @@ class _MovingState extends State<_Moving> {
     if (started || aiRoles[widget.role]!.pic != null || _stillFor(context)) return;
     started = true;
     unawaited(() async {
-      count = her ? 3 : ((await _clipCounts())[widget.role] as num? ?? 1).toInt();
+      if (her) {
+        count = 3;
+      } else {
+        final clips = await _clipCounts();
+        count = (clips[widget.role] as num? ?? 1).toInt();
+        if (clips['v'] case final Map v when v[widget.role] != null) version = '?v=${v[widget.role]}';
+      }
       if (mounted) await _play(her && widget.hello ? 'greet' : null);
     }());
   }
 
   String _next() {
     now = nextClip(now, count);
-    return her ? '$_site/concierge/idle-$now.mp4' : '$_site/staff/${widget.role}${now > 1 ? '-$now' : ''}${widget.card ? '-card' : ''}.mp4';
+    return her ? '$_site/concierge/idle-$now.mp4' : '$_site/staff/${widget.role}${now > 1 ? '-$now' : ''}${widget.card ? '-card' : ''}.mp4$version';
   }
 
   Future<VideoPlayerController?> _open(String url) async {
@@ -238,7 +245,7 @@ class _MovingState extends State<_Moving> {
 
   @override
   Widget build(BuildContext context) {
-    final at = her ? const Alignment(-0.3, 0) : Alignment.center;
+    final at = her ? const Alignment(-0.3, 0) : Alignment.topCenter; // tall ones keep the head
     final v = film;
     return ExcludeSemantics(
       child: ClipRect(

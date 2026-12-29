@@ -3,7 +3,11 @@
 Made in Google Flow with the prompts in the clip studio
 (`node ~/Desktop/GodView-clips/staff-studio/server.mjs`, http://localhost:5181):
 a still, then up to four clips that start and end on it. The studio checks them,
-cuts the round face and saves everything in `~/Desktop/GodView-clips/STAFF`.
+cuts the round face and saves everything in `~/Desktop/GodView-clips/STAFF-WORK`.
+There they are at work, in clothes for the job, in an Indian school; the seated
+ones before are in `STAFF`, and used for whoever isn't redone yet. Wide pictures
+(16:9) show only their middle on the cards; the ones with other people in front
+are tall (9:16), which the studio cuts to the card's 4:5.
 
 To bring them in, from the repo's folder:
 
@@ -13,10 +17,12 @@ node ~/Desktop/GodView-clips/staff-studio/to-site.mjs .
 
 It copies the stills and faces to the website and the app, and the clips to
 `frontend/public/staff/`: `<role>.mp4`, `<role>-2.mp4` and so on, each with a
-small `-card.mp4` of its middle, and `clips.json` with how many each role has.
+small `-card.mp4` of its middle, and `clips.json` with how many each role has
+and a version (`v`), so a changed film isn't taken from a phone's memory.
+`team.mjs` remakes the menu's small film.
 The website and the app read that list, so new clips need no new app; a new
-still does. The app keeps the films it has played, so a changed film shows on
-phones only after a while.
+still does. Apps before 2.1.0+19 don't know the version and show a
+changed film only after a while.
 
 | Name | Role |
 | --- | --- |
