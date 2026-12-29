@@ -420,3 +420,6 @@ verify_jwt = false
 
 [functions.widget]
 verify_jwt = false
+
+[functions.mail-in]
+verify_jwt = false

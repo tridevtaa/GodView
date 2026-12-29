@@ -1359,6 +1359,102 @@ void main() {
     expect(saved, 'p2 Fire safety ${day(12)}');
   });
 
+  testWidgets('AI staff: the school’s email', skip: !preview, (t) async {
+    String day(int n) => DateTime.now().add(Duration(days: n)).toIso8601String().substring(0, 10);
+    String at(int n) => DateTime.now().subtract(Duration(days: n)).toUtc().toIso8601String();
+    final was = (aiHistory, aiReport, aiEmployeeJobs, schoolMail, readMail, moveMail, mailAddress, addMailDay);
+    addTearDown(() {
+      aiHistory = was.$1;
+      aiReport = was.$2;
+      aiEmployeeJobs = was.$3;
+      schoolMail = was.$4;
+      readMail = was.$5;
+      moveMail = was.$6;
+      mailAddress = was.$7;
+      addMailDay = was.$8;
+    });
+    final got = <String, dynamic>{
+      'premium': true,
+      'staff': [
+        {'role': 'accountant', 'name': 'Arjun', 'price': 3000, 'status': 'working'},
+        {'role': 'office', 'name': 'Rohan', 'price': 2500, 'status': 'working'},
+      ],
+      'jobs': [],
+    };
+    var box = <String, dynamic>{
+      'admin': true,
+      'ready': false,
+      'mails': [
+        {'id': 'm1', 'role': 'office', 'kind': 'notice', 'from': 'CBSE Academics', 'email': 'noreply@cbse.gov.in', 'confirmed': true, 'title': 'Send the list of candidates for Class 10 and 12', 'todo': 'Upload the list on the CBSE portal, with the fee for each candidate.', 'due': day(5), 'files': 1, 'at': at(0)},
+        {'id': 'm2', 'role': 'office', 'kind': 'notice', 'from': 'District Education Office', 'email': 'deo.ambala@hry.nic.in', 'confirmed': false, 'title': 'Fire safety certificate to be renewed', 'todo': 'Send a copy of the new certificate.', 'due': day(24), 'files': 0, 'at': at(1)},
+        {'id': 'm4', 'role': null, 'kind': 'other', 'from': 'Sunita Rani', 'email': 'sunita@example.com', 'confirmed': true, 'title': 'Asking about admission to Class 3', 'todo': 'Reply with the fees and a time to visit.', 'files': 0, 'at': at(0)},
+        {'id': 'm5', 'role': null, 'kind': 'junk', 'from': 'Smart Boards India', 'email': 'offers@example.com', 'confirmed': true, 'title': '50% off smart boards', 'todo': '', 'files': 0, 'at': at(2)},
+      ],
+      'done': [{'id': 'm0', 'role': 'office', 'job': 'notice', 'title': 'Winter timings for all schools', 'by': 'Asha Verma', 'at': at(1)}],
+    };
+    aiEmployeeJobs = (_) async => got;
+    aiHistory = (_, _) async => {'since': at(9), 'month': {}, 'done': []};
+    aiReport = (_, _) async => {'figures': []};
+    schoolMail = (_) async => box;
+    readMail = (id) async => id == 'm1' ? {'body': 'Dear Principal,\n\nPlease find the circular attached.', 'files': [{'name': 'Circular-88-2026.pdf', 'path': 'a'}]} : {'body': 'Hello, I want to know about admission of my daughter in Class 3.', 'files': []};
+    final moved = <String>[], days = <String>[];
+    moveMail = (id, to) async => moved.add('$id $to');
+    addMailDay = (_, title, on, _) async => days.add(on);
+    mailAddress = (_, _) async => 'fox-3f9a1c2e@godview.in';
+    Future<void> look(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    final app = sample('owner', plan: 'premium');
+
+    await shot(t, EmployeeScreen(app: app), 'mail-cards');
+    expect(find.text('2 new emails'), findsOneWidget);
+    await t.tap(find.text('1 email to sort'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Junk (1), deleted after 7 days'));
+    await t.pumpAndSettle();
+    await look('mail-sort');
+    await t.tap(find.text('Asking about admission to Class 3'));
+    await t.pumpAndSettle();
+    await look('mail-unsorted');
+    await t.tap(find.text('Give to Rohan, Admin head'));
+    await t.pumpAndSettle();
+    expect(moved, ['m4 office']);
+
+    await t.tap(find.byTooltip('School email'));
+    await t.pumpAndSettle();
+    await look('mail-start');
+    await t.tap(find.text('Get the school’s address'));
+    await t.pumpAndSettle();
+    await look('mail-step1');
+    await t.tap(find.text('Next'));
+    await t.pumpAndSettle();
+    expect(find.text('Skip, not Gmail'), findsOneWidget);
+    box = {...box, 'address': 'fox-3f9a1c2e@godview.in', 'code': '482913075', 'code_for': 'office@fox.edu.in', 'ready': true};
+    await t.pump(const Duration(seconds: 6));
+    await t.pumpAndSettle();
+    expect(find.text('482913075'), findsOneWidget);
+    await look('mail-step2');
+    await t.tap(find.text('Next'));
+    await t.pumpAndSettle();
+    await look('mail-step3');
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+
+    await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: 'office', first: got), 'mail-office', size: const Size(390, 1500));
+    expect(find.textContaining('done by Asha Verma'), findsOneWidget);
+    await t.tap(find.text('Fire safety certificate to be renewed'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('couldn’t confirm'), findsOneWidget);
+    await look('mail-unsure');
+    await t.tap(find.text('Not for Rohan'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send the list of candidates for Class 10 and 12'));
+    await t.pumpAndSettle();
+    await look('mail-one');
+    await t.tap(find.textContaining('to the calendar'));
+    await t.pumpAndSettle();
+    expect(moved, ['m4 office', 'm2 sort', 'm1 done']);
+    expect(days, [day(5)]);
+  });
+
   testWidgets('visitors and signing in (receptionist)', skip: !preview, (t) async {
     await shot(t, VisitorsScreen(app: sample('receptionist')), 'visitors');
     await t.tap(find.text('Sign in a visitor'));
