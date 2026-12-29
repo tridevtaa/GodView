@@ -32,6 +32,7 @@ export const AI_ROLES = {
       fees: "Reminds about overdue fees",
       owed: "Lists who to call about old dues",
       due: "Says when fees are due soon",
+      mail: "Collects statements and bills from email",
       report: "Reports what came in and what is due",
     },
   },
@@ -98,6 +99,7 @@ export const AI_ROLES = {
       docs: "Finds missing student documents",
       renew: "Warns before school papers run out",
       cbse: "Checks CBSE for new circulars",
+      mail: "Reads notices in the school’s email",
       report: "Reports what is still missing",
     },
   },
@@ -110,7 +112,11 @@ export const AI_WATCH = {
   leads: { pic: "flag" },
   renew: { pic: "certificate" },
   cbse: { pic: "loudspeaker" },
+  mail: { pic: "email" },
 };
+
+// What Gmail is asked to forward to begin with; braces mean "any of these"
+export const MAIL_SEARCH = "{from:gov.in from:nic.in subject:statement}";
 
 // The report's figures (ai_report). share: as a percentage of all
 export const AI_REPORT = {
@@ -336,6 +342,15 @@ export const AI_JOBS = {
     body: (school) => `Dear parent, thank you for being part of ${school}. If friends or neighbours are looking for a school for their child, please tell them about us, or share their number here and we will call them.${thanks(school)}`,
   },
 };
+
+// Emails dealt with, in the history
+const mailDone = (done) => ({ pic: "email", done: () => done, by: "done" });
+Object.assign(AI_JOBS, {
+  notice: mailDone("Dealt with a notice"),
+  statement: mailDone("Dealt with a bank statement"),
+  accounts: mailDone("Dealt with an email"),
+  other: mailDone("Dealt with an email"),
+});
 
 // What came of a job, once something did
 export const cameOf = ({ job, good, rupees }) =>

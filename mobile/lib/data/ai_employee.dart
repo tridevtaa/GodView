@@ -24,17 +24,20 @@ class AiRole {
 
 const aiRoles = <String, AiRole>{
   'receptionist': AiRole('Receptionist', 'Looks after parents and visitors', {'absent': 'Asks why a child is away', 'away': 'Lists who to call after 3 days away', 'replies': 'Chases replies parents wait for', 'visitors': 'Signs out forgotten visitors', 'birthdays': 'Wishes children on their birthday', 'report': 'Reports how fast parents get an answer'}),
-  'accountant': AiRole('Accountant', 'Gets fees paid on time', {'fees': 'Reminds about overdue fees', 'owed': 'Lists who to call about old dues', 'due': 'Says when fees are due soon', 'report': 'Reports what came in and what is due'}),
+  'accountant': AiRole('Accountant', 'Gets fees paid on time', {'fees': 'Reminds about overdue fees', 'owed': 'Lists who to call about old dues', 'due': 'Says when fees are due soon', 'mail': 'Collects statements and bills from email', 'report': 'Reports what came in and what is due'}),
   'hr': AiRole('HR manager', 'Looks after your staff', {'checkin': 'Notices who hasn’t checked in', 'details': 'Finds gaps in staff records', 'wishes': 'Wishes staff on their birthday', 'report': 'Reports who comes on time'}),
   'admissions': AiRole('Admissions officer', 'Turns enquiries into admissions', {'enquiries': 'Follows up enquiries on WhatsApp', 'tests': 'Reminds families before a test', 'forms': 'Asks for missing admission papers', 'welcome': 'Welcomes new families', 'report': 'Reports seats filled and left'}),
   'academic': AiRole('Academics head', 'Keeps exams and classwork on track', {'exams': 'Reminds families before exams', 'low': 'Warns families below 75% attendance', 'marks': 'Chases marks not entered', 'attendance': 'Chases unmarked attendance', 'homework': 'Chases missing homework', 'report': 'Reports attendance and homework'}),
   'transport': AiRole('Transport head', 'Keeps buses and stops in order', {'papers': 'Warns before bus papers run out', 'stops': 'Finds bus children with no stop', 'report': 'Reports how full the buses are'}),
   'sales': AiRole('Sales & canvassing', 'Brings in new families', {'calls': 'Lists new parents to call', 'canvass': 'Follows up your canvassing list', 'winback': 'Wins back enquiries that went quiet', 'referrals': 'Asks happy parents to recommend you', 'funnel': 'Builds your admissions funnel', 'leads': 'Reports new positive leads'}),
-  'office': AiRole('Admin head', 'Keeps the paperwork in order', {'docs': 'Finds missing student documents', 'renew': 'Warns before school papers run out', 'cbse': 'Checks CBSE for new circulars', 'report': 'Reports what is still missing'}, 'certificate'),
+  'office': AiRole('Admin head', 'Keeps the paperwork in order', {'docs': 'Finds missing student documents', 'renew': 'Warns before school papers run out', 'cbse': 'Checks CBSE for new circulars', 'mail': 'Reads notices in the school’s email', 'report': 'Reports what is still missing'}, 'certificate'),
 };
 
 // What they watch rather than get ready: on their page as a report. Its picture
-const aiWatch = <String, String>{'report': 'results', 'funnel': 'results', 'leads': 'flag', 'renew': 'certificate', 'cbse': 'loudspeaker'};
+const aiWatch = <String, String>{'report': 'results', 'funnel': 'results', 'leads': 'flag', 'renew': 'certificate', 'cbse': 'loudspeaker', 'mail': 'email'};
+
+// What Gmail is asked to forward to begin with; braces mean "any of these"
+const mailSearch = '{from:gov.in from:nic.in subject:statement}';
 
 // The report's figures (ai_report): words, and how the figure reads
 const aiReportWords = <String, (String, String)>{
@@ -117,6 +120,9 @@ final aiJobs = <String, AiJob>{
   'referrals': AiJob('Ask for recommendations', 'loudspeaker', _line('happy family to ask', 'happy families to ask'), (c) => 'Asked ${_families(c)} to recommend the school', (school) => 'Dear parent, thank you for being part of $school. If friends or neighbours are looking for a school for their child, please tell them about us, or share their number here and we will call them.${_thanks(school)}'),
 };
 
+// Emails dealt with, in the history
+const mailJobs = {'notice': 'Dealt with a notice', 'statement': 'Dealt with a bank statement', 'accounts': 'Dealt with an email', 'other': 'Dealt with an email'};
+
 // What came of a job, once something did
 String cameOf(DbRow d) {
   final good = d['good'] as num? ?? 0;
@@ -191,6 +197,16 @@ Future<Map> Function(String schoolId, List<Map<String, String>> rows) addCanvass
 Future<void> Function(String schoolId, String? id, String name, String until) saveSchoolPaper = (schoolId, id, name, until) async =>
     id == null ? await db.from('school_papers').insert({'school_id': schoolId, 'name': name, 'until': until}) : await db.from('school_papers').update({'name': name, 'until': until}).eq('id', id);
 Future<void> Function(String id) removeSchoolPaper = (id) async => await db.from('school_papers').delete().eq('id', id);
+
+// The school's own email address, what came to it for whom, and one email
+Future<DbRow> Function(String schoolId) schoolMail = (schoolId) async => DbRow.from(await db.rpc('ai_mail', params: {'p_school': schoolId}) as Map);
+Future<DbRow> Function(String id) readMail = (id) async => DbRow.from(await db.rpc('ai_mail_read', params: {'p_id': id}) as Map);
+Future<void> Function(String id, String to) moveMail = (id, to) async => await db.rpc('ai_mail_move', params: {'p_id': id, 'p_to': to});
+Future<String?> Function(String schoolId, String what) mailAddress = (schoolId, what) async => await db.rpc('ai_mail_address', params: {'p_school': schoolId, 'p_do': what}) as String?;
+Future<String> Function(String path) mailFileUrl = (path) => db.storage.from('school-mail').createSignedUrl(path, 1800);
+// day: yyyy-MM-dd. Staff see it, parents don't
+Future<void> Function(String schoolId, String title, String day, String note) addMailDay = (schoolId, title, day, note) async =>
+    await db.from('calendar_events').insert({'school_id': schoolId, 'title': title.length > 120 ? title.substring(0, 120) : title, 'kind': 'other', 'starts_on': day, 'note': note, 'for_parents': false});
 
 // A pasted canvassing list, one family on each line, as on the web: the number
 // wherever it stands, the first words as the name, a class if there is one.

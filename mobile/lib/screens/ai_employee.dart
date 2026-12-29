@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,6 +17,7 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
+part 'ai_mail.dart';
 part 'ai_work.dart';
 
 const _site = 'https://godview.in';
@@ -421,17 +423,19 @@ const _shade = DecoratedBox(
 
 List<DbRow> _rows(Object? v) => [for (final x in v as List? ?? const []) DbRow.from(x as Map)];
 
-Future<bool> _sheet(BuildContext context, Widget child) async =>
-    await showModalBottomSheet<bool>(
-      context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: C.surface,
-      builder: (_) => child,
-    ) ??
-    false;
+Future<T?> _lift<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(
+  context: context,
+  useRootNavigator: true,
+  useSafeArea: true,
+  isScrollControlled: true,
+  showDragHandle: true,
+  backgroundColor: C.surface,
+  builder: (_) => child,
+);
+Future<bool> _sheet(BuildContext context, Widget child) async => await _lift<bool>(context, child) ?? false;
+
+// Who works here, by role
+Map<String, String> _names(DbRow? got) => {for (final p in _rows(got?['staff'])) if (p['status'] == 'working') '${p['role']}': '${p['name']}'};
 
 const _title = TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.4);
 
@@ -447,6 +451,7 @@ class EmployeeScreen extends StatefulWidget {
 
 class _EmployeeScreenState extends State<EmployeeScreen> {
   DbRow? got; // premium, staff, jobs
+  DbRow? box; // the school's email: admin, address, mails
   bool failed = false;
 
   @override
@@ -455,7 +460,32 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     _load();
   }
 
+  Future<void> _post() async {
+    try {
+      final r = await schoolMail(widget.app.school.id);
+      if (mounted) setState(() => box = r);
+    } catch (_) {
+      // The cards stand without it
+    }
+  }
+
+  Future<void> _setUp() async {
+    await _sheet(context, MailSetup(app: widget.app, box: box!));
+    if (mounted) await _post();
+  }
+
+  // The list, then the one tapped, then the list again until it's closed
+  Future<void> _sort() async {
+    while (true) {
+      if (!mounted) return;
+      final m = await _lift<DbRow>(context, SortMail(mails: [for (final m in _rows(box?['mails'])) if (m['role'] == null) m]));
+      if (m == null || !mounted) return;
+      if (await _sheet(context, OneMail(app: widget.app, mail: m, admin: box?['admin'] == true, names: _names(got)))) return _post();
+    }
+  }
+
   Future<void> _load() async {
+    unawaited(_post());
     try {
       final r = await aiEmployeeJobs(widget.app.school.id);
       if (mounted) {
@@ -478,6 +508,8 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     final role = '${p['role']}', r = aiRoles[role]!, status = p['status'];
     final mine = _rows(got?['jobs']).where((j) => j['role'] == role && aiJobs.containsKey(j['job']));
     final ready = mine.where((j) => j['kind'] != 'calls').length, calls = mine.where((j) => j['kind'] == 'calls').fold<num>(0, (a, j) => a + (j['count'] as num));
+    final post = _rows(box?['mails']).where((m) => m['role'] == role).length;
+    final waits = ready > 0 ? '$ready to approve' : calls > 0 ? '$calls to call' : post > 0 ? '$post new ${post == 1 ? 'email' : 'emails'}' : null;
     const white = TextStyle(color: Colors.white);
     return Semantics(
       button: true,
@@ -503,8 +535,8 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
             const Positioned(top: 10, right: 10, child: _Tag('Hire'))
           else if (status == 'asked')
             const Positioned(top: 10, left: 10, child: _Tag('Waiting for payment'))
-          else if (ready + calls > 0)
-            Positioned(top: 10, left: 10, child: _Tag(ready > 0 ? '$ready to approve' : '$calls to call', live: true)),
+          else if (waits != null)
+            Positioned(top: 10, left: 10, child: _Tag(waits, live: true)),
           Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => _open(role)))),
         ]),
       ),
@@ -516,20 +548,43 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     final g = got, owner = widget.app.role == 'owner';
     final all = _rows(g?['staff']).where((p) => aiRoles.containsKey(p['role'])).toList();
     final shown = [...all.where((p) => p['status'] != null), if (owner) ...all.where((p) => p['status'] == null)];
+    final sorting = [for (final m in _rows(box?['mails'])) if (m['role'] == null) m], loose = sorting.where((m) => m['kind'] != 'junk').length;
     return Scaffold(
       backgroundColor: C.appBg,
-      appBar: AppBar(title: const Text('AI staff')),
+      appBar: AppBar(title: const Text('AI staff'), actions: [
+        if (box?['admin'] == true && all.any((p) => p['status'] != null)) IconButton(tooltip: 'School email', onPressed: _setUp, icon: const Icon(Icons.mail_outline_rounded)),
+      ]),
       body: RefreshIndicator(
         onRefresh: _load,
         child: g != null && shown.isNotEmpty
-            ? GridView.extent(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-                maxCrossAxisExtent: 260,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 2 / 3,
-                children: [for (final p in shown) KeyedSubtree(key: ValueKey(p['role']), child: _card(p))],
-              )
+            ? CustomScrollView(slivers: [
+                if (sorting.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    sliver: SliverToBoxAdapter(
+                      child: Tile(
+                        onTap: _sort,
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Row(children: [
+                          const Pic('email', size: 34),
+                          const SizedBox(width: 14),
+                          Expanded(child: Text(loose > 0 ? '$loose ${loose == 1 ? 'email' : 'emails'} to sort' : 'Only junk to look through', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+                          const Icon(Icons.chevron_right_rounded, color: C.text2),
+                        ]),
+                      ),
+                    ),
+                  ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                  sliver: SliverGrid.extent(
+                    maxCrossAxisExtent: 260,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 2 / 3,
+                    children: [for (final p in shown) KeyedSubtree(key: ValueKey(p['role']), child: _card(p))],
+                  ),
+                ),
+              ])
             : ListView(padding: const EdgeInsets.all(16), children: [
                 if (failed)
                   Tile(onTap: _load, child: const Text('Couldn’t load your AI staff. Tap to try again.', style: TextStyle(color: C.text2)))
@@ -613,6 +668,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   late DbRow got = widget.first;
   DbRow? past; // since, month, done
   DbRow? report; // figures, and what goes with them
+  DbRow? box; // the school's email
 
   AiRole get about => aiRoles[widget.role]!;
   DbRow get person => _rows(got['staff']).firstWhere((p) => p['role'] == widget.role);
@@ -622,6 +678,16 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
     super.initState();
     _history();
     _report();
+    _post();
+  }
+
+  Future<void> _post() async {
+    try {
+      final r = await schoolMail(widget.app.school.id);
+      if (mounted) setState(() => box = r);
+    } catch (_) {
+      // Their page stands without it
+    }
   }
 
   Future<void> _history() async {
@@ -645,6 +711,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   Future<void> _load() async {
     unawaited(_history());
     unawaited(_report());
+    unawaited(_post());
     try {
       final r = await aiEmployeeJobs(widget.app.school.id);
       if (mounted) setState(() => got = r);
@@ -706,7 +773,9 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   Widget build(BuildContext context) {
     final p = person, status = p['status'], owner = widget.app.role == 'owner', premium = got['premium'] == true;
     final ready = {for (final j in _rows(got['jobs'])) if (j['role'] == widget.role && aiJobs.containsKey(j['job'])) '${j['job']}': j};
-    final h = past;
+    final mails = [for (final m in _rows(box?['mails'])) if (m['role'] == widget.role) m];
+    // The emails they dealt with, among the rest of what was done
+    final h = past == null ? null : {...past!, 'done': [..._rows(past!['done']), for (final m in _rows(box?['done'])) if (m['role'] == widget.role) {...m, 'count': 1, 'names': [m['title']]}]..sort((a, b) => DateTime.parse('${b['at']}').compareTo(DateTime.parse('${a['at']}')))};
     return Scaffold(
       backgroundColor: C.appBg,
       body: RefreshIndicator(
@@ -753,7 +822,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                   child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 16, runSpacing: 2, children: [
                     Text(monthly(p['price'] as num), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                     Text(
-                      status == 'asked' ? 'Starts once the payment is confirmed' : !premium ? 'Needs the Premium plan' : ready.values.any((j) => j['kind'] != 'calls') ? 'Waiting for your approval' : ready.isNotEmpty ? 'Calls to make' : 'All caught up',
+                      status == 'asked' ? 'Starts once the payment is confirmed' : !premium ? 'Needs the Premium plan' : ready.values.any((j) => j['kind'] != 'calls') ? 'Waiting for your approval' : ready.isNotEmpty ? 'Calls to make' : mails.isNotEmpty ? 'Emails to look at' : 'All caught up',
                       style: const TextStyle(fontSize: 14, color: C.text2),
                     ),
                   ]),
@@ -762,6 +831,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                 HireAi(app: widget.app, person: p, premium: premium, onDone: _load),
             ]),
           ),
+          if (status == 'working' && premium && mails.isNotEmpty) _MailList(mails: mails, onOpen: (m) => _then(OneMail(app: widget.app, mail: m, admin: box?['admin'] == true, names: _names(got)))),
           if (status == 'working' && premium && report != null) _Report(app: widget.app, role: widget.role, report: report!, then: _then),
           if (status == 'working' && h != null) ...[const SizedBox(height: 14), _History(past: h, person: p)],
         ]),
@@ -783,7 +853,7 @@ class _History extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final done = _rows(past['done']).where((d) => aiJobs.containsKey(d['job'])).toList();
+    final done = _rows(past['done']).where((d) => aiJobs.containsKey(d['job']) || mailJobs.containsKey(d['job'])).toList();
     final month = monthFigures(past['month'] as Map? ?? const {});
     final since = past['since'] == null ? null : DateTime.parse('${past['since']}').toLocal();
     const quiet = TextStyle(fontSize: 13, color: C.text3);
@@ -810,9 +880,9 @@ class _History extends StatelessWidget {
 
     Widget did(DbRow d, bool last) {
       final at = DateTime.parse('${d['at']}').toLocal(), names = [for (final n in d['names'] as List? ?? const []) '$n'];
-      final more = (d['count'] as num) - names.length, good = cameOf(d);
-      return step(at, _Dot(aiJobs[d['job']]!.pic), last: last, [
-        Text(aiJobs[d['job']]!.done(d['count'] as num), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      final more = (d['count'] as num) - names.length, good = cameOf(d), job = aiJobs[d['job']];
+      return step(at, _Dot(job?.pic ?? 'email'), last: last, [
+        Text(job?.done(d['count'] as num) ?? mailJobs[d['job']]!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         if (names.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text('${names.join(', ')}${more > 0 ? ' and $more more' : ''}', style: const TextStyle(fontSize: 14, height: 1.35, color: C.text2))),
         if (good.isNotEmpty)
           Container(
@@ -821,7 +891,7 @@ class _History extends StatelessWidget {
             decoration: const ShapeDecoration(shape: StadiumBorder(), color: Color(0xFFE5F4EE)),
             child: Text.rich(TextSpan(children: [const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.check_rounded, size: 15, color: Color(0xFF1C6B50)))), TextSpan(text: good)]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1C6B50))),
           ),
-        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, ${aiJobs[d['job']]!.results.isEmpty ? 'approved' : 'called'} by ${d['by']}', style: quiet)),
+        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, ${job == null ? 'done' : job.results.isEmpty ? 'approved' : 'called'} by ${d['by']}', style: quiet)),
       ]);
     }
 

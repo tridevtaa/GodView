@@ -11,6 +11,7 @@ frontend/src/data/*.local.json
 
 # Wrangler local state
 frontend/.wrangler/
+mail/.wrangler/
 
 # Real school data used to seed/migrate; never commit
 supabase/*.local.sql

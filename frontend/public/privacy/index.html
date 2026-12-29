@@ -124,6 +124,14 @@
         us, we keep your email and what you send.
       </p>
 
+      <h3>2.10 Emails a school forwards</h3>
+      <p>
+        On Premium plans, a school can forward emails it chooses to its own Godview address. We keep the sender, the text and the attached
+        documents, so the right people at the school can deal with them. Godview never signs in to the school’s mailbox. Emails with sign-in
+        codes or password links are not kept. The AI services in section 5 sort and summarise these emails, but never emails we recognise as
+        coming from a bank or carrying a bank statement.
+      </p>
+
       <h2>3. Permissions the app asks for</h2>
       <ul>
         <li><b>Notifications:</b> to tell you about new messages, notices and reminders. Optional; you can turn them off at any time.</li>
@@ -159,7 +167,7 @@
           <b>Supabase:</b> database, file storage, sign-in and server functions. School data is stored in India (Mumbai) and encrypted in
           transit and at rest.
         </li>
-        <li><b>Cloudflare:</b> delivers the website and app securely.</li>
+        <li><b>Cloudflare:</b> delivers the website and app securely, and receives the emails a school forwards to its Godview address.</li>
         <li><b>Google Firebase Cloud Messaging and browser push services:</b> deliver notifications to your device.</li>
         <li><b>Microsoft Clarity:</b> heatmaps of how screens are used, with screen content masked inside the staff and parent apps.</li>
         <li>
@@ -168,7 +176,7 @@
         </li>
         <li>
           <b>Groq and Anthropic (Premium features):</b> AI insights and the assistant send your question and the relevant school figures,
-          which can include student names, to write an answer. Both are used with settings that do not keep the data or train on it.
+          which can include student names, to write an answer. They also read the forwarded emails in section 2.10. Both are used with settings that do not keep the data or train on it.
         </li>
         <li><b>Google Cloud Text-to-Speech (Premium features):</b> turns the assistant’s replies into speech. It receives only the reply text.</li>
       </ul>
@@ -204,6 +212,7 @@
         <li>When a school removes a student, applicant, parent or staff member, their details are deleted or kept only as the school’s records require.</li>
         <li>When you delete your account, your sign-in and personal profile are deleted within 30 days.</li>
         <li>Push tokens are deleted when you turn notifications off, sign out, or the device stops accepting notifications.</li>
+        <li>Forwarded emails: junk is deleted after 7 days, the rest one year after the school has dealt with it.</li>
         <li>Call back requests are deleted within 12 months if the school does not become a customer.</li>
         <li>Deleted data leaves our backups as they are replaced, within 30 days.</li>
       </ul>

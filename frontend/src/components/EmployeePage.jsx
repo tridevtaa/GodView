@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CallList, CanvassList, Report } from "./AiWork.jsx";
+import { MailList, MailSetup, OneMail, SortMail } from "./AiMail.jsx";
 import { Sheet, useEscape } from "./AiSheet.jsx";
-import { aiEmployeeJobs, aiHistory, aiReport, hireAi, letGoAi, nameAi, runAiJob } from "../data/api.js";
+import { aiEmployeeJobs, aiHistory, aiReport, hireAi, letGoAi, nameAi, runAiJob, schoolMail } from "../data/api.js";
 import { AI_JOBS, AI_ROLES, AI_WATCH, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip } from "../data/aiEmployee.js";
 import { picUrl } from "../data/icons.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
@@ -346,7 +347,7 @@ function Review({ school, job, onDone, onClose }) {
 }
 
 // Everyone as a card: those who work here, then who there is to hire
-function Cards({ staff, jobs, onOpen }) {
+function Cards({ staff, jobs, mails, onOpen }) {
   return (
     <ul className="ais-grid">
       {staff.map((p) => {
@@ -354,11 +355,13 @@ function Cards({ staff, jobs, onOpen }) {
         const mine = jobs.filter((j) => j.role === p.role);
         const ready = mine.filter((j) => j.kind !== "calls").length;
         const calls = mine.reduce((a, j) => a + (j.kind === "calls" ? j.count : 0), 0);
+        const post = mails.filter((m) => m.role === p.role).length;
+        const waits = ready ? `${ready} to approve` : calls ? `${calls} to call` : post ? `${post} new ${post === 1 ? "email" : "emails"}` : "";
         return (
           <li key={p.role}>
             <button type="button" className="ais-card" onClick={() => onOpen(p.role)}>
               <Portrait role={p.role} card>
-                {p.status === "asked" ? <em className="ais-tag">Waiting for payment</em> : ready + calls > 0 && <em className="ais-tag is-live">{ready ? `${ready} to approve` : `${calls} to call`}</em>}
+                {p.status === "asked" ? <em className="ais-tag">Waiting for payment</em> : waits && <em className="ais-tag is-live">{waits}</em>}
                 <span className="ais-words">
                   <b>{p.status ? p.name : title}</b>
                   <small>{p.status ? title : about}</small>
@@ -417,7 +420,7 @@ function History({ past, person }) {
                         </em>
                       )}
                       <small>
-                        {timeOf(d.at)}, {AI_JOBS[d.job].results ? "called" : "approved"} by {d.by}
+                        {timeOf(d.at)}, {AI_JOBS[d.job].by ?? (AI_JOBS[d.job].results ? "called" : "approved")} by {d.by}
                       </small>
                     </div>
                   </li>
@@ -446,7 +449,7 @@ function History({ past, person }) {
 
 // One of them: their portrait, what they do with what is waiting now, the
 // cost, and below it everything they've done.
-function Person({ school, person, jobs, premium, isOwner, past, report, onJob, onList, onChanged, onManage, onHired, onBack }) {
+function Person({ school, person, jobs, premium, isOwner, past, report, mails, onMail, onJob, onList, onChanged, onManage, onHired, onBack }) {
   const { title, about, does } = AI_ROLES[person.role];
   const ready = (job) => jobs.find((j) => j.job === job);
   const working = person.status === "working" && premium;
@@ -500,17 +503,24 @@ function Person({ school, person, jobs, premium, isOwner, past, report, onJob, o
         {person.status ? (
           <footer>
             <b>{monthly(person.price)}</b>
-            <span>{person.status === "asked" ? "Starts once the payment is confirmed" : !premium ? "Needs the Premium plan" : jobs.some((j) => j.kind !== "calls") ? "Waiting for your approval" : jobs.length ? "Calls to make" : "All caught up"}</span>
+            <span>{person.status === "asked" ? "Starts once the payment is confirmed" : !premium ? "Needs the Premium plan" : jobs.some((j) => j.kind !== "calls") ? "Waiting for your approval" : jobs.length ? "Calls to make" : mails.length ? "Emails to look at" : "All caught up"}</span>
           </footer>
         ) : (
           <Hire school={school} person={person} premium={premium} onDone={onHired} />
         )}
       </section>
+      {working && mails.length > 0 && <MailList mails={mails} onOpen={onMail} />}
       {working && report && <Report school={school} role={person.role} report={report} onChanged={onChanged} />}
       {person.status === "working" && past && <History past={past} person={person} />}
     </div>
   );
 }
+
+// The emails they dealt with, among the rest of what was done
+const withMail = (past, box) => {
+  const done = (box?.done ?? []).filter((m) => m.role === past.role).map((m) => ({ ...m, count: 1, names: [m.title] }));
+  return done.length ? { ...past, done: [...past.done, ...done].sort((a, b) => new Date(b.at) - new Date(a.at)) } : past;
+};
 
 // The AI staff. Owners, admins and the principal; hiring is the owner's. Each
 // opens as their own page, with Back to everyone.
@@ -520,7 +530,8 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
   const [role, setRole] = useState(() => window.history.state?.ai ?? null);
   const [past, setPast] = useState(null); // { role, since, month, done }
   const [report, setReport] = useState(null); // { role, figures, … }
-  const [open, setOpen] = useState(null); // { job } | { list } | { person }
+  const [box, setBox] = useState(null); // the school's email: { admin, address, mails, done }
+  const [open, setOpen] = useState(null); // { job } | { list } | { person } | { mail } | { sort } | { setup }
   const seq = useRef(0);
   const load = useCallback(() => {
     const at = ++seq.current;
@@ -529,7 +540,11 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
       (r) => at === seq.current && setGot(r),
       () => at === seq.current && setFailed(true)
     );
-    // Their page stands without these if they can't be loaded
+    // The page stands without these if they can't be loaded
+    schoolMail(school.id).then(
+      (r) => at === seq.current && setBox(r),
+      () => {}
+    );
     if (role) {
       aiReport(school.id, role).then(
         (r) => at === seq.current && setReport({ role, ...r }),
@@ -566,6 +581,9 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
   const staff = isOwner ? [...here, ...all.filter((p) => !p.status)] : here;
   const jobs = got?.jobs.filter((j) => AI_JOBS[j.job]) ?? [];
   const person = staff.find((p) => p.role === role);
+  const mails = box?.mails ?? [];
+  const sorting = mails.filter((m) => !m.role);
+  const loose = sorting.filter((m) => m.kind !== "junk").length;
   return (
     <>
       {failed && (
@@ -584,8 +602,10 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
           jobs={jobs.filter((j) => j.role === role)}
           premium={got.premium}
           isOwner={isOwner}
-          past={past?.role === role ? past : null}
+          past={past?.role === role ? withMail(past, box) : null}
           report={report?.role === role ? report : null}
+          mails={mails.filter((m) => m.role === role)}
+          onMail={(mail) => setOpen({ mail })}
           onJob={(job) => setOpen({ job })}
           onList={() => setOpen({ list: true })}
           onChanged={load}
@@ -595,7 +615,21 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
         />
       ) : (
         <div className="ais">
-          <h1>AI staff</h1>
+          <header className="ais-head">
+            <h1>AI staff</h1>
+            {box?.admin && here.length > 0 && (
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen({ setup: true })}>
+                <Icon name="mail" size={16} /> School email
+              </button>
+            )}
+          </header>
+          {(loose > 0 || (sorting.length > 0 && box.admin)) && (
+            <button type="button" className="ais-sort" onClick={() => setOpen({ sort: true })}>
+              <img src={picUrl("email")} alt="" width="36" height="36" />
+              <b>{loose ? `${loose} ${loose === 1 ? "email" : "emails"} to sort` : "Only junk to look through"}</b>
+              <Icon name="chevronRight" size={18} />
+            </button>
+          )}
           {!got && !failed && (
             <div className="ais-grid" aria-busy="true">
               {[1, 2, 3, 4].map((n) => (
@@ -604,10 +638,13 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
             </div>
           )}
           {got && !staff.length && <p className="aie-quiet">The school’s owner can hire them here.</p>}
-          {got && staff.length > 0 && <Cards staff={staff} jobs={jobs} onOpen={show} />}
+          {got && staff.length > 0 && <Cards staff={staff} jobs={jobs} mails={mails} onOpen={show} />}
         </div>
       )}
       {open?.job?.kind === "calls" && <CallList school={school} job={open.job} onClose={(changed) => (close(), changed && load())} />}
+      {open?.sort && <SortMail mails={sorting} onOpen={(mail) => setOpen({ mail })} onClose={close} />}
+      {open?.setup && <MailSetup school={school} box={box} onClose={close} onChanged={load} />}
+      {open?.mail && <OneMail school={school} mail={open.mail} admin={box?.admin} staff={here.filter((p) => p.status === "working")} onClose={() => setOpen(open.mail.role ? null : { sort: true })} onDone={() => (setOpen(null), load())} />}
       {open?.list && <CanvassList school={school} onClose={close} onDone={load} />}
       {open?.job && open.job.kind !== "calls" && <Review school={school} job={open.job} onClose={close} onDone={() => (close(), load())} />}
       {open?.person && <Manage school={school} person={open.person} onClose={close} onDone={changed} />}

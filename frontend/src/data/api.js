@@ -1472,6 +1472,16 @@ export const aiReport = async (schoolId, role) => must(await supabase.rpc("ai_re
 // How a call from their list went: good, later, missed or no
 export const callDone = async (schoolId, job, person, result) => must(await supabase.rpc("ai_call_done", { p_school: schoolId, p_job: job, p_person: person, p_result: result }));
 export const addCanvassList = async (schoolId, rows) => must(await supabase.rpc("add_canvass_list", { p_school: schoolId, p_rows: rows }));
+// The school's own email address, what came to it for whom, and one email
+export const schoolMail = async (schoolId) => must(await supabase.rpc("ai_mail", { p_school: schoolId }));
+export const moveMail = async (id, to) => must(await supabase.rpc("ai_mail_move", { p_id: id, p_to: to }));
+export const mailAddress = async (schoolId, what) => must(await supabase.rpc("ai_mail_address", { p_school: schoolId, p_do: what }));
+export async function readMail(id) {
+  const m = must(await supabase.rpc("ai_mail_read", { p_id: id }));
+  if (!m.files.length) return m;
+  const links = must(await supabase.storage.from("school-mail").createSignedUrls(m.files.map((f) => f.path), 60 * 30));
+  return { ...m, files: m.files.map((f, i) => ({ ...f, url: links[i].signedUrl })) };
+}
 export const saveSchoolPaper = async (schoolId, { id, name, until }) =>
   must(await (id ? supabase.from("school_papers").update({ name, until }).eq("id", id) : supabase.from("school_papers").insert({ school_id: schoolId, name, until })));
 export const removeSchoolPaper = async (id) => must(await supabase.from("school_papers").delete().eq("id", id));

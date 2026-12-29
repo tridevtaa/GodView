@@ -1,7 +1,38 @@
 /* The AI staff: everyone as a card, then each one's own page */
-.ais h1 {
+.ais-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin: 4px 0 18px;
+}
+
+.ais h1 {
+  margin: 0;
   font-size: 28px;
+}
+
+.ais-sort {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ais-sort b {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .ais-grid {
@@ -936,8 +967,11 @@
 }
 
 @media (max-width: 760px) {
+  .ais-head {
+    margin-bottom: 14px;
+  }
+
   .ais h1 {
-    margin: 0 0 14px;
     font-size: 24px;
   }
 
@@ -1028,4 +1062,180 @@
   .aie-name .aie-portrait {
     aspect-ratio: 4 / 3;
   }
+}
+
+/* Emails: the list, one of them, and setting the address up */
+.aiw-list .aim-due {
+  display: inline;
+  margin-left: 8px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.aiw-list .aim-due.is-soon {
+  color: #a35b00;
+}
+
+.aim-one {
+  display: grid;
+  gap: 12px;
+}
+
+.aim-one > * {
+  margin: 0;
+}
+
+.aim-from {
+  font-size: 15px;
+}
+
+.aim-from span {
+  display: block;
+  color: var(--text-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.aim-warn {
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: #fdf3e4;
+  color: #8a4d00;
+  font-size: 14px;
+}
+
+.aim-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.aim-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aim-more summary {
+  padding: 10px 0;
+  color: var(--text-2);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.aim-body {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.aim-wait {
+  height: 52px;
+  border-radius: 16px;
+}
+
+.aim-who {
+  display: grid;
+  gap: 18px;
+  margin: 6px 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.aim-who li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.aim-who span {
+  display: grid;
+  gap: 2px;
+}
+
+.aim-who small {
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.aim-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.aim-steps i {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--border);
+}
+
+.aim-steps i.is-on {
+  background: var(--text);
+}
+
+.aim-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 12px 12px 12px 18px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.aim-copy span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.aim-copy .btn {
+  flex: none;
+}
+
+.aim-copy.is-big {
+  font-size: 26px;
+  letter-spacing: 0.04em;
+}
+
+.aim-how {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding-left: 20px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.aim-how a {
+  color: inherit;
+}
+
+.aim-waiting {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 20px;
+}
+
+.aim-waiting i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2fa57f;
+  animation: ai-live 1.8s ease-out infinite;
 }

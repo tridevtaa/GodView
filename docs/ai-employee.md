@@ -30,6 +30,11 @@ The database fetches CBSE's own two pages at 7 am and 3 pm (`cbse_ask`,
 `cbse_read`) and keeps titles, dates and links. If CBSE changes its pages, the
 list stops growing and nothing else breaks: fix `cbse_keep`.
 
+## Email
+
+The Admin head and the Accountant also get what the school forwards from its
+email: docs/school-email.md.
+
 ## Hiring
 
 The owner names the receptionist the first time they open Home, then sees
