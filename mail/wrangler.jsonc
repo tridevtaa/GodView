@@ -6,6 +6,8 @@
   "main": "src/index.js",
   "compatibility_date": "2026-09-15",
   "workers_dev": false,
+  // The catch-all: support@ and any other address with its own rule keep theirs
+  "addresses": ["*@godview.in"],
   "vars": { "MAIL_URL": "https://zvnsbuviuogrnquwkbsa.supabase.co/functions/v1/mail-in" },
   "observability": { "enabled": true }
 }

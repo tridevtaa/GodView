@@ -46,10 +46,11 @@ Who sees them: the Accountant's need Fees, the Admin head's need Students, and
 only owners and admins see the unsorted ones (`may_see_mail`). Finished emails
 are deleted after a year.
 
-## Going live
+## Changing it
 
-1. Rehearse and push `20261231140000_school_mail.sql`.
-2. The same new random `MAIL_SECRET` in Supabase secrets and in the worker
-   (`npx wrangler secret put MAIL_SECRET` in `mail/`).
-3. Deploy `mail-in`, then the worker, then point the catch-all at it.
-4. Send a test to a real address, a wrong one, and `support@`.
+- Function: `npx supabase functions deploy mail-in`.
+- Worker: `cd mail && npx wrangler deploy`. Its `addresses` hold the catch-all.
+- `MAIL_SECRET` is the same in Supabase secrets and in the worker
+  (`npx wrangler secret put MAIL_SECRET` in `mail/`). Change both together.
+- The service role is given no tables by default here: grant what `mail-in`
+  needs in a migration.
