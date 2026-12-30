@@ -81,8 +81,8 @@ self.addEventListener("fetch", (event) => {
       caches.match(req).then(
         (hit) =>
           hit ||
-          fetch(req).then((res) => {
-            if (res.ok && !(res.headers.get("content-type") || "").includes("text/html")) {
+          builtFile(req).then((res) => {
+            if (res.ok && !isPage(res)) {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(req, copy));
             }
@@ -92,6 +92,16 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+const isPage = (res) => (res.headers.get("content-type") || "").includes("text/html");
+
+// Asked for while a release was still going out, a new file is answered with
+// the page, and the browser keeps that under the file's name for a year. So
+// when the page comes back for a file, ask the server again past that copy.
+async function builtFile(req) {
+  const res = await fetch(req);
+  return isPage(res) ? fetch(req.url, { cache: "reload" }) : res;
+}
 
 async function photo(event, req, key) {
   const cache = await caches.open(PHOTOS);
