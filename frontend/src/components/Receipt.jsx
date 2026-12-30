@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { amountInWords, METHODS, rupees } from "../data/money.js";
 import { logoUrl } from "../data/api.js";
+import { leftOnReceipt, n } from "../data/feeDues.js";
+import { today } from "../data/dates.js";
 import { gradeLabel } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
 
@@ -22,6 +24,8 @@ export default function Receipt({ school, person, payment, dues, onClose, idLabe
   const lines = (payment.allocations ?? []).map((a) => ({ ...a, due: dueById.get(a.invoice_id) }));
   const allocated = lines.reduce((s, l) => s + Number(l.amount), 0);
   const credit = Number(payment.amount) - allocated;
+  // Part paid: say what is left, as of today (a reprint shows the balance then)
+  const left = leftOnReceipt(payment, dues);
   const address = [school.address, school.city, school.state, school.pincode].filter(Boolean).join(", ");
 
   // Rendered straight into <body> so printing can drop the rest of the page.
@@ -58,7 +62,7 @@ export default function Receipt({ school, person, payment, dues, onClose, idLabe
             </header>
 
             <div className="receipt-title">
-              <span>Fee receipt</span>
+              <span>Fee receipt{left > 0.009 ? " · Part payment" : ""}</span>
               <span className="receipt-copy print-only">{copy === "school" ? "School copy" : "Parent copy"}</span>
               {payment.status === "cancelled" && <span className="badge badge-danger">Cancelled</span>}
             </div>
@@ -103,7 +107,14 @@ export default function Receipt({ school, person, payment, dues, onClose, idLabe
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.invoice_id}>
-                    <td>{l.due ? `${l.due.head_name ?? "Fee"} · ${l.due.label}` : "Fee"}</td>
+                    <td>
+                      {l.due ? `${l.due.head_name ?? "Fee"} · ${l.due.label}` : "Fee"}
+                      {left > 0.009 && n(l.due?.balance) > 0.009 && (
+                        <small className="receipt-left">
+                          Fee {rupees(n(l.due.amount) - n(l.due.concession))} · {rupees(l.due.balance)} left
+                        </small>
+                      )}
+                    </td>
                     <td>{rupees(l.amount)}</td>
                   </tr>
                 ))}
@@ -119,6 +130,12 @@ export default function Receipt({ school, person, payment, dues, onClose, idLabe
                   <th>Total received</th>
                   <th>{rupees(payment.amount)}</th>
                 </tr>
+                {left > 0.009 && (
+                  <tr>
+                    <th>Still due on {fmt(today())}</th>
+                    <th>{rupees(left)}</th>
+                  </tr>
+                )}
               </tfoot>
             </table>
 

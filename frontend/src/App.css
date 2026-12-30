@@ -2297,6 +2297,12 @@ a:hover {
   font-size: 15px;
 }
 
+/* Under a part-paid fee: its full amount and what is left */
+.receipt-left {
+  display: block;
+  color: var(--text-3);
+}
+
 .receipt-words {
   margin: 12px 0 0;
   font-style: italic;
