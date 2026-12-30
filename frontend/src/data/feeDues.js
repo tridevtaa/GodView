@@ -73,3 +73,11 @@ export function coverage(amount, open, first = null) {
   }
   return { items, credit: Math.max(0, left) };
 }
+
+// What is still owed today on the dues a payment went towards, for its
+// receipt: 0 once they're cleared, or if the payment was cancelled.
+export function leftOnReceipt(payment, dues) {
+  if (payment.status === "cancelled") return 0;
+  const ids = new Set((payment.allocations ?? []).map((a) => a.invoice_id));
+  return dues.filter((d) => ids.has(d.id)).reduce((t, d) => t + Math.max(0, n(d.balance)), 0);
+}

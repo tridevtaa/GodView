@@ -74,3 +74,11 @@ String coversText(num amount, List<Due> open, List<Due> scope, num suggested) {
   final part = amount < suggested && suggested > 0;
   return '${part ? 'Part payment. ' : ''}Covers ${describeDues(items, named: true)}${credit > 0 ? ', and ${rupees(credit)} stays as credit' : ''}';
 }
+
+// What is still owed today on the dues a payment went towards, for its
+// receipt: 0 once they're cleared, or if the payment was cancelled.
+num leftOnReceipt(Payment payment, List<Due> dues) {
+  if (payment.status == 'cancelled') return 0;
+  final ids = {for (final a in (payment.raw['allocations'] as List? ?? const [])) (a as Map)['invoice_id']};
+  return dues.where((d) => ids.contains(d.id) && d.balance > 0).fold<num>(0, (t, d) => t + d.balance);
+}

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/fee_dues.dart';
 import '../data/format.dart';
 import '../data/api.dart';
 import '../data/models.dart';
@@ -108,6 +109,9 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
     final lines = [for (final a in (p.raw['allocations'] as List? ?? const [])) a as Map];
     final allocated = lines.fold<num>(0, (t, a) => t + ((a['amount'] as num?) ?? 0));
     final credit = p.amount - allocated;
+    // Part paid: say what is left, as of today (shared later, it shows the balance then).
+    final left = leftOnReceipt(p, widget.dues);
+    String? leftText(Due? d) => left > 0.009 && d != null && d.balance > 0.009 ? 'Fee ${rupees(d.amount - d.concession)} · ${rupees(d.balance)} left' : null;
     final address = [s['address'], s['city'], s['state'], s['pincode']].where((x) => x != null && '$x'.trim().isNotEmpty).join(', ');
     final contact = [s['phone'], s['email']].where((x) => x != null && '$x'.trim().isNotEmpty).join(' · ');
     const label = TextStyle(color: C.text3, fontSize: 12);
@@ -122,12 +126,18 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
         ],
       ),
     );
-    Widget line(String l, num amount, {bool bold = false}) => Padding(
+    Widget line(String l, num amount, {bool bold = false, String? sub}) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Expanded(
-            child: Text(l, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+                if (sub != null) Text(sub, style: label),
+              ],
+            ),
           ),
           Text(rupees(amount), style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w600)),
         ],
@@ -175,7 +185,7 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'FEE RECEIPT',
+                            left > 0.009 ? 'FEE RECEIPT · PART PAYMENT' : 'FEE RECEIPT',
                             style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 1.2, fontSize: 13, color: C.brand),
                           ),
                         ),
@@ -213,10 +223,12 @@ class _ReceiptScreenState extends State<ReceiptScreen> {
                       line(
                         byId[a['invoice_id']] == null ? 'Fee' : [byId[a['invoice_id']]!.headName, byId[a['invoice_id']]!.label].where((x) => x.isNotEmpty).join(' · '),
                         (a['amount'] as num?) ?? 0,
+                        sub: leftText(byId[a['invoice_id']]),
                       ),
                     if (credit > 0.009) line('Advance (kept as credit)', credit),
                     const Divider(height: 12),
                     line('Total received', p.amount, bold: true),
+                    if (left > 0.009) line('Still due on ${longDate(localDay())}', left, bold: true),
                     const SizedBox(height: 4),
                     Text(
                       amountInWords(p.amount),
