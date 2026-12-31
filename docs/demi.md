@@ -48,3 +48,18 @@ and runs home. It happens once until the person is active again; a click, key
 or scroll ends it. `frontend/src/components/DemiRun.jsx` moves Demi over the
 page; the frames are one picture, `frontend/public/demi/run.webp`, drawn by
 `run.py` beside Demi's other Blender scripts.
+
+## The peek on phones
+
+On phones (the app, and the website up to 760 px) there is no face in the
+header. After 30 seconds on Home without a touch, Demi leans in from the left
+edge, and again every 30 seconds for as long as nobody touches the screen, at a
+random height; one time in three it is only a quick shy look. Any touch, scroll
+or key starts the 30 seconds again. A tap on Demi opens the chat; a touch
+anywhere else sends Demi off. "Ask Demi" is always in More for staff
+and in the account menu for parents.
+
+The rules are in `frontend/src/data/demiPeek.js` and
+`mobile/lib/widgets/demi_peek.dart` (keep the two the same). The frames are one
+picture, `peek.webp`, in both, drawn by `peek.py` and put together by
+`peek-sheet.mjs` beside Demi's other Blender scripts.

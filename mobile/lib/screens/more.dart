@@ -4,6 +4,7 @@ import '../data/app_state.dart';
 import '../theme.dart';
 import 'shell.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_home.dart' show DemiFace;
 import '../widgets/ph.dart';
 import 'academics.dart';
 import 'ai_employee.dart';
@@ -22,7 +23,7 @@ class Place {
   final void Function(BuildContext, AppState) open;
 }
 
-// The AI staff's own row, above the sections
+// Rows of their own, above the sections: the AI staff, and Demi
 const _her = '';
 
 void _push(BuildContext context, AppState app, Widget screen) => Shell.nav(context).push(MaterialPageRoute(builder: (_) => AppScope(state: app, child: screen)));
@@ -31,6 +32,7 @@ void _academics(BuildContext c, AppState a, String view) => _push(c, a, Academic
 
 List<Place> placesFor(AppState app) => [
   if (app.hasEmployee) Place(_her, 'AI staff', 'ai staff employee hire receptionist accountant hr reminders approve', 'teacher', Ph.identificationBadge, (c, a) => openEmployee(c, a)),
+  if (app.hasDemi) Place(_her, 'Ask Demi', 'demi assistant help question chat', 'speech-balloon', Icons.chat_bubble_outline_rounded, (c, a) => Shell.askDemi(c)),
   if (app.seesAttendance) Place('Academics', 'Attendance', 'register present absent mark', 'attendance', Ph.checkSquareOffset, (c, a) => _academics(c, a, 'attendance')),
   if (app.classroom) Place('Academics', 'Homework', 'give classwork', 'books', Ph.books, (c, a) => _academics(c, a, 'homework')),
   if (app.classroom) Place('Academics', 'Syllabus', 'chapters', 'syllabus', Ph.bookOpenText, (c, a) => _academics(c, a, 'syllabus')),
@@ -53,8 +55,8 @@ Future<void> showMore(BuildContext context, AppState app) => showModalBottomShee
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(radiusTile))),
   builder: (sheet) {
     final places = placesFor(app);
-    final her = places.where((p) => p.section == _her).firstOrNull;
-    final sections = {for (final p in places) if (p != her) p.section}.toList();
+    final own = places.where((p) => p.section == _her);
+    final sections = {for (final p in places) if (p.section != _her) p.section}.toList();
     void open(Place p) {
       Navigator.of(sheet).pop();
       p.open(Shell.nav(context).context, app);
@@ -66,7 +68,7 @@ Future<void> showMore(BuildContext context, AppState app) => showModalBottomShee
         Center(
           child: Container(width: 36, height: 4, decoration: BoxDecoration(color: C.border, borderRadius: BorderRadius.circular(2))),
         ),
-        if (her != null) _HerRow(place: her, onTap: () => open(her)),
+        for (final p in own) _OwnRow(place: p, face: p.label == 'Ask Demi' ? const DemiFace(size: 52) : const EmployeeFace(team: true), onTap: () => open(p)),
         for (final (i, s) in sections.indexed)
           Rise(
             delay: Duration(milliseconds: 60 * i),
@@ -81,10 +83,11 @@ Future<void> showMore(BuildContext context, AppState app) => showModalBottomShee
   },
 );
 
-// The AI staff: their faces in turn.
-class _HerRow extends StatelessWidget {
-  const _HerRow({required this.place, required this.onTap});
+// The AI staff (their faces in turn) and Demi.
+class _OwnRow extends StatelessWidget {
+  const _OwnRow({required this.place, required this.face, required this.onTap});
   final Place place;
+  final Widget face;
   final VoidCallback onTap;
 
   @override
@@ -94,7 +97,7 @@ class _HerRow extends StatelessWidget {
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Row(children: [
-        const EmployeeFace(team: true),
+        face,
         const SizedBox(width: 14),
         Expanded(
           child: Text(place.label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),

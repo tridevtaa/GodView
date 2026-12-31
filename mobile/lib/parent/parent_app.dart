@@ -14,6 +14,7 @@ import '../data/widget_sync.dart';
 import '../screens/demi.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/hero_home.dart' show DemiFace;
 import '../widgets/kept_nav.dart';
 import '../widgets/tab_bar.dart';
 import 'parent_api.dart';
@@ -333,6 +334,15 @@ void showParentAccount(BuildContext context, ParentState st) {
             ),
           ),
           const Divider(),
+          if (st.child?.school['plan'] == 'premium')
+            ListTile(
+              leading: const DemiFace(size: 26),
+              title: const Text('Ask Demi'),
+              onTap: () {
+                Navigator.of(sheet).pop();
+                shell?._askDemi();
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.badge_outlined),
             title: const Text('My profile'),

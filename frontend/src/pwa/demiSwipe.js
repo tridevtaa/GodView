@@ -20,7 +20,7 @@ const stillMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").
 
 const TYPING = 'input, textarea, select, [contenteditable="true"]';
 const HOME_SKIP = `${TYPING}, .leaflet-container, .no-swipe, .chat, .menu, .fab`;
-const COVERED = '.modal-backdrop, .modal, [role="dialog"], .menu, .fab.is-open, .hw-board.is-editing';
+export const COVERED = '.modal-backdrop, .modal, [role="dialog"], .menu, .fab.is-open, .hw-board.is-editing';
 
 // Something inside that would scroll this way itself
 function scrollsItself(el, down) {

@@ -30,13 +30,16 @@ class Shell extends StatefulWidget {
 
   static void goTo(BuildContext context, String tab, [String? view]) => context.findAncestorStateOfType<_ShellState>()?.go(tab, view);
 
-  // Where to open a page so the bars stay: the tabs' own navigator.
   // What a pull past Home's left edge opens (Demi, at Premium schools).
   static void setLeftEdge(BuildContext context, VoidCallback? f) {
     final shell = context.findAncestorStateOfType<_ShellState>();
     if (shell != null) shell.leftEdge = f;
   }
 
+  // The same, from a tap (More, Search).
+  static void askDemi(BuildContext context) => context.findAncestorStateOfType<_ShellState>()?.leftEdge?.call();
+
+  // Where to open a page so the bars stay: the tabs' own navigator.
   static NavigatorState nav(BuildContext context) {
     final shell = context is StatefulElement && context.state is _ShellState ? context.state as _ShellState : context.findAncestorStateOfType<_ShellState>();
     return shell?._nav.currentState ?? Navigator.of(context);

@@ -39,6 +39,7 @@ import 'package:godview/screens/student_form.dart';
 import 'package:godview/screens/student_profile.dart';
 import 'package:godview/data/home_facts.dart';
 import 'package:godview/widgets/common.dart';
+import 'package:godview/widgets/demi_peek.dart';
 import 'package:godview/theme.dart';
 import 'package:godview/widgets/home_extras.dart';
 import 'package:godview/widgets/home_more.dart';
@@ -134,6 +135,7 @@ Future<void> openVia(WidgetTester t, String screen) async {
 
 void main() {
   setUpAll(() async {
+    demiQuiet = const Duration(hours: 9); // no surprises in the pictures
     await loadFonts();
     await initializeDateFormatting('en_IN');
     SharedPreferences.setMockInitialValues({'godview.collectors': ['Ramesh', 'Sunita']});
@@ -452,17 +454,42 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('Demi: a teacher sends no figures, only Premium has the face', skip: !preview, (t) async {
+  testWidgets('Demi: looks in on Home, a tap opens the chat', skip: !preview, (t) async {
+    demiQuiet = const Duration(seconds: 20);
+    demiPeek = () => const Peek(x: -5, last: 67, stay: 60000, at: 0.4);
+    addTearDown(() => demiQuiet = const Duration(hours: 9));
+    await shot(t, AppScope(state: sample('owner', plan: 'premium'), child: const Shell()), 'demi-home');
+    await t.pump(const Duration(seconds: 20));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await t.pump();
+    await t.pump();
+    for (final (n, ms) in [(1, 150), (2, 250), (3, 1100)]) {
+      await t.pump(Duration(milliseconds: ms));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-peek$n.png'));
+    }
+    await t.tap(find.bySemanticsLabel('Ask Demi'));
+    await t.pumpAndSettle();
+    expect(find.byType(DemiScreen), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Demi: a teacher sends no figures, only Premium has Demi', skip: !preview, (t) async {
     Map<String, Object?>? sent;
     askDemi = (b) async {
       sent = b;
       return {'say': 'Two are away in Grade 4 A today, Kabir and Myra. Everyone else is in!', 'mood': 'neutral', 'action': {'type': 'none', 'target': ''}};
     };
     await shot(t, AppScope(state: sample('teacher'), child: const Shell()), 'demi-pre');
-    expect(find.byTooltip('Ask Demi'), findsNothing);
+    showMore(t.element(find.byType(HomeScreen)), sample('teacher'));
+    await t.pumpAndSettle();
+    expect(find.text('Ask Demi'), findsNothing);
     await t.pumpWidget(const SizedBox());
     await shot(t, AppScope(state: sample('teacher', plan: 'premium'), child: const Shell()), 'demi-pre');
-    await t.tap(find.byTooltip('Ask Demi'));
+    showMore(t.element(find.byType(HomeScreen)), sample('teacher', plan: 'premium'));
+    await t.pumpAndSettle();
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-more.png'));
+    await t.tap(find.text('Ask Demi'));
     await t.pumpAndSettle();
     await t.tap(find.text('Who’s absent today?'));
     await t.pump(const Duration(milliseconds: 400));
@@ -810,7 +837,11 @@ void main() {
       return {'say': 'There’s Maths for today: page 24, questions 1 to 10.', 'mood': 'neutral', 'action': {'type': 'go', 'target': 'homework'}, 'student_id': 'st9'};
     };
     await shot(t, parentApp(), 'demi-parent-home');
-    await t.tap(find.byTooltip('Ask Demi'));
+    await t.tap(find.byTooltip('Account'));
+    await t.pumpAndSettle();
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-parent-account.png'));
+    await t.tap(find.text('Ask Demi'));
     await t.pumpAndSettle();
     await pictures(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/demi-parent.png'));
