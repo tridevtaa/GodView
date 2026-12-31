@@ -440,6 +440,13 @@ a:hover {
   min-width: 0;
 }
 
+/* As wide as the AI staff's picture above it */
+.more-her > .more-demi {
+  flex: none;
+  width: 52px;
+  height: 52px;
+}
+
 .more-her b {
   font-size: 16px;
 }
@@ -469,6 +476,23 @@ a:hover {
 
 .ask-btn:hover {
   transform: scale(1.06);
+}
+
+/* Demi looking in from the left edge of a phone (DemiPeek.jsx): over the page,
+   under the bars and anything that opens */
+.demi-peek {
+  position: fixed;
+  left: 0;
+  z-index: 18;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  outline: none;
+  visibility: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
 }
 
 /* Demi out on a run along the cards (DemiRun.jsx) */

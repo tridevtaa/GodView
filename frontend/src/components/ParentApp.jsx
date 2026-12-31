@@ -64,6 +64,8 @@ import { followSchoolAccent } from "../data/accent.js";
 import { localDay, today } from "../data/dates.js";
 import { UpiPay } from "./UpiPay.jsx";
 import DemiFace from "./DemiFace.jsx";
+import DemiPeek from "./DemiPeek.jsx";
+import { useWide } from "./HomeTrend.jsx";
 import { primeVoice } from "./voicePlayer.js";
 import { demiAsks } from "../data/demiAsks.js";
 
@@ -121,6 +123,11 @@ export default function ParentApp({ phone }) {
   const [pwOpen, setPwOpen] = useState(false);
   // Demi, over the page (Premium schools): about this parent's own children.
   const [asking, setAsking] = useState(false);
+  const wide = useWide();
+  const askDemi = () => {
+    primeVoice(); // this tap lets phones play the hello
+    setAsking(true);
+  };
   const closeDemi = useBackToClose(asking, useCallback(() => setAsking(false), []));
   // First sign-in (on the school's one-time login code): choose a
   // password before anything else. null while checking.
@@ -197,6 +204,7 @@ export default function ParentApp({ phone }) {
   }, [target, children]);
 
   const child = children?.find((c) => c.id === childId);
+  const hasDemi = child?.school?.plan === "premium";
   // The browser tab shows the chosen child's school (logo and name).
   useSchoolBranding(child?.school);
   useEffect(() => followSchoolAccent(child?.school?.theme_color), [child?.school?.theme_color]);
@@ -265,25 +273,18 @@ export default function ParentApp({ phone }) {
             )}
           </span>
           <span className="topbar-right">
-            {child?.school?.plan === "premium" && (
-              <button
-                type="button"
-                className="ask-btn"
-                aria-label="Ask Demi"
-                title="Ask Demi"
-                onClick={() => {
-                  primeVoice(); // this tap lets phones play the hello
-                  setAsking(true);
-                }}
-              >
+            {wide && hasDemi && (
+              <button type="button" className="ask-btn" aria-label="Ask Demi" title="Ask Demi" onClick={askDemi}>
                 <DemiFace />
               </button>
             )}
-            <ParentMenu onPreferences={() => setTab("preferences")} phone={phone} onPassword={() => setPwOpen(true)} onProfile={() => setTab("profile")} />
+            <ParentMenu onAsk={!wide && hasDemi ? askDemi : null} onPreferences={() => setTab("preferences")} phone={phone} onPassword={() => setPwOpen(true)} onProfile={() => setTab("profile")} />
           </span>
         </div>
       </header>
 
+      {/* Phones: no face in the header, Demi looks in on Home instead */}
+      {!wide && hasDemi && tab === "home" && !asking && <DemiPeek onAsk={askDemi} />}
       {asking && child && (
         <Suspense fallback={null}>
           <Demi
@@ -882,7 +883,7 @@ function ChildAttendance({ child }) {
 }
 
 // Top right: the parent's number, Change password and Log out, in one menu.
-function ParentMenu({ onPreferences, phone, onPassword, onProfile }) {
+function ParentMenu({ onAsk, onPreferences, phone, onPassword, onProfile }) {
   const [open, setOpen] = useState(false);
   const ref = useDismiss(open, useCallback(() => setOpen(false), []));
   return (
@@ -906,6 +907,11 @@ function ParentMenu({ onPreferences, phone, onPassword, onProfile }) {
               My profile <Icon name="chevronRight" size={12} />
             </span>
           </button>
+          {onAsk && (
+            <button role="menuitem" className="menu-item" onClick={() => (setOpen(false), onAsk())}>
+              <Icon name="message" /> Ask Demi
+            </button>
+          )}
           <button
             role="menuitem"
             className="menu-item"

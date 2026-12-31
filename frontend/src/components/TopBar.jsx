@@ -42,7 +42,8 @@ const useMedia = (query) => {
 // float above the bar.
 // onSettings: School settings (owners and admins), from the account menu.
 // session: the session picker, shown beside the logo.
-// onAsk: opens Demi (Premium), a small face beside the account.
+// onAsk: opens Demi (Premium): a small face beside the account, or on phones a
+// row in More (there Demi also looks in on Home, DemiPeek.jsx).
 export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, subNav = true, onSettings, onProfile, session, search, onAsk }) {
   const [more, setMore] = useState(false);
   const wide = useMedia("(min-width: 761px)");
@@ -170,7 +171,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
             )}
             {/* Messages sit with search */}
             {wide && sections.some(([v]) => v === "requests") && inboxIcon(sections.find(([v]) => v === "requests"))}
-            {onAsk && (
+            {wide && onAsk && (
               <button type="button" className="ask-btn" onClick={onAsk} aria-label="Ask Demi" title="Ask Demi">
                 <DemiFace />
               </button>
@@ -219,6 +220,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
             setMore(false);
             onMode(key);
           }}
+          onAsk={onAsk && (() => (setMore(false), onAsk()))}
           onClose={() => setMore(false)}
         />
       )}
@@ -301,7 +303,7 @@ const MORE_TONE = {
   structure: "amber",
 };
 
-function MoreSheet({ screens, onPick, onClose }) {
+function MoreSheet({ screens, onPick, onAsk, onClose }) {
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
     document.addEventListener("keydown", onKey);
@@ -318,6 +320,17 @@ function MoreSheet({ screens, onPick, onClose }) {
             <TeamFace />
             <span>
               <b>{her.label}</b>
+            </span>
+            <Icon name="chevronRight" size={18} />
+          </button>
+        )}
+        {onAsk && (
+          <button type="button" className="more-her" onClick={onAsk}>
+            <span className="more-demi">
+              <DemiFace />
+            </span>
+            <span>
+              <b>Ask Demi</b>
             </span>
             <Icon name="chevronRight" size={18} />
           </button>

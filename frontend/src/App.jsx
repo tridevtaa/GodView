@@ -33,6 +33,7 @@ import { useSwipeTabs } from "./pwa/swipeTabs.js";
 import { usePageHistory } from "./pwa/pageHistory.js";
 import { usePullRefresh } from "./pwa/pullRefresh.js";
 import { useDemiSwipe } from "./pwa/demiSwipe.js";
+import DemiPeek from "./components/DemiPeek.jsx";
 import { demiAsks } from "./data/demiAsks.js";
 import { PermsContext, useMyPermissions } from "./data/permissions.js";
 import { SCREEN_AT, SECTION_OF, listScreens } from "./data/screens.js";
@@ -1547,6 +1548,7 @@ export default function App() {
 
       {/* Phones: the + at the right end of the search row (not on a student's
           page, where it would sit on the page's own tabs). */}
+      {canAsk && !wideScreen && mode === "home" && !studentPage && !asking && !askPeek && <DemiPeek onAsk={openAsk} />}
       {!studentPage && <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />}
 
       <Suspense fallback={null}>
