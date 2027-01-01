@@ -272,20 +272,19 @@ class _SchoolPaperState extends State<SchoolPaper> {
   }
 }
 
-// Their report: a few figures, and what goes with them (positive leads for
-// Sales; school papers and CBSE's circulars for the Admin head).
-class _Report extends StatefulWidget {
-  const _Report({required this.app, required this.role, required this.report, required this.then});
+// The lists that go with what they tell: positive leads for Sales; school
+// papers and CBSE's circulars for the Admin head.
+class _Lists extends StatefulWidget {
+  const _Lists({required this.app, required this.report, required this.then});
   final AppState app;
-  final String role;
   final DbRow report;
   final Future<void> Function(Widget sheet) then;
 
   @override
-  State<_Report> createState() => _ReportState();
+  State<_Lists> createState() => _ListsState();
 }
 
-class _ReportState extends State<_Report> {
+class _ListsState extends State<_Lists> {
   bool all = false;
 
   Widget _part(String title, List<Widget> children, {Widget? action}) => Padding(
@@ -306,32 +305,9 @@ class _ReportState extends State<_Report> {
     for (final (i, r) in rows.indexed) ...[if (i > 0) const Divider(height: 1, color: C.border), r],
   ];
 
-  Widget _figure(DbRow f) {
-    final n = f['n'] as num, of = f['of'] as num?, over = f['k'] == 'riders' && of != null && n > of;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text(aiReportWords[f['k']]!.$1, style: const TextStyle(fontSize: 14, color: C.text2))),
-          const SizedBox(width: 12),
-          Text(figureText(f), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        ]),
-        if (of != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 7),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(9),
-              child: LinearProgressIndicator(value: math.min(1, n / of), minHeight: 8, color: over ? C.danger : const Color(0xFF3D7FD6), backgroundColor: const Color(0xFFF3F4F6)),
-            ),
-          ),
-      ]),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = widget.report, today = localDay();
-    final figures = [for (final f in _rows(r['figures'])) if (f['n'] != null && f['of'] != 0 && aiReportWords.containsKey(f['k'])) f];
     final leads = _rows(r['leads']), papers = _rows(r['papers']), news = _rows(r['circulars']);
     Widget paper(DbRow p) {
       final days = DateTime.parse('${p['until']}').difference(DateTime.parse(today)).inDays;
@@ -342,20 +318,14 @@ class _ReportState extends State<_Report> {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (figures.isNotEmpty || leads.isNotEmpty)
-        _part(widget.role == 'sales' ? 'Admissions funnel' : 'Report', [
-          for (final f in figures) _figure(f),
-          if (leads.isNotEmpty) ...[
-            const Padding(padding: EdgeInsets.only(top: 16), child: Text('Positive leads', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-            ..._lines([
-              for (final l in leads)
-                _line(Row(children: [
-                  Expanded(child: _Two('${l['name']}', [if (l['sub'] != null) '${l['sub']}', _date(l['on'])].join(' · '))),
-                  if (l['phone'] != null) _Call('${l['phone']}', '${l['name']}'),
-                ])),
-            ]),
-          ],
-        ]),
+      if (leads.isNotEmpty)
+        _part('Positive leads', _lines([
+          for (final l in leads)
+            _line(Row(children: [
+              Expanded(child: _Two('${l['name']}', [if (l['sub'] != null) '${l['sub']}', _date(l['on'])].join(' · '))),
+              if (l['phone'] != null) _Call('${l['phone']}', '${l['name']}'),
+            ])),
+        ])),
       if (r['papers'] != null)
         _part(
           'School papers',

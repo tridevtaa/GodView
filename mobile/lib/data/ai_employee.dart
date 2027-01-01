@@ -24,10 +24,10 @@ class AiRole {
 
 const aiRoles = <String, AiRole>{
   'receptionist': AiRole('Receptionist', 'Looks after parents and visitors', {'absent': 'Asks why a child is away', 'away': 'Lists who to call after 3 days away', 'replies': 'Chases replies parents wait for', 'visitors': 'Signs out forgotten visitors', 'birthdays': 'Wishes children on their birthday', 'report': 'Reports how fast parents get an answer'}),
-  'accountant': AiRole('Accountant', 'Gets fees paid on time', {'fees': 'Reminds about overdue fees', 'owed': 'Lists who to call about old dues', 'due': 'Says when fees are due soon', 'mail': 'Collects statements and bills from email', 'report': 'Reports what came in and what is due'}),
-  'hr': AiRole('HR manager', 'Looks after your staff', {'checkin': 'Notices who hasn’t checked in', 'details': 'Finds gaps in staff records', 'wishes': 'Wishes staff on their birthday', 'report': 'Reports who comes on time'}),
+  'accountant': AiRole('Accountant', 'Gets fees paid on time', {'upi': 'Checks UPI payments parents report', 'fees': 'Reminds about overdue fees', 'owed': 'Lists who to call about old dues', 'due': 'Says when fees are due soon', 'mail': 'Collects statements and bills from email', 'report': 'Reports what came in and what is due'}),
+  'hr': AiRole('HR manager', 'Looks after your staff', {'cover': 'Finds cover when a teacher is away', 'checkin': 'Notices who hasn’t checked in', 'details': 'Finds gaps in staff records', 'wishes': 'Wishes staff on their birthday', 'report': 'Reports who comes on time'}),
   'admissions': AiRole('Admissions officer', 'Turns enquiries into admissions', {'enquiries': 'Follows up enquiries on WhatsApp', 'tests': 'Reminds families before a test', 'forms': 'Asks for missing admission papers', 'welcome': 'Welcomes new families', 'report': 'Reports seats filled and left'}),
-  'academic': AiRole('Academics head', 'Keeps exams and classwork on track', {'exams': 'Reminds families before exams', 'low': 'Warns families below 75% attendance', 'marks': 'Chases marks not entered', 'attendance': 'Chases unmarked attendance', 'homework': 'Chases missing homework', 'report': 'Reports attendance and homework'}),
+  'academic': AiRole('Academics head', 'Keeps exams and classwork on track', {'exams': 'Reminds families before exams', 'low': 'Warns families below 75% attendance', 'fell': 'Spots children whose marks fell', 'marks': 'Chases marks not entered', 'attendance': 'Chases unmarked attendance', 'homework': 'Chases missing homework', 'report': 'Reports attendance and homework'}),
   'transport': AiRole('Transport head', 'Keeps buses and stops in order', {'papers': 'Warns before bus papers run out', 'stops': 'Finds bus children with no stop', 'report': 'Reports how full the buses are'}),
   'sales': AiRole('Sales & canvassing', 'Brings in new families', {'calls': 'Lists new parents to call', 'canvass': 'Follows up your canvassing list', 'winback': 'Wins back enquiries that went quiet', 'referrals': 'Asks happy parents to recommend you', 'funnel': 'Builds your admissions funnel', 'leads': 'Reports new positive leads'}),
   'office': AiRole('Admin head', 'Keeps the paperwork in order', {'docs': 'Finds missing student documents', 'renew': 'Warns before school papers run out', 'cbse': 'Checks CBSE for new circulars', 'mail': 'Reads notices in the school’s email', 'report': 'Reports what is still missing'}, 'certificate'),
@@ -38,40 +38,6 @@ const aiWatch = <String, String>{'report': 'results', 'funnel': 'results', 'lead
 
 // What Gmail is asked to forward to begin with; braces mean "any of these"
 const mailSearch = '{from:gov.in from:nic.in subject:statement}';
-
-// The report's figures (ai_report): words, and how the figure reads
-const aiReportWords = <String, (String, String)>{
-  'answered': ('Parents answered within a day', 'share'),
-  'visitors': ('Visitors this month', ''),
-  'collected': ('Collected this month', 'money'),
-  'overdue': ('Overdue now', 'money'),
-  'clear': ('Families with nothing overdue', 'share'),
-  'ontime': ('Check-ins on time this month', 'share'),
-  'records': ('Staff records complete', ''),
-  'asked': ('Enquiries this month', ''),
-  'joined': ('Admitted this month', ''),
-  'seats': ('Seats filled', ''),
-  'present': ('Attendance this month', 'share'),
-  'homework': ('Classes with homework this week', ''),
-  'riders': ('Bus seats taken', ''),
-  'stops': ('Bus children with a stop', ''),
-  'buses': ('Buses with papers in order', ''),
-  'families': ('Families', 'plain'),
-  'keen': ('Interested', 'plain'),
-  'registered': ('Registered', 'plain'),
-  'admitted': ('Admitted', 'plain'),
-  'documents': ('Students with documents complete', 'share'),
-  'papers': ('School papers in order', ''),
-};
-String figureText(Map f) {
-  final x = f['n'] as num, of = f['of'] as num?;
-  return switch (aiReportWords[f['k']]!.$2) {
-    'money' => '₹${_n.format(x)}',
-    'share' => '${(100 * x / of!).floor()}%',
-    '' when of != null => '${_n.format(x)} of ${_n.format(of)}',
-    _ => _n.format(x),
-  };
-}
 
 class AiJob {
   const AiJob(this.title, this.pic, this.line, this.done, [this.body]) : say = null, results = const {};
@@ -95,6 +61,10 @@ final aiJobs = <String, AiJob>{
   'canvass': AiJob.calls('Your canvassing list', 'memo', _line('family to call today', 'families to call today'), (c) => 'Called ${_families(c)} from your list', (school) => 'Hello, this is $school. Admissions are open for the new session. Are you looking for a school for your child?', _went),
   'owed': AiJob.calls('Old dues to call about', 'telephone', (j) => '${_families(j['count'] as num)} to call · ₹${_n.format(j['rupees'] ?? 0)}', (c) => 'Called ${_families(c)} about old dues', (school) => 'Hello, this is $school. Some school fees have been due for over two months. When would it suit you to pay?', const {'good': 'Will pay', 'later': 'Later', 'missed': 'No answer'}),
   'away': AiJob.calls('Away for 3 days', 'telephone', _line('family to call today', 'families to call today'), (c) => 'Called ${_families(c)} about a long absence', (school) => 'Hello, this is $school. Your child has been away for three days. Is everything all right?', const {'good': 'Spoke to them', 'later': 'Later', 'missed': 'No answer'}),
+  // Each one decided on its own (screens/ai_check.dart)
+  'upi': AiJob('UPI payments to check', 'rupee', (j) => '${_some(j['count'] as num, 'payment', 'payments')} · ₹${_n.format(j['rupees'] ?? 0)}', (c) => 'Checked ${_some(c, 'UPI payment', 'UPI payments')}'),
+  'cover': AiJob('Lessons without a teacher', 'teacher', _line('lesson today needs someone', 'lessons today need someone'), (c) => 'Found cover for ${_some(c, 'lesson', 'lessons')}'),
+  'fell': AiJob('Marks that fell', 'results', _line('child is down 10 points', 'children are down 10 points'), (c) => 'Wrote to ${_families(c)} about marks', (school) => 'Dear parent, your child’s marks came down in the last exam. You can see them under Results in the app. Please talk to them about it, and write to us here if something is making school hard. We will help them catch up.${_thanks(school)}'),
   'low': AiJob('Attendance below 75%', 'attendance', _line('child is below 75%', 'children are below 75%'), (c) => 'Attendance warning to ${_families(c)}', (school) => 'Dear parent, your child’s attendance over the last two months is below 75%, which the board asks for in the exam classes. Please help them come every day, and tell us here if something is stopping them.${_thanks(school)}'),
   'details': AiJob('Gaps in staff records', 'id-card', _line('staff member to remind', 'staff to remind'), (c) => 'Asked ${_n.format(c)} staff for their details'),
   'tests': AiJob('Tests coming up', 'pencil', _line('child has a test in the next 2 days', 'children have a test in the next 2 days'), (c) => 'Test reminder to ${_families(c)}', (school) => 'Hello, this is $school. A reminder that your child’s admission test is in the next two days. Please come 15 minutes early.'),
@@ -134,6 +104,7 @@ String cameOf(DbRow d) {
     'away' => '${_n.format(good)} spoken to',
     'enquiries' || 'winback' || 'forms' || 'tests' => '${_n.format(good)} registered since',
     'checkin' => '${_n.format(good)} checked in after',
+    'upi' => '${_n.format(good)} confirmed',
     _ => '${_n.format(good)} replied',
   };
 }
@@ -184,8 +155,16 @@ Future<void> Function(String schoolId, String job, List<String> ids, String? bod
   if (r['batch'] != null) unawaited(db.functions.invoke('push-message', body: {'batch': r['batch']}).then((_) {}, onError: (_) {}));
 };
 
-// Their figures, and the lists that go with them
-Future<DbRow> Function(String schoolId, String role) aiReport = (schoolId, role) async => DbRow.from(await db.rpc('ai_report', params: {'p_school': schoolId, 'p_role': role}) as Map);
+// What each of them has to tell: figures, drawings and lists (role: only theirs)
+Future<List<DbRow>> Function(String schoolId, [String? role]) aiBrief = (schoolId, [role]) async => List<DbRow>.from(await db.rpc('ai_brief', params: {'p_school': schoolId, 'p_role': role}) as List);
+
+// UPI payments to check, with what is odd about each
+Future<List<DbRow>> Function(String schoolId) aiUpi = (schoolId) async => List<DbRow>.from(await db.rpc('ai_upi', params: {'p_school': schoolId}) as List);
+
+// Today's lessons without their teacher and who is free; who is away; who takes them
+Future<DbRow> Function(String schoolId) aiCover = (schoolId) async => DbRow.from(await db.rpc('ai_cover', params: {'p_school': schoolId}) as Map);
+Future<void> Function(String schoolId, String email, bool away) setAway = (schoolId, email, away) async => await db.rpc('ai_away_set', params: {'p_school': schoolId, 'p_email': email, 'p_away': away});
+Future<void> Function(String schoolId, List<Map<String, dynamic>> covers) setCover = (schoolId, covers) async => await db.rpc('ai_cover_set', params: {'p_school': schoolId, 'p_covers': covers});
 
 // How a call from their list went: good, later, missed or no
 Future<void> Function(String schoolId, String job, String person, String result) callDone = (schoolId, job, person, result) async =>

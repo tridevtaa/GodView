@@ -29,6 +29,7 @@ export const AI_ROLES = {
     title: "Accountant",
     about: "Gets fees paid on time",
     does: {
+      upi: "Checks UPI payments parents report",
       fees: "Reminds about overdue fees",
       owed: "Lists who to call about old dues",
       due: "Says when fees are due soon",
@@ -40,6 +41,7 @@ export const AI_ROLES = {
     title: "HR manager",
     about: "Looks after your staff",
     does: {
+      cover: "Finds cover when a teacher is away",
       checkin: "Notices who hasn’t checked in",
       details: "Finds gaps in staff records",
       wishes: "Wishes staff on their birthday",
@@ -63,6 +65,7 @@ export const AI_ROLES = {
     does: {
       exams: "Reminds families before exams",
       low: "Warns families below 75% attendance",
+      fell: "Spots children whose marks fell",
       marks: "Chases marks not entered",
       attendance: "Chases unmarked attendance",
       homework: "Chases missing homework",
@@ -118,35 +121,6 @@ export const AI_WATCH = {
 // What Gmail is asked to forward to begin with; braces mean "any of these"
 export const MAIL_SEARCH = "{from:gov.in from:nic.in subject:statement}";
 
-// The report's figures (ai_report). share: as a percentage of all
-export const AI_REPORT = {
-  answered: { label: "Parents answered within a day", share: true },
-  visitors: { label: "Visitors this month" },
-  collected: { label: "Collected this month", money: true },
-  overdue: { label: "Overdue now", money: true },
-  clear: { label: "Families with nothing overdue", share: true },
-  ontime: { label: "Check-ins on time this month", share: true },
-  records: { label: "Staff records complete" },
-  asked: { label: "Enquiries this month" },
-  joined: { label: "Admitted this month" },
-  seats: { label: "Seats filled" },
-  present: { label: "Attendance this month", share: true },
-  homework: { label: "Classes with homework this week" },
-  riders: { label: "Bus seats taken" },
-  stops: { label: "Bus children with a stop" },
-  buses: { label: "Buses with papers in order" },
-  families: { label: "Families", plain: true },
-  keen: { label: "Interested", plain: true },
-  registered: { label: "Registered", plain: true },
-  admitted: { label: "Admitted", plain: true },
-  documents: { label: "Students with documents complete", share: true },
-  papers: { label: "School papers in order" },
-};
-export const figureText = ({ k, n: x, of }) => {
-  const { money, share, plain } = AI_REPORT[k];
-  return money ? `₹${n(x)}` : share ? `${Math.floor((100 * x) / of)}%` : plain || of == null ? n(x) : `${n(x)} of ${n(of)}`;
-};
-
 export const CALL_RESULTS = { good: "Interested", later: "Later", missed: "No answer", no: "Said no" };
 const ALL = ["good", "later", "missed", "no"];
 
@@ -187,6 +161,27 @@ export const AI_JOBS = {
     say: (school) => `Hello, this is ${school}. Your child has been away for three days. Is everything all right?`,
     results: ALL.slice(0, 3),
     good: "Spoke to them",
+  },
+  // Each one decided on its own (AiCheck.jsx)
+  upi: {
+    title: "UPI payments to check",
+    pic: "rupee",
+    line: (j) => `${some(j.count, "payment", "payments")} · ₹${n(j.rupees)}`,
+    done: (c) => `Checked ${some(c, "UPI payment", "UPI payments")}`,
+    by: "decided",
+  },
+  cover: {
+    title: "Lessons without a teacher",
+    pic: "teacher",
+    line: s("lesson today needs someone", "lessons today need someone"),
+    done: (c) => `Found cover for ${some(c, "lesson", "lessons")}`,
+  },
+  fell: {
+    title: "Marks that fell",
+    pic: "results",
+    line: s("child is down 10 points", "children are down 10 points"),
+    done: (c) => `Wrote to ${families(c)} about marks`,
+    body: (school) => `Dear parent, your child’s marks came down in the last exam. You can see them under Results in the app. Please talk to them about it, and write to us here if something is making school hard. We will help them catch up.${thanks(school)}`,
   },
   low: {
     title: "Attendance below 75%",
@@ -360,6 +355,8 @@ export const cameOf = ({ job, good, rupees }) =>
     ? `${n(good)} ${{ owed: "will pay", away: "spoken to" }[job] ?? "interested"}`
     : ["fees", "due"].includes(job)
       ? `${n(good)} paid since, ₹${n(rupees)}`
+      : job === "upi"
+        ? `${n(good)} confirmed`
       : ["enquiries", "winback", "forms", "tests"].includes(job)
         ? `${n(good)} registered since`
         : job === "checkin"

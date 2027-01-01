@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CallList, CanvassList, Report } from "./AiWork.jsx";
+import { CallList, CanvassList, Lists } from "./AiWork.jsx";
+import { Cover, UpiCheck } from "./AiCheck.jsx";
+import AiStory, { Say, faceOf } from "./AiStory.jsx";
+import Scene from "./AiScenes.jsx";
 import { MailList, MailSetup, OneMail, SortMail } from "./AiMail.jsx";
 import { Sheet, useEscape } from "./AiSheet.jsx";
-import { aiEmployeeJobs, aiHistory, aiReport, hireAi, letGoAi, nameAi, runAiJob, schoolMail } from "../data/api.js";
+import { aiBrief, aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob, schoolMail } from "../data/api.js";
 import { AI_JOBS, AI_ROLES, AI_WATCH, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip } from "../data/aiEmployee.js";
+import { played, setPlayed, slidesOf } from "../data/aiStory.js";
 import { picUrl } from "../data/icons.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
 import EmployeeFace from "./EmployeeFace.jsx";
@@ -156,12 +160,14 @@ function HerClips({ hello }) {
   );
 }
 
+const StoryFilm = ({ role }) => <Portrait role={role} hello />;
+
 // The small round one
 function Face({ role }) {
   if (role === "receptionist") return <EmployeeFace />;
   return (
     <span className="aie-face">
-      <img src={AI_ROLES[role].pic ? picUrl(AI_ROLES[role].pic) : `/staff/${role}-face.jpg`} alt="" decoding="async" />
+      <img src={faceOf(role)} alt="" decoding="async" />
     </span>
   );
 }
@@ -377,6 +383,29 @@ function Cards({ staff, jobs, mails, onOpen }) {
   );
 }
 
+const Play = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+    <path d="M5 3.2v11.6a1 1 0 0 0 1.5.9l9-5.8a1 1 0 0 0 0-1.7l-9-5.9A1 1 0 0 0 5 3.2Z" fill="currentColor" />
+  </svg>
+);
+
+// Everyone's day in one go, a slide from each
+function Brief({ people, seen, onPlay }) {
+  return (
+    <button type="button" className={`ais-brief${seen ? "" : " is-new"}`} onClick={onPlay}>
+      <span className="ais-faces">
+        {people.slice(0, 5).map(({ person }) => (
+          <img key={person.role} src={faceOf(person.role)} alt="" width="46" height="46" />
+        ))}
+      </span>
+      <b>Today’s brief</b>
+      <i>
+        <Play />
+      </i>
+    </button>
+  );
+}
+
 // What was done, newest first, with what came of it
 function History({ past, person }) {
   const days = [];
@@ -449,7 +478,7 @@ function History({ past, person }) {
 
 // One of them: their portrait, what they do with what is waiting now, the
 // cost, and below it everything they've done.
-function Person({ school, person, jobs, premium, isOwner, past, report, mails, onMail, onJob, onList, onChanged, onManage, onHired, onBack }) {
+function Person({ school, person, jobs, premium, isOwner, past, report, slides, mails, onPlay, onMail, onJob, onList, onAway, onChanged, onManage, onHired, onBack }) {
   const { title, about, does } = AI_ROLES[person.role];
   const ready = (job) => jobs.find((j) => j.job === job);
   const working = person.status === "working" && premium;
@@ -469,6 +498,11 @@ function Person({ school, person, jobs, premium, isOwner, past, report, mails, o
           <h1>{person.status ? person.name : title}</h1>
           <p>{person.status ? `AI ${title}` : about}</p>
         </div>
+        {slides.length > 0 && (
+          <button type="button" className={`aip-play${played(school.id, person.role) ? "" : " is-new"}`} onClick={() => onPlay(0)} aria-label={`Play ${person.name}’s day`} title="Play">
+            <Play />
+          </button>
+        )}
       </Portrait>
       <section className="aip-card">
         <ul className="aip-tasks">
@@ -500,6 +534,11 @@ function Person({ school, person, jobs, premium, isOwner, past, report, mails, o
             <Icon name="plus" size={16} /> Canvassing list
           </button>
         )}
+        {working && person.role === "hr" && !ready("cover") && (
+          <button type="button" className="btn btn-secondary aip-add" onClick={onAway}>
+            <Icon name="plus" size={16} /> A teacher is away
+          </button>
+        )}
         {person.status ? (
           <footer>
             <b>{monthly(person.price)}</b>
@@ -510,7 +549,22 @@ function Person({ school, person, jobs, premium, isOwner, past, report, mails, o
         )}
       </section>
       {working && mails.length > 0 && <MailList mails={mails} onOpen={onMail} />}
-      {working && report && <Report school={school} role={person.role} report={report} onChanged={onChanged} />}
+      {slides.length > 0 && (
+        <ul className={`aip-tells is-${slides.length}`}>
+          {slides.map((slide, i) => (
+            <li key={slide.say}>
+              <button type="button" onClick={() => onPlay(i)}>
+                <Scene slide={slide} />
+                <span>
+                  <Say slide={slide} />
+                </span>
+                {slide.sub && <small>{slide.sub}</small>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {working && report && <Lists school={school} report={report} onChanged={onChanged} />}
       {person.status === "working" && past && <History past={past} person={person} />}
     </div>
   );
@@ -524,14 +578,16 @@ const withMail = (past, box) => {
 
 // The AI staff. Owners, admins and the principal; hiring is the owner's. Each
 // opens as their own page, with Back to everyone.
-export default function EmployeePage({ school, isOwner, onNamed }) {
+// brief: changes each time a notification asks for the brief to play.
+export default function EmployeePage({ school, isOwner, brief, onNamed }) {
   const [got, setGot] = useState(null); // { premium, staff, jobs }
   const [failed, setFailed] = useState(false);
   const [role, setRole] = useState(() => window.history.state?.ai ?? null);
   const [past, setPast] = useState(null); // { role, since, month, done }
-  const [report, setReport] = useState(null); // { role, figures, … }
+  const [tells, setTells] = useState(null); // ai_brief: [{ role, figures, … }]
+  const [story, setStory] = useState(null); // { people, start }: what is playing
   const [box, setBox] = useState(null); // the school's email: { admin, address, mails, done }
-  const [open, setOpen] = useState(null); // { job } | { list } | { person } | { mail } | { sort } | { setup }
+  const [open, setOpen] = useState(null); // { job } | { list } | { person } | { mail } | { sort } | { setup } | { away }
   const seq = useRef(0);
   const load = useCallback(() => {
     const at = ++seq.current;
@@ -545,11 +601,11 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
       (r) => at === seq.current && setBox(r),
       () => {}
     );
+    aiBrief(school.id).then(
+      (r) => at === seq.current && setTells(r),
+      () => {}
+    );
     if (role) {
-      aiReport(school.id, role).then(
-        (r) => at === seq.current && setReport({ role, ...r }),
-        () => {}
-      );
       aiHistory(school.id, role).then(
         (r) => at === seq.current && setPast({ role, ...r }),
         () => {}
@@ -581,6 +637,26 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
   const staff = isOwner ? [...here, ...all.filter((p) => !p.status)] : here;
   const jobs = got?.jobs.filter((j) => AI_JOBS[j.job]) ?? [];
   const person = staff.find((p) => p.role === role);
+  const people = got?.premium
+    ? here
+        .filter((p) => p.status === "working")
+        .map((p) => ({ person: p, slides: slidesOf(tells?.find((t) => t.role === p.role)) }))
+        .filter((p) => p.slides.length)
+    : [];
+  const slides = people.find((p) => p.person.role === role)?.slides ?? [];
+  const play = (who, start = 0) => {
+    setPlayed(school.id, who === "all" ? "all" : who);
+    setStory(who === "all" ? { people: people.map((p) => ({ ...p, slides: p.slides.slice(0, 1) })), start } : { people: people.filter((p) => p.person.role === who), start });
+  };
+  // Opened from the morning notification
+  const asked = useRef(0);
+  const toPlay = brief && brief !== asked.current && got && tells;
+  useEffect(() => {
+    if (!toPlay) return;
+    asked.current = brief;
+    if (people.length) play("all");
+  }, [toPlay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeStory = useCallback(() => setStory(null), []);
   const mails = box?.mails ?? [];
   const sorting = mails.filter((m) => !m.role);
   const loose = sorting.filter((m) => m.kind !== "junk").length;
@@ -603,11 +679,14 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
           premium={got.premium}
           isOwner={isOwner}
           past={past?.role === role ? withMail(past, box) : null}
-          report={report?.role === role ? report : null}
+          report={tells?.find((t) => t.role === role) ?? null}
+          slides={slides}
+          onPlay={(i) => play(role, i)}
           mails={mails.filter((m) => m.role === role)}
           onMail={(mail) => setOpen({ mail })}
           onJob={(job) => setOpen({ job })}
           onList={() => setOpen({ list: true })}
+          onAway={() => setOpen({ away: true })}
           onChanged={load}
           onManage={() => setOpen({ person })}
           onHired={changed}
@@ -623,6 +702,7 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
               </button>
             )}
           </header>
+          {people.length > 1 && <Brief people={people} seen={played(school.id, "all")} onPlay={() => play("all")} />}
           {(loose > 0 || (sorting.length > 0 && box.admin)) && (
             <button type="button" className="ais-sort" onClick={() => setOpen({ sort: true })}>
               <img src={picUrl("email")} alt="" width="36" height="36" />
@@ -646,7 +726,10 @@ export default function EmployeePage({ school, isOwner, onNamed }) {
       {open?.setup && <MailSetup school={school} box={box} onClose={close} onChanged={load} />}
       {open?.mail && <OneMail school={school} mail={open.mail} admin={box?.admin} staff={here.filter((p) => p.status === "working")} onClose={() => setOpen(open.mail.role ? null : { sort: true })} onDone={() => (setOpen(null), load())} />}
       {open?.list && <CanvassList school={school} onClose={close} onDone={load} />}
-      {open?.job && open.job.kind !== "calls" && <Review school={school} job={open.job} onClose={close} onDone={() => (close(), load())} />}
+      {(open?.away || open?.job?.kind === "cover") && <Cover school={school} onClose={close} onDone={() => (close(), load())} />}
+      {open?.job?.kind === "upi" && <UpiCheck school={school} onClose={close} onDone={() => (close(), load())} />}
+      {open?.job && !["calls", "cover", "upi"].includes(open.job.kind) && <Review school={school} job={open.job} onClose={close} onDone={() => (close(), load())} />}
+      {story && <AiStory people={story.people} start={story.start} jobs={jobs.filter((j) => story.people.some((p) => p.person.role === j.role))} busy={Boolean(open)} Film={StoryFilm} onJob={(job) => setOpen({ job })} onClose={closeStory} />}
       {open?.person && <Manage school={school} person={open.person} onClose={close} onDone={changed} />}
     </>
   );

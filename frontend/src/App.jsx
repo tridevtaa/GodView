@@ -815,9 +815,11 @@ export default function App() {
   // Notifications: keep this device's subscription current, and open what
   // a tapped notification is about (a conversation, the noticeboard, or a
   // page for the everyday ones).
+  const [briefAt, setBriefAt] = useState(0); // the AI staff's morning brief
   const showTarget = useRef(null);
-  showTarget.current = ({ thread, notice, go }) => {
+  showTarget.current = ({ thread, notice, go, brief }) => {
     if (notice) return switchMode("notices");
+    if (brief) setBriefAt(Date.now());
     if (go) return switchMode(go);
     switchMode("requests");
     setOpenThread({ id: thread, at: Date.now() });
@@ -1178,7 +1180,7 @@ export default function App() {
         )}
         <Suspense fallback={<div className="grid" aria-busy="true"><div className="card card-skeleton" /><div className="card card-skeleton" /><div className="card card-skeleton" /></div>}>
         {mode === "ai-employee" && hasEmployee ? (
-          <EmployeePage key={school.id} school={school} isOwner={isOwner} onNamed={herName} />
+          <EmployeePage key={school.id} school={school} isOwner={isOwner} brief={briefAt} onNamed={herName} />
         ) : mode === "me" ? (
           <MyProfile school={school} session={currentSession} email={user.email} googleName={user.displayName} onBack={() => switchMode("home")} />
         ) : mode === "employees" && isOwner && staffTab === "access" ? (

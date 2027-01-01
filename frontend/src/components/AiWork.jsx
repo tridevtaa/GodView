@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { addCanvassList, callDone, removeSchoolPaper, saveSchoolPaper } from "../data/api.js";
-import { AI_JOBS, AI_REPORT, CALL_RESULTS, canvassRows, figureText } from "../data/aiEmployee.js";
+import { AI_JOBS, CALL_RESULTS, canvassRows } from "../data/aiEmployee.js";
 import { Sheet } from "./AiSheet.jsx";
 import Icon from "./Icon.jsx";
 
@@ -208,45 +208,29 @@ function Paper({ school, paper, taken, onClose, onDone }) {
   );
 }
 
-// Their report: a few figures, and what goes with them (positive leads for
-// Sales; school papers and CBSE's circulars for the Admin head).
-export function Report({ school, role, report, onChanged }) {
+// The lists that go with what they tell: positive leads for Sales; school
+// papers and CBSE's circulars for the Admin head.
+export function Lists({ school, report, onChanged }) {
   const [paper, setPaper] = useState(null);
   const [all, setAll] = useState(false);
-  const figures = report.figures.filter((f) => f && f.n != null && f.of !== 0 && AI_REPORT[f.k]);
   const { leads, papers, circulars } = report;
   const soon = (d) => Math.ceil((new Date(`${d}T00:00`) - Date.now()) / 864e5);
-  if (!figures.length && !leads?.length && !papers && !circulars?.length) return null;
   return (
     <>
-      {(figures.length > 0 || leads?.length > 0) && (
+      {leads?.length > 0 && (
         <section className="aip-past aiw-report">
-          <h2>{role === "sales" ? "Admissions funnel" : "Report"}</h2>
-          <dl className={role === "sales" ? "is-funnel" : ""}>
-            {figures.map((f) => (
-              <div key={f.k}>
-                <dt>{AI_REPORT[f.k].label}</dt>
-                <dd>{figureText(f)}</dd>
-                {f.of > 0 && <i style={{ "--part": Math.min(1, f.n / f.of) }} className={f.k === "riders" && f.n > f.of ? "is-over" : ""} />}
-              </div>
+          <h2>Positive leads</h2>
+          <ul className="aiw-list">
+            {leads.map((l) => (
+              <li key={l.id}>
+                <span>
+                  <b>{l.name}</b>
+                  <small>{[l.sub, `interested on ${date(l.on)}`].filter(Boolean).join(" · ")}</small>
+                </span>
+                {l.phone && <Call phone={l.phone} name={l.name} />}
+              </li>
             ))}
-          </dl>
-          {leads?.length > 0 && (
-            <>
-              <h3>Positive leads</h3>
-              <ul className="aiw-list">
-                {leads.map((l) => (
-                  <li key={l.id}>
-                    <span>
-                      <b>{l.name}</b>
-                      <small>{[l.sub, `interested on ${date(l.on)}`].filter(Boolean).join(" · ")}</small>
-                    </span>
-                    {l.phone && <Call phone={l.phone} name={l.name} />}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          </ul>
         </section>
       )}
       {papers && (
