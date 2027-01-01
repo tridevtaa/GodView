@@ -11,13 +11,18 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
 import '../data/ai_employee.dart';
+import '../data/ai_story.dart';
 import '../data/app_state.dart';
 import '../data/format.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../widgets/ai_scenes.dart';
 import '../widgets/common.dart';
+import '../widgets/upi_claims.dart' show confirmUpi, rejectUpi;
 
+part 'ai_check.dart';
 part 'ai_mail.dart';
+part 'ai_story.dart';
 part 'ai_work.dart';
 
 const _site = 'https://godview.in';
@@ -106,7 +111,7 @@ Future<Map> _clipCounts() => _counts ??= () async {
 // order, over their still, which every clip starts and ends on. hello: the
 // receptionist greets first. card: the small films.
 class _Moving extends StatefulWidget {
-  const _Moving(this.role, {this.hello = false, this.card = false});
+  const _Moving(this.role, {super.key, this.hello = false, this.card = false});
   final String role;
   final bool hello, card;
 
@@ -385,7 +390,8 @@ class _NameHerState extends State<NameHer> {
   }
 }
 
-Future<void> openEmployee(BuildContext context, AppState app) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmployeeScreen(app: app)));
+// brief: play everyone's day at once (the morning notification)
+Future<void> openEmployee(BuildContext context, AppState app, {bool brief = false}) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => EmployeeScreen(app: app, brief: brief)));
 
 // The receptionist's moving portrait, or the others' face
 class _Face extends StatelessWidget {
@@ -442,8 +448,9 @@ const _title = TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacin
 // The AI staff, each as a card: who works here, then who there is to hire.
 // Owners, admins and the principal; hiring is the owner's.
 class EmployeeScreen extends StatefulWidget {
-  const EmployeeScreen({super.key, required this.app});
+  const EmployeeScreen({super.key, required this.app, this.brief = false});
   final AppState app;
+  final bool brief;
 
   @override
   State<EmployeeScreen> createState() => _EmployeeScreenState();
@@ -452,7 +459,9 @@ class EmployeeScreen extends StatefulWidget {
 class _EmployeeScreenState extends State<EmployeeScreen> {
   DbRow? got; // premium, staff, jobs
   DbRow? box; // the school's email: admin, address, mails
-  bool failed = false;
+  List<DbRow>? tells; // what each of them has to tell
+  late bool play = widget.brief; // as soon as it's here
+  bool failed = false, seen = true;
 
   @override
   void initState() {
@@ -467,6 +476,51 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     } catch (_) {
       // The cards stand without it
     }
+  }
+
+  Future<void> _tell() async {
+    try {
+      final r = await aiBrief(widget.app.school.id), was = await playedToday(widget.app.school.id, const ['all']);
+      if (!mounted) return;
+      setState(() {
+        tells = r;
+        seen = was.isNotEmpty;
+      });
+      _asked();
+    } catch (_) {
+      // The cards stand without it
+    }
+  }
+
+  // A slide from each who works here
+  List<AiTeller> get _people => [
+    if (got?['premium'] == true)
+      for (final p in _rows(got?['staff']))
+        if (p['status'] == 'working' && aiRoles.containsKey(p['role']))
+          if (slidesOf((tells ?? const []).where((t) => t['role'] == p['role']).firstOrNull) case [final first, ...]) (person: p, slides: [first]),
+  ];
+
+  void _asked() {
+    if (!play || got == null || tells == null) return;
+    play = false;
+    if (_people.isNotEmpty && (ModalRoute.of(context)?.isCurrent ?? true)) _playAll();
+  }
+
+  Future<void> _playAll() async {
+    final people = _people;
+    List<DbRow> jobs() => [for (final j in _rows(got?['jobs'])) if (aiJobs.containsKey(j['job']) && people.any((p) => p.person['role'] == j['role'])) j];
+    unawaited(setPlayed(widget.app.school.id, 'all'));
+    setState(() => seen = true);
+    await _playStory(
+      context,
+      people: people,
+      jobs: jobs(),
+      onJob: (over, j) async {
+        await _sheet(over, _workOn(widget.app, j));
+        if (mounted) await _load();
+        return jobs();
+      },
+    );
   }
 
   Future<void> _setUp() async {
@@ -486,6 +540,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
 
   Future<void> _load() async {
     unawaited(_post());
+    unawaited(_tell());
     try {
       final r = await aiEmployeeJobs(widget.app.school.id);
       if (mounted) {
@@ -493,6 +548,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
           got = r;
           failed = false;
         });
+        _asked();
       }
     } catch (_) {
       if (mounted) setState(() => failed = true);
@@ -548,6 +604,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     final g = got, owner = widget.app.role == 'owner';
     final all = _rows(g?['staff']).where((p) => aiRoles.containsKey(p['role'])).toList();
     final shown = [...all.where((p) => p['status'] != null), if (owner) ...all.where((p) => p['status'] == null)];
+    final people = _people;
     final sorting = [for (final m in _rows(box?['mails'])) if (m['role'] == null) m], loose = sorting.where((m) => m['kind'] != 'junk').length;
     return Scaffold(
       backgroundColor: C.appBg,
@@ -558,6 +615,11 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
         onRefresh: _load,
         child: g != null && shown.isNotEmpty
             ? CustomScrollView(slivers: [
+                if (people.length > 1)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    sliver: SliverToBoxAdapter(child: _Brief(people: people, seen: seen, onPlay: _playAll)),
+                  ),
                 if (sorting.isNotEmpty)
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -667,7 +729,8 @@ class AiPersonScreen extends StatefulWidget {
 class _AiPersonScreenState extends State<AiPersonScreen> {
   late DbRow got = widget.first;
   DbRow? past; // since, month, done
-  DbRow? report; // figures, and what goes with them
+  DbRow? report; // what they have to tell, and the lists that go with it
+  bool seen = true; // played today
   DbRow? box; // the school's email
 
   AiRole get about => aiRoles[widget.role]!;
@@ -701,8 +764,12 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
 
   Future<void> _report() async {
     try {
-      final r = await aiReport(widget.app.school.id, widget.role);
-      if (mounted) setState(() => report = r);
+      final r = await aiBrief(widget.app.school.id, widget.role), was = await playedToday(widget.app.school.id, [widget.role]);
+      if (!mounted) return;
+      setState(() {
+        report = r.firstOrNull;
+        seen = was.isNotEmpty;
+      });
     } catch (_) {
       // The same
     }
@@ -724,6 +791,28 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
     if (await _sheet(context, sheet)) await _load();
   }
 
+  Future<void> _work(BuildContext over, DbRow j) async {
+    final done = await _sheet(over, _workOn(widget.app, j));
+    // In these some may be done before it closes
+    if (mounted && (done || j['kind'] == 'upi' || j['kind'] == 'cover')) await _load();
+  }
+
+  Future<void> _playFrom(List<AiSlide> slides, int start) async {
+    List<DbRow> jobs() => [for (final j in _rows(got['jobs'])) if (j['role'] == widget.role && aiJobs.containsKey(j['job'])) j];
+    unawaited(setPlayed(widget.app.school.id, widget.role));
+    setState(() => seen = true);
+    await _playStory(
+      context,
+      people: [(person: person, slides: slides)],
+      jobs: jobs(),
+      start: start,
+      onJob: (over, j) async {
+        await _work(over, j);
+        return jobs();
+      },
+    );
+  }
+
   Widget _task(String job, DbRow? j) {
     if (j == null) {
       return Padding(
@@ -743,7 +832,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => _then(calls ? CallList(app: widget.app, job: j) : ReviewJob(app: widget.app, job: j)),
+          onTap: () => _work(context, j),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             child: Row(children: [
@@ -774,6 +863,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
     final p = person, status = p['status'], owner = widget.app.role == 'owner', premium = got['premium'] == true;
     final ready = {for (final j in _rows(got['jobs'])) if (j['role'] == widget.role && aiJobs.containsKey(j['job'])) '${j['job']}': j};
     final mails = [for (final m in _rows(box?['mails'])) if (m['role'] == widget.role) m];
+    final slides = status == 'working' && premium ? slidesOf(report) : const <AiSlide>[];
     // The emails they dealt with, among the rest of what was done
     final h = past == null ? null : {...past!, 'done': [..._rows(past!['done']), for (final m in _rows(box?['done'])) if (m['role'] == widget.role) {...m, 'count': 1, 'names': [m['title']]}]..sort((a, b) => DateTime.parse('${b['at']}').compareTo(DateTime.parse('${a['at']}')))};
     return Scaffold(
@@ -790,7 +880,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                 _shade,
                 Positioned(
                   left: 22,
-                  right: 22,
+                  right: slides.isEmpty ? 22 : 84,
                   bottom: 18,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(status != null ? '${p['name']}' : about.title, style: const TextStyle(fontSize: 30, height: 1.15, fontWeight: FontWeight.w700, letterSpacing: -0.6, color: Colors.white)),
@@ -798,6 +888,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                     Text(status != null ? 'AI ${about.title}' : about.about, style: const TextStyle(fontSize: 15.5, color: Colors.white)),
                   ]),
                 ),
+                if (slides.isNotEmpty) Positioned(right: 16, bottom: 16, child: _Play(seen: seen, light: true, label: 'Play ${p['name']}’s day', onTap: () => _playFrom(slides, 0))),
                 Positioned(left: 12, top: 12, child: _Round(Icons.arrow_back_rounded, 'Back', () => Navigator.of(context).maybePop())),
                 if (owner && status != null) Positioned(right: 12, top: 12, child: _Round(Icons.edit_outlined, 'Change ${p['name']}', () => _then(ManageAi(app: widget.app, person: p)))),
               ]),
@@ -814,6 +905,11 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: OutlinedButton.icon(onPressed: () => _then(CanvassList(app: widget.app)), icon: const Icon(Icons.add_rounded, size: 20), label: const Text('Canvassing list')),
+                ),
+              if (widget.role == 'hr' && status == 'working' && premium && !ready.containsKey('cover'))
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: OutlinedButton.icon(onPressed: () => _work(context, const {'kind': 'cover'}), icon: const Icon(Icons.add_rounded, size: 20), label: const Text('A teacher is away')),
                 ),
               const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1, color: C.border)),
               if (status != null)
@@ -832,7 +928,8 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
             ]),
           ),
           if (status == 'working' && premium && mails.isNotEmpty) _MailList(mails: mails, onOpen: (m) => _then(OneMail(app: widget.app, mail: m, admin: box?['admin'] == true, names: _names(got)))),
-          if (status == 'working' && premium && report != null) _Report(app: widget.app, role: widget.role, report: report!, then: _then),
+          if (slides.isNotEmpty) _Tells(slides: slides, onPlay: (i) => _playFrom(slides, i)),
+          if (status == 'working' && premium && report != null) _Lists(app: widget.app, report: report!, then: _then),
           if (status == 'working' && h != null) ...[const SizedBox(height: 14), _History(past: h, person: p)],
         ]),
       ),
@@ -891,7 +988,7 @@ class _History extends StatelessWidget {
             decoration: const ShapeDecoration(shape: StadiumBorder(), color: Color(0xFFE5F4EE)),
             child: Text.rich(TextSpan(children: [const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.check_rounded, size: 15, color: Color(0xFF1C6B50)))), TextSpan(text: good)]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1C6B50))),
           ),
-        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, ${job == null ? 'done' : job.results.isEmpty ? 'approved' : 'called'} by ${d['by']}', style: quiet)),
+        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, ${job == null ? 'done' : d['job'] == 'upi' ? 'decided' : job.results.isEmpty ? 'approved' : 'called'} by ${d['by']}', style: quiet)),
       ]);
     }
 

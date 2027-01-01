@@ -136,7 +136,7 @@ class _ShellState extends State<Shell> {
       }
       if (to.go == 'ai-employee' && app.hasEmployee) {
         go('home');
-        openEmployee(nav.context, app);
+        openEmployee(nav.context, app, brief: to.brief);
         return;
       }
       if (to.go == 'attendance' && !app.seesAttendance) return go('home');

@@ -19,6 +19,12 @@ Future<List<DbRow>> Function(String schoolId) loadPendingUpi = (schoolId) async 
   await db.from('upi_claims').select('id, student_id, amount, utr, paid_on, created_at, student:students(name, admission_no)').eq('school_id', schoolId).eq('status', 'pending').order('created_at'),
 );
 
+Future<void> Function(String id, String by) confirmUpi = (id, first) async {
+  final by = 'UPI, confirmed by ${first.isEmpty ? 'the office' : first}';
+  await db.rpc('confirm_upi_claim', params: {'p_claim': id, 'p_collected_by': by.length > 80 ? by.substring(0, 80) : by, 'p_device': deviceInfo()});
+};
+Future<void> Function(String id, String reason) rejectUpi = (id, reason) async => await db.rpc('reject_upi_claim', params: {'p_claim': id, 'p_reason': reason});
+
 class UpiClaims extends StatefulWidget {
   const UpiClaims({super.key, required this.app, this.onChanged});
   final AppState app;
@@ -66,11 +72,7 @@ class _UpiClaimsState extends State<UpiClaims> {
     if (mounted) setState(() => busy = null);
   }
 
-  Future<void> _confirm(DbRow c) => _act(c, () async {
-    final first = widget.app.displayName.split(' ').first;
-    final by = 'UPI, confirmed by ${first.isEmpty ? 'the office' : first}';
-    await db.rpc('confirm_upi_claim', params: {'p_claim': c['id'], 'p_collected_by': by.length > 80 ? by.substring(0, 80) : by, 'p_device': deviceInfo()});
-  });
+  Future<void> _confirm(DbRow c) => _act(c, () => confirmUpi('${c['id']}', widget.app.displayName.split(' ').first));
 
   Future<void> _reject(DbRow c) async {
     final why = TextEditingController();
@@ -87,7 +89,7 @@ class _UpiClaimsState extends State<UpiClaims> {
       ),
     );
     if (reason == null || reason.isEmpty) return;
-    await _act(c, () => db.rpc('reject_upi_claim', params: {'p_claim': c['id'], 'p_reason': reason}));
+    await _act(c, () => rejectUpi('${c['id']}', reason));
   }
 
   @override

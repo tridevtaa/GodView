@@ -1467,8 +1467,14 @@ export async function runAiJob(schoolId, job, ids, body) {
   if (r.batch) announceBatch(r.batch);
   return r;
 }
-// Their figures, and the lists that go with them
-export const aiReport = async (schoolId, role) => must(await supabase.rpc("ai_report", { p_school: schoolId, p_role: role }));
+// What each of them has to tell: figures, drawings and lists (role: only theirs)
+export const aiBrief = async (schoolId, role) => must(await supabase.rpc("ai_brief", { p_school: schoolId, p_role: role ?? null }));
+// UPI payments to check, with what is odd about each
+export const aiUpi = async (schoolId) => must(await supabase.rpc("ai_upi", { p_school: schoolId }));
+// Today's lessons without their teacher and who is free; who is away; who takes them
+export const aiCover = async (schoolId) => must(await supabase.rpc("ai_cover", { p_school: schoolId }));
+export const setAway = async (schoolId, email, away) => must(await supabase.rpc("ai_away_set", { p_school: schoolId, p_email: email, p_away: away }));
+export const setCover = async (schoolId, covers) => must(await supabase.rpc("ai_cover_set", { p_school: schoolId, p_covers: covers }));
 // How a call from their list went: good, later, missed or no
 export const callDone = async (schoolId, job, person, result) => must(await supabase.rpc("ai_call_done", { p_school: schoolId, p_job: job, p_person: person, p_result: result }));
 export const addCanvassList = async (schoolId, rows) => must(await supabase.rpc("add_canvass_list", { p_school: schoolId, p_rows: rows }));

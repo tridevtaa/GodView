@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:godview/data/ai_employee.dart';
+import 'package:godview/data/ai_story.dart';
 import 'package:godview/screens/ai_employee.dart';
 import 'package:godview/screens/home.dart' show HomeScreen;
 import 'package:godview/screens/more.dart' show showMore;
@@ -1194,14 +1195,14 @@ void main() {
     ];
     (String, List<String>, String?)? ran;
     (String, String, int)? asked;
-    final was = (aiEmployeeJobs, runAiJob, hireAi, nameAi, letGoAi, aiHistory, aiReport);
+    final was = (aiEmployeeJobs, runAiJob, hireAi, nameAi, letGoAi, aiHistory, aiBrief);
     addTearDown(() {
       aiEmployeeJobs = was.$1;
       runAiJob = was.$2;
       hireAi = was.$3;
       nameAi = was.$4;
       letGoAi = was.$5;
-      aiReport = was.$7;
+      aiBrief = was.$7;
       aiHistory = was.$6;
     });
     aiEmployeeJobs = (_) async => {
@@ -1210,7 +1211,7 @@ void main() {
       'jobs': [for (final j in jobs) if (staff.any((s) => s['role'] == j['role'] && s['status'] == 'working')) j],
       'done': [{'job': 'attendance', 'count': 4, 'by': 'Asha Verma', 'at': '2026-12-22T05:00:00Z'}],
     };
-    aiReport = (_, _) async => {'figures': []};
+    aiBrief = (_, [_]) async => [];
     aiHistory = (_, role) async => {
       'since': DateTime.now().subtract(const Duration(days: 9)).toUtc().toIso8601String(),
       'month': {'done': 6, 'people': 41, 'paid': 184500, 'replied': 0},
@@ -1320,10 +1321,10 @@ void main() {
 
   testWidgets('AI staff: calls, canvassing list, school papers', skip: !preview, (t) async {
     String day(int n) => DateTime.now().add(Duration(days: n)).toIso8601String().substring(0, 10);
-    final was = (aiHistory, aiReport, callDone, addCanvassList, saveSchoolPaper, aiEmployeeJobs);
+    final was = (aiHistory, aiBrief, callDone, addCanvassList, saveSchoolPaper, aiEmployeeJobs);
     addTearDown(() {
       aiHistory = was.$1;
-      aiReport = was.$2;
+      aiBrief = was.$2;
       callDone = was.$3;
       addCanvassList = was.$4;
       saveSchoolPaper = was.$5;
@@ -1343,9 +1344,9 @@ void main() {
     };
     aiEmployeeJobs = (_) async => got;
     aiHistory = (_, role) async => {'since': DateTime.now().subtract(const Duration(days: 9)).toUtc().toIso8601String(), 'month': {'called': 41, 'keen': 12}, 'done': [if (role == 'sales') {'id': 'k', 'job': 'canvass', 'count': 9, 'good': 3, 'by': 'Asha Verma', 'at': DateTime.now().toUtc().toIso8601String(), 'names': ['Sunita Rani', 'Rakesh Kumar']}]};
-    aiReport = (_, role) async => role == 'sales'
-        ? {'figures': [{'k': 'families', 'n': 248, 'of': 248}, {'k': 'keen', 'n': 96, 'of': 248}, {'k': 'registered', 'n': 41, 'of': 248}, {'k': 'admitted', 'n': 28, 'of': 248}], 'leads': [{'id': 'l1', 'name': 'Aarohi Mehta', 'sub': 'Nursery', 'phone': '9876543213', 'on': day(0)}]}
-        : {'figures': [{'k': 'documents', 'n': 386, 'of': 420}, {'k': 'papers', 'n': 2, 'of': 3}], 'papers': [{'id': 'p1', 'name': 'Affiliation', 'until': day(-3)}, {'id': 'p2', 'name': 'Fire safety', 'until': day(12)}, {'id': 'p3', 'name': 'Building safety', 'until': day(300)}], 'circulars': [for (final (i, x) in const ['Submission of Registration Data of Candidates for Class IX/XI, 2026-27', 'Strict Compliance with Attendance requirements under the CBSE Examination Bye-Laws', 'Guidelines for Conduct of Practical Examinations', 'Mandatory Installation of CCTV Surveillance Systems', 'Another one'].indexed) {'title': x, 'url': 'https://www.cbse.gov.in/$i.pdf', 'on': day(-4 * i)}]};
+    aiBrief = (_, [role]) async => [role == 'sales'
+        ? {'role': 'sales', 'figures': [{'k': 'families', 'n': 248, 'of': 248}, {'k': 'keen', 'n': 96, 'of': 248}, {'k': 'registered', 'n': 41, 'of': 248}, {'k': 'admitted', 'n': 28, 'of': 248}], 'leads': [{'id': 'l1', 'name': 'Aarohi Mehta', 'sub': 'Nursery', 'phone': '9876543213', 'on': day(0)}]}
+        : {'role': 'office', 'figures': [{'k': 'documents', 'n': 386, 'of': 420}, {'k': 'papers', 'n': 2, 'of': 3}], 'papers': [{'id': 'p1', 'name': 'Affiliation', 'until': day(-3)}, {'id': 'p2', 'name': 'Fire safety', 'until': day(12)}, {'id': 'p3', 'name': 'Building safety', 'until': day(300)}], 'circulars': [for (final (i, x) in const ['Submission of Registration Data of Candidates for Class IX/XI, 2026-27', 'Strict Compliance with Attendance requirements under the CBSE Examination Bye-Laws', 'Guidelines for Conduct of Practical Examinations', 'Mandatory Installation of CCTV Surveillance Systems', 'Another one'].indexed) {'title': x, 'url': 'https://www.cbse.gov.in/$i.pdf', 'on': day(-4 * i)}]}];
     final went = <String>[];
     callDone = (_, job, id, result) async => went.add('$job $id $result');
     List<Map<String, String>>? listed;
@@ -1361,7 +1362,7 @@ void main() {
     expect(find.textContaining('called by Asha Verma'), findsOneWidget);
     await t.tap(find.text('New parents to call'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Interested').at(1)); // the first is in the funnel
+    await t.tap(find.text('Interested').first);
     await t.tap(find.text('Said no').at(1));
     await t.pumpAndSettle();
     expect(went, ['calls f1 good', 'calls f2 no']);
@@ -1390,13 +1391,209 @@ void main() {
     expect(saved, 'p2 Fire safety ${day(12)}');
   });
 
+  testWidgets('AI staff: today as a story, UPI payments, teachers away', skip: !preview, (t) async {
+    SharedPreferences.setMockInitialValues({});
+    String day(int n) => DateTime.now().add(Duration(days: n)).toIso8601String().substring(0, 10);
+    final was = (aiHistory, aiBrief, aiEmployeeJobs, aiUpi, aiCover, setAway, setCover, upic.confirmUpi, upic.rejectUpi, runAiJob);
+    addTearDown(() {
+      playStories = false;
+      aiHistory = was.$1;
+      aiBrief = was.$2;
+      aiEmployeeJobs = was.$3;
+      aiUpi = was.$4;
+      aiCover = was.$5;
+      setAway = was.$6;
+      setCover = was.$7;
+      upic.confirmUpi = was.$8;
+      upic.rejectUpi = was.$9;
+      runAiJob = was.$10;
+    });
+    Map<String, dynamic> f(String k, num n, [num? of]) => {'k': k, 'n': n, 'of': ?of};
+    final tells = <DbRow>[
+      {'role': 'receptionist', 'figures': [f('answered', 83, 90)], 'wrote': 12, 'waiting': 5, 'away': 7},
+      {'role': 'accountant', 'figures': [f('collected', 1284500), f('overdue', 416000), f('clear', 312, 420)], 'week': [for (final (i, n) in const [18000, 64000, 0, 31000, 87500, 42000, 9000].indexed) {'day': day(i - 6), 'n': n}]},
+      {'role': 'hr', 'figures': [f('ontime', 18, 22), f('records', 14, 24)], 'day': day(0), 'in': [452, 455, 458, 461, 463, 466, 466, 467, 470, 471, 472, 474, 475, 476, 478, 478, 479, 481, 486, 492, 509], 'of': 24, 'late': 480},
+      {'role': 'admissions', 'figures': [f('asked', 21), f('joined', 6), f('seats', 358, 420)], 'new': 9, 'classes': [for (final (name, n, of) in const [('Nursery', 18, 40), ('LKG', 31, 40), ('UKG', 40, 40), ('Class 1', 38, 40), ('Class 2', 40, 40), ('Class 11', 22, 40)]) {'name': name, 'n': n, 'of': of}]},
+      {'role': 'academic', 'figures': [f('homework', 18, 24)], 'days': [for (final (d, n) in const [(-7, 382), (-6, 391), (-4, 377), (-3, 395), (-2, 388), (-1, 394)]) {'day': day(d), 'n': n, 'of': 420}], 'fell': 3, 'falls': [{'name': 'Kabir Singh', 'was': 82, 'now': 58}, {'name': 'Anaya Kaur', 'was': 74, 'now': 59}, {'name': 'Fatehjeet Singh Randhawa', 'was': 61, 'now': 48}]},
+      {'role': 'transport', 'figures': [f('riders', 187, 210), f('stops', 180, 187), f('buses', 4, 5)], 'ending': 3, 'ends': [{'bus': '12', 'paper': 'Insurance', 'until': day(-2)}, {'bus': '7', 'paper': 'Fire extinguisher', 'until': day(9)}, {'bus': '3', 'paper': 'Pollution', 'until': day(21)}]},
+      {'role': 'sales', 'figures': [f('families', 248, 248), f('keen', 96, 248), f('registered', 41, 248), f('admitted', 28, 248)], 'called': 24, 'keen': 9},
+      {'role': 'office', 'figures': [f('documents', 386, 420), f('papers', 2, 3)], 'fresh': 2, 'papers': [{'id': 'p1', 'name': 'Affiliation', 'until': day(-3)}, {'id': 'p2', 'name': 'Fire safety', 'until': day(12)}, {'id': 'p3', 'name': 'Building safety', 'until': day(300)}]},
+    ];
+    final jobs = <DbRow>[
+      {'job': 'upi', 'role': 'accountant', 'kind': 'upi', 'count': 3, 'rupees': 13400, 'people': []},
+      {'job': 'cover', 'role': 'hr', 'kind': 'cover', 'count': 3, 'people': []},
+      {'job': 'fell', 'role': 'academic', 'kind': 'parents', 'count': 1, 'people': [{'id': 'k1', 'name': 'Kabir Singh', 'sub': 'Class 9 A, 82% to 58%'}]},
+      {'job': 'absent', 'role': 'receptionist', 'kind': 'parents', 'count': 2, 'people': []},
+      {'job': 'enquiries', 'role': 'admissions', 'kind': 'families', 'count': 2, 'people': []},
+      {'job': 'calls', 'role': 'sales', 'kind': 'calls', 'count': 4, 'people': []},
+      {'job': 'docs', 'role': 'office', 'kind': 'parents', 'count': 34, 'people': []},
+    ];
+    final names = {'receptionist': 'Tara', 'accountant': 'Arjun', 'hr': 'Meera', 'admissions': 'Kavya', 'academic': 'Ira', 'transport': 'Dev', 'sales': 'Riya', 'office': 'Rohan'};
+    DbRow got() => {'premium': true, 'staff': [for (final e in names.entries) {'role': e.key, 'name': e.value, 'price': 2000, 'status': 'working'}], 'jobs': [...jobs]};
+    aiEmployeeJobs = (_) async => got();
+    aiHistory = (_, _) async => {'since': null, 'month': {}, 'done': []};
+    aiBrief = (_, [role]) async => [for (final x in tells) if (role == null || x['role'] == role) x];
+    runAiJob = (_, job, _, _) async => jobs.removeWhere((j) => j['job'] == job);
+    var upis = <DbRow>[
+      {'id': 'u2', 'name': 'Diya Gupta', 'sub': 'Class 2 B', 'amount': 5000, 'utr': '636112345678', 'on': day(-1), 'owed': 5000, 'flag': 'twice', 'other': 'receipt R-1042'},
+      {'id': 'u1', 'name': 'Aarav Mehta', 'sub': 'Class 4 A', 'amount': 4500, 'utr': '636198765432', 'on': day(-1), 'owed': 12000, 'flag': null},
+      {'id': 'u3', 'name': 'Kabir Singh', 'sub': 'Class 4 A', 'amount': 3900, 'utr': '636111112222', 'on': day(0), 'owed': 3900, 'flag': null},
+    ];
+    final yes = <String>[], no = <String>[];
+    void gone(String id) {
+      upis = [for (final u in upis) if (u['id'] != id) u];
+      if (upis.isEmpty) jobs.removeWhere((j) => j['job'] == 'upi');
+    }
+
+    aiUpi = (_) async => upis;
+    upic.confirmUpi = (id, _) async {
+      yes.add(id);
+      gone(id);
+    };
+    upic.rejectUpi = (id, why) async {
+      no.add('$id $why');
+      gone(id);
+    };
+    final out = <String>{'ravi@x'};
+    List<Map<String, dynamic>>? covers;
+    DbRow free(String e, String n, {bool subject = false, bool cls = false, int lessons = 0}) => {'email': e, 'name': n, 'subject': subject, 'class': cls, 'lessons': lessons};
+    aiCover = (_) async => {
+      'timetable': true,
+      'teachers': [for (final (e, n) in const [('ravi@x', 'Ravi Kumar'), ('mona@x', 'Mona Sethi'), ('dev@x', 'Devika Rao'), ('lila@x', 'Lila Das')]) {'email': e, 'name': n, 'away': out.contains(e), 'said': out.contains(e)}],
+      'lessons': [
+        if (out.contains('ravi@x')) ...[
+          {'class': '5', 'section': 'A', 'title': 'Class 5 A', 'period': 1, 'subject': 'Maths', 'away': 'Ravi Kumar', 'from': 'ravi@x', 'cover': null, 'pick': 'dev@x', 'free': [free('dev@x', 'Devika Rao', subject: true, lessons: 3), free('lila@x', 'Lila Das', cls: true)]},
+          {'class': '6', 'section': 'A', 'title': 'Class 6 A', 'period': 3, 'subject': 'Maths', 'away': 'Ravi Kumar', 'from': 'ravi@x', 'cover': null, 'pick': 'lila@x', 'free': [free('lila@x', 'Lila Das', cls: true)]},
+          {'class': '8', 'section': 'B', 'title': 'Class 8 B', 'period': 6, 'subject': 'Science', 'away': 'Ravi Kumar', 'from': 'ravi@x', 'cover': null, 'pick': null, 'free': []},
+        ],
+      ],
+    };
+    setAway = (_, e, away) async => away ? out.add(e) : out.remove(e);
+    setCover = (_, c) async {
+      covers = c;
+      jobs.removeWhere((j) => j['job'] == 'cover');
+    };
+    Future<void> look(String name) async {
+      await pictures(t);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    }
+
+    Finder say(String s) => find.bySemanticsLabel(RegExp(s));
+    final app = sample('owner', plan: 'premium');
+
+    // The brief, a slide from each
+    await shot(t, EmployeeScreen(app: app), 'story-page');
+    await t.tap(find.text('Today’s brief'));
+    await t.pumpAndSettle();
+    await look('story-1');
+    expect(say('5 parents are waiting for an answer'), findsOneWidget);
+    for (var i = 2; i <= 9; i++) {
+      await t.tapAt(const Offset(320, 250));
+      await t.pumpAndSettle();
+      await look('story-$i');
+    }
+    expect(find.text('7 things need you'), findsOneWidget);
+    await t.tapAt(const Offset(40, 250));
+    await t.pumpAndSettle();
+    expect(say('2 of 3 school papers are in order'), findsOneWidget);
+    await t.tapAt(const Offset(320, 250));
+    await t.pumpAndSettle();
+
+    // Work opens over it, and what is done leaves the list
+    await t.tap(find.text('Marks that fell'));
+    await t.pumpAndSettle();
+    await look('story-over');
+    await t.tap(find.text('Approve and send to 1'));
+    await t.pumpAndSettle();
+    expect(find.text('6 things need you'), findsOneWidget);
+    await t.tap(find.text('UPI payments to check'));
+    await t.pumpAndSettle();
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirm')).onPressed, isNull);
+    await t.tap(find.text('Aarav Mehta'));
+    await t.tap(find.text('Kabir Singh'));
+    await t.pumpAndSettle();
+    await look('upi-check');
+    await t.tap(find.text('Confirm 2 · ₹8,400'));
+    await t.pumpAndSettle();
+    expect(yes, ['u1', 'u3']);
+    await t.tap(find.text('Not received'));
+    await t.pumpAndSettle();
+    await look('upi-not');
+    await t.tap(find.text('Tell the parent'));
+    await t.pumpAndSettle();
+    expect(no, ['u2 Not in the school’s bank account']);
+    expect(find.text('5 things need you'), findsOneWidget);
+
+    // A swipe down closes it
+    await t.dragFrom(const Offset(200, 200), const Offset(0, 400));
+    await t.pumpAndSettle();
+    expect(find.byType(AiStory), findsNothing);
+
+    // Each on their own page
+    for (final role in names.keys) {
+      await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: role, first: got()), 'tells-$role', size: const Size(390, 1900));
+    }
+
+    // Who takes the lessons
+    await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: 'hr', first: got()), 'cover-page');
+    await t.tap(find.text('Lessons without a teacher'));
+    await t.pumpAndSettle();
+    await look('cover');
+    expect(find.text('Approve and tell 2'), findsOneWidget);
+    await t.tap(find.text('Devika Rao'));
+    await t.pumpAndSettle();
+    await look('cover-choose');
+    await t.tap(find.text('Lila Das').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Approve and tell 1'));
+    await t.pumpAndSettle();
+    expect([for (final c in covers!) '${c['class']} ${c['period']} ${c['email']}'], ['5 1 lila@x', '6 3 lila@x']);
+    await tapMid(t, find.text('A teacher is away'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Is here'));
+    await t.pumpAndSettle();
+    expect(out, isEmpty);
+    await look('cover-none');
+    await t.tap(find.text('Who is away?'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ravi Kumar'));
+    await t.pumpAndSettle();
+    expect(find.text('Class 8 B'), findsOneWidget);
+
+    // Large letters, a tablet, and playing by itself
+    await t.pumpWidget(const SizedBox());
+    t.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await shot(t, AiStory(people: [(person: {'role': 'academic', 'name': 'Ira'}, slides: slidesOf(tells[4]))], jobs: const [], onJob: (_, _) async => const []), 'story-large');
+    t.platformDispatcher.clearTextScaleFactorTestValue();
+    await shot(t, AiStory(key: UniqueKey(), people: [(person: {'role': 'transport', 'name': 'Dev'}, slides: slidesOf(tells[5]))], jobs: const [], onJob: (_, _) async => const []), 'story-tablet', size: const Size(1024, 1366));
+    playStories = true;
+    t.view.physicalSize = const Size(1170, 2532);
+    await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: AiStory(key: UniqueKey(), people: [(person: {'role': 'accountant', 'name': 'Arjun'}, slides: slidesOf(tells[1]))], jobs: const [], onJob: (_, _) async => const [])));
+    await t.pump(const Duration(milliseconds: 900));
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/story-moving.png'));
+    final hold = await t.startGesture(const Offset(320, 250));
+    await t.pump(const Duration(seconds: 9));
+    expect(say('came in yesterday'), findsOneWidget); // held
+    await hold.up();
+    await t.pump();
+    await t.pump(const Duration(seconds: 3));
+    expect(say('came in yesterday'), findsOneWidget);
+    await t.pump(const Duration(seconds: 3));
+    await t.pump(const Duration(seconds: 1));
+    expect(say('74% of families'), findsOneWidget);
+    await t.pump(const Duration(seconds: 7));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Nothing needs you'), findsOneWidget);
+  });
+
   testWidgets('AI staff: the school’s email', skip: !preview, (t) async {
     String day(int n) => DateTime.now().add(Duration(days: n)).toIso8601String().substring(0, 10);
     String at(int n) => DateTime.now().subtract(Duration(days: n)).toUtc().toIso8601String();
-    final was = (aiHistory, aiReport, aiEmployeeJobs, schoolMail, readMail, moveMail, mailAddress, addMailDay);
+    final was = (aiHistory, aiBrief, aiEmployeeJobs, schoolMail, readMail, moveMail, mailAddress, addMailDay);
     addTearDown(() {
       aiHistory = was.$1;
-      aiReport = was.$2;
+      aiBrief = was.$2;
       aiEmployeeJobs = was.$3;
       schoolMail = was.$4;
       readMail = was.$5;
@@ -1425,7 +1622,7 @@ void main() {
     };
     aiEmployeeJobs = (_) async => got;
     aiHistory = (_, _) async => {'since': at(9), 'month': {}, 'done': []};
-    aiReport = (_, _) async => {'figures': []};
+    aiBrief = (_, [_]) async => [];
     schoolMail = (_) async => box;
     readMail = (id) async => id == 'm1' ? {'body': 'Dear Principal,\n\nPlease find the circular attached.', 'files': [{'name': 'Circular-88-2026.pdf', 'path': 'a'}]} : {'body': 'Hello, I want to know about admission of my daughter in Class 3.', 'files': []};
     final moved = <String>[], days = <String>[];
