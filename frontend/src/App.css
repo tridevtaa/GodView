@@ -1138,6 +1138,25 @@ a:hover {
   font-size: 12px;
 }
 
+/* The spinning logo (Loader.jsx), after a moment so a short wait doesn't flash */
+.loader {
+  display: inline-block;
+  line-height: 0;
+  animation: loader-in 0.25s 0.15s both;
+}
+
+.loader-block {
+  display: grid;
+  place-items: center;
+  padding: 28px 0;
+}
+
+@keyframes loader-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .spinner {
   width: 14px;
   height: 14px;

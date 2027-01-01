@@ -79,7 +79,7 @@ class _FamilyFeesState extends State<_FamilyFees> {
     future: totals,
     builder: (ctx, snapshot) {
       final values = snapshot.data;
-      if (values == null || snapshot.connectionState != ConnectionState.done) return const SizedBox(height: 170, child: Center(child: CircularProgressIndicator()));
+      if (values == null || snapshot.connectionState != ConnectionState.done) return const SizedBox(height: 170, child: Center(child: Loader()));
       return SafeArea(
         child: ListView(
           shrinkWrap: true,
@@ -156,7 +156,7 @@ class _FeesBodyState extends State<_FeesBody> {
               padding: const EdgeInsets.all(16),
               child: ErrorNote(error!, onRetry: _load),
             )
-          : const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+          : const Center(child: Loader());
     }
     final today = localDay();
     final f = FeeView(dues!, today);
@@ -450,7 +450,7 @@ class _HomeworkBodyState extends State<_HomeworkBody> {
               padding: const EdgeInsets.all(16),
               child: ErrorNote(error!, onRetry: _load),
             )
-          : const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+          : const Center(child: Loader());
     }
     final today = localDay();
     final tomorrow = localDay(DateTime.now().add(const Duration(days: 1)));

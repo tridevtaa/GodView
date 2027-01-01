@@ -861,7 +861,7 @@ class _ParentNoticesState extends State<ParentNotices> {
               child: ErrorNote(error!, onRetry: _load),
             )
           : list == null
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : RefreshIndicator(
               onRefresh: _load,
               child: list.isEmpty

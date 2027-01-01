@@ -153,7 +153,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
               child: ErrorNote(error!, onRetry: () => _load(app)),
             )
           : rows == null || app.students == null
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : RefreshIndicator(
               onRefresh: () => _load(app),
               child: app.writesResults ? _Entry(app: app, tests: tests, who: _who, onSaved: () => _load(app)) : _Review(app: app, tests: tests, who: _who),
@@ -505,7 +505,7 @@ class _MarksSheetState extends State<MarksSheet> {
           ),
         ),
         body: loading
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+            ? const Center(child: Loader())
             : ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
@@ -803,7 +803,7 @@ class _StudentResultsState extends State<StudentResults> {
               child: ErrorNote(error!, onRetry: _load),
             )
           : rows == null
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : byExam.isEmpty
           ? const EmptyNote('No results for this session yet.')
           : ListView(

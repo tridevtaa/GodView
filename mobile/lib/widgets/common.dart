@@ -7,6 +7,8 @@ import '../data/models.dart';
 import '../theme.dart';
 import 'school_pass.dart';
 
+export 'loader.dart';
+
 // A person's photo, or their initials on a soft tint when there isn't one.
 class Photo extends StatelessWidget {
   const Photo({super.key, required this.student, this.size = 44});

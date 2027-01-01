@@ -2,6 +2,7 @@ import Empty from "./Empty.jsx";
 import { useCallback, useEffect, useState } from "react";
 import { addGuardian, listGuardians, loginCodeText, parentLoginCodes, removeGuardianLink } from "../data/api.js";
 import Icon, { WhatsAppLogo } from "./Icon.jsx";
+import Loader from "./Loader.jsx";
 
 const RELATIONS = { father: "Father", mother: "Mother", guardian: "Guardian" };
 const show = (phone) => phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2");
@@ -80,7 +81,7 @@ export default function StudentParents({ person, canEdit }) {
         )}
       </div>
       {links === null ? (
-        <p className="row-sub">Loading…</p>
+        <Loader block />
       ) : links.length === 0 ? (
         <Empty small about="callback" title="No numbers yet" />
       ) : (

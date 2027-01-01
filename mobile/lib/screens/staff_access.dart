@@ -179,7 +179,7 @@ class _StaffAccessScreenState extends State<StaffAccessScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             if (failed) Padding(padding: const EdgeInsets.only(bottom: 12), child: ErrorNote('Couldn’t load who has access.', onRetry: _load)),
-            if (d == null && !failed) const Padding(padding: EdgeInsets.all(48), child: Center(child: CircularProgressIndicator(strokeWidth: 2.5))),
+            if (d == null && !failed) const Padding(padding: EdgeInsets.all(48), child: Center(child: Loader())),
             if (d != null) ...[
               SegmentedButton<bool>(
                 showSelectedIcon: false,

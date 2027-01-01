@@ -64,7 +64,7 @@ class _LoadState<T> extends State<_Load<T>> {
               padding: const EdgeInsets.all(16),
               child: ErrorNote(error!, onRetry: _run),
             )
-          : const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+          : const Center(child: Loader());
     }
     if (list.isEmpty && widget.empty != null) {
       return RefreshIndicator(
@@ -535,7 +535,7 @@ class _ParentProfileState extends State<ParentProfile> {
         ],
       ),
       body: !loaded
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : m == null
           ? Padding(
               padding: const EdgeInsets.all(16),

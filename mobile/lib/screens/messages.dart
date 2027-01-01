@@ -147,7 +147,7 @@ class _MessagesScreenState extends State<MessagesScreen> {
       body: error != null && threads == null
           ? Padding(padding: const EdgeInsets.all(16), child: ErrorNote(error!, onRetry: () => _load(app)))
           : threads == null
-              ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+              ? const Center(child: Loader())
               : RefreshIndicator(
                   onRefresh: () => _load(app),
                   child: shown.isEmpty
@@ -462,7 +462,7 @@ class _ChatThreadState extends State<ChatThread> {
           ),
         Expanded(
           child: items == null && error == null
-              ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+              ? const Center(child: Loader())
               : list.isEmpty
               ? EmptyNote(query.isNotEmpty || requestsOnly ? 'No matching messages or requests.' : widget.emptyText)
               : ListView(reverse: true, padding: const EdgeInsets.fromLTRB(12, 8, 12, 8), children: rows.reversed.toList()),

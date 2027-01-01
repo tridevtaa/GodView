@@ -123,7 +123,7 @@ class SyllabusViewState extends State<SyllabusView> {
                         padding: const EdgeInsets.all(16),
                         child: ErrorNote(error!, onRetry: _load),
                       )
-                    : const Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
+                    : const Center(child: Loader()))
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(

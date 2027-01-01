@@ -11,6 +11,7 @@ import FinishRequest from "./FinishRequest.jsx";
 import WaitingScreen from "./WaitingScreen.jsx";
 import { requestComplete } from "../data/joinRequest.js";
 import Icon from "./Icon.jsx";
+import { LoadingPage } from "./Loader.jsx";
 import { isStandalone, parentLoginLive } from "../pwa/install.js";
 
 // Parents get their own, separate screens (loaded only for them).
@@ -293,7 +294,7 @@ export default function AuthGate({ children }) {
 
   if (state.status === "admin") {
     return (
-      <Suspense fallback={<main className="auth-screen" aria-busy="true" />}>
+      <Suspense fallback={<LoadingPage />}>
         <AdminSchools user={state.user} inSchool={state.schools.length > 0} />
       </Suspense>
     );
@@ -301,7 +302,7 @@ export default function AuthGate({ children }) {
 
   if (state.status === "parent") {
     return (
-      <Suspense fallback={<main data-clarity-mask="True" className="auth-screen" aria-busy="true" />}>
+      <Suspense fallback={<LoadingPage data-clarity-mask="True" />}>
         <ParentApp phone={state.phone} />
       </Suspense>
     );
@@ -315,7 +316,7 @@ export default function AuthGate({ children }) {
     // Opened from the home screen: an app sign-in, not the marketing page.
     if (isStandalone()) return <AppWelcome onStaff={signIn} onParent={() => showParentLogin(true)} error={error} />;
     return (
-      <Suspense fallback={<main className="auth-screen" aria-busy="true" />}>
+      <Suspense fallback={<LoadingPage />}>
         <Landing onLogin={signIn} onParentLogin={() => showParentLogin(true)} error={error} />
       </Suspense>
     );
@@ -324,7 +325,7 @@ export default function AuthGate({ children }) {
   // Signed-in session still resolving: a quiet screen rather than a flash of
   // the landing page.
   if (state.status === "loading") {
-    return <main data-clarity-mask="True" className="auth-screen" aria-busy="true" />;
+    return <LoadingPage data-clarity-mask="True" />;
   }
 
   if (state.status === "checking") return (

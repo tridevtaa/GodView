@@ -160,7 +160,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       body: app.session == null
           ? const _Note('Import your students first; attendance is kept per session.')
           : app.students == null
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : groups.isEmpty
           ? _Note(app.leads ? 'No classes this session yet.' : 'You’re not a class teacher this session. The owner sets class teachers in Staff, App access.')
           : group == null
@@ -338,7 +338,7 @@ class _RegisterState extends State<_Register> {
                 },
               ),
             )
-          : const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+          : const Center(child: Loader());
     }
     final counts = <String, int>{};
     for (final v in marks!.values) {
@@ -602,7 +602,7 @@ class _OverviewState extends State<_Overview> {
         child: ErrorNote(error, onRetry: _load),
       );
     }
-    if (rows == null) return const Center(child: CircularProgressIndicator(strokeWidth: 2.5));
+    if (rows == null) return const Center(child: Loader());
     final list = rows!;
     final app = widget.app;
     final present = list.fold(0, (t, r) => t + _n(r['present']) + _n(r['late']));
@@ -736,7 +736,7 @@ class _AttendanceReportState extends State<AttendanceReport> {
         future: source,
         builder: (ctx, snapshot) {
           if (snapshot.hasError) return ErrorNote('Couldn’t load monthly attendance.', onRetry: () => setState(() => source = monthlyRegister(widget.session, widget.day)));
-          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          if (!snapshot.hasData) return const Center(child: Loader());
           final list = monthlyRows(widget.students, snapshot.data!, n)..sort((a, b) => (b[5] as int).compareTo(a[5] as int));
           final visible = list.where((r) => !repeated || (r[5] as int) >= 3).toList();
           return Column(

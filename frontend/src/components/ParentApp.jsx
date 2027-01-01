@@ -58,6 +58,7 @@ import { useSwipeTabs } from "../pwa/swipeTabs.js";
 import { usePageHistory } from "../pwa/pageHistory.js";
 import { attendanceRate, familyGrades, parentDestination } from "../data/parentHome.js";
 import { saveReport } from "../data/saveReport.js";
+import Loader from "./Loader.jsx";
 import ParentAgenda from "./ParentAgenda.jsx";
 import ParentProfile from "./ParentProfile.jsx";
 import { followSchoolAccent } from "../data/accent.js";
@@ -861,7 +862,7 @@ function ChildAttendance({ child }) {
         <button type="button" aria-label="Next month" disabled={!offset} onClick={() => setOffset(offset - 1)}>›</button>
       </header>
       {days === false ? <p role="alert">Couldn’t load attendance. {retryButton}</p> :
-       !days ? <p role="status">Loading attendance…</p> :
+       !days ? <Loader block /> :
        !days.length ? <Empty small about="attendance" title="No attendance this month" /> : (
         <>
           <strong>{attendanceRate(days)}% present</strong>

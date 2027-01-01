@@ -464,7 +464,7 @@ class _StaffAttendanceScreenState extends State<StaffAttendanceScreen> {
             if (rows == null)
               const Padding(
                 padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                child: Center(child: Loader()),
               )
             else if (people.isEmpty && error == null)
               const EmptyNote('No staff sign in to Godview yet. The owner adds them in App access.')

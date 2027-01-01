@@ -153,7 +153,7 @@ class _NoticesScreenState extends State<NoticesScreen> {
               child: ErrorNote(error!, onRetry: () => _load(app)),
             )
           : list == null
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : RefreshIndicator(
               onRefresh: () => _load(app),
               child: list.isEmpty

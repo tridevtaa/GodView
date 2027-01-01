@@ -180,7 +180,7 @@ class _StudentsScreenState extends State<StudentsScreen> {
                             )
                           : const Padding(
                               padding: EdgeInsets.all(40),
-                              child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                              child: Center(child: Loader()),
                             ),
                     )
                   else if (view == 'classes' && open == null)

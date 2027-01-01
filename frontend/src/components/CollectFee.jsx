@@ -9,6 +9,7 @@ import Receipt from "./Receipt.jsx";
 import Icon from "./Icon.jsx";
 import { haptic } from "../pwa/haptics.js";
 import { today as todayStr } from "../data/dates.js";
+import Loader from "./Loader.jsx";
 
 
 // Collect a fee without leaving the page: pick the student (skipped when
@@ -110,7 +111,7 @@ export default function CollectFee({ school, students, student: given = null, on
                 {error && <p className="field-error">{error}</p>}
               </div> : <>
               <p>Receipt {confirmed.receipt_no}</p>
-              {fetching ? <p>Loading receipt…</p> : (
+              {fetching ? <Loader block /> : (
                 <>
                   <p>Couldn’t load the receipt. You can retry without collecting again.</p>
                   <button className="btn btn-primary" onClick={() => loadReceipt(confirmed)}>Retry receipt</button>
@@ -140,7 +141,7 @@ export default function CollectFee({ school, students, student: given = null, on
                 )}
               </div>
               {error && <p className="field-error">{error}</p>}
-              {!ledger && !error && <p className="row-sub">Loading…</p>}
+              {!ledger && !error && <Loader block />}
               {ledger && <CollectForm key={student.id} dues={ledger.dues} sid={[...ledger.dues].sort(payOrder).at(-1)?.session_id} onCancel={onClose} onSave={save} />}
             </>
           )}

@@ -9,6 +9,7 @@ import { haptic } from "../pwa/haptics.js";
 import { describeDues, isEarlier, isMisc, isMonth, isTransport, n, payOrder, shortHead } from "../data/feeDues.js";
 import CollectForm from "./CollectForm.jsx";
 import { today } from "../data/dates.js";
+import Loader from "./Loader.jsx";
 
 const shortDate = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
 const dayMonth = (d) => (d ? new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
@@ -61,7 +62,7 @@ export default function FeeLedger({ school, person, sessionId, canEdit, onChange
       <button className="btn btn-secondary" onClick={load}>Reload fees</button>
     </div>
   );
-  if (!ledger) return <p className="row-sub">Loading…</p>;
+  if (!ledger) return <Loader block />;
 
   const { dues, payments, heads, sessions } = ledger;
   const todayStr = today();

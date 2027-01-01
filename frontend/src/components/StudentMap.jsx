@@ -9,6 +9,7 @@ import { findPlace, kmBetween, placesAround } from "../data/osm.js";
 import { findOnGoogle, hasMaps } from "../data/googlePlaces.js";
 import { Photo, gradeLabel } from "./PersonCard.jsx";
 import Icon from "./Icon.jsx";
+import Loader from "./Loader.jsx";
 
 // Pins run from red (a few students) through amber to deep indigo (many).
 // Fixed steps, so a village keeps its colour when filters change.
@@ -244,7 +245,7 @@ export default function StudentMap({ school, students, allStudents, canEdit, onO
         {error && <p className="notice notice-error smap-error">{error}</p>}
 
         {areas === null ? (
-          <p className="row-sub smap-pad">Loading…</p>
+          <Loader block />
         ) : firstRun ? (
           <div className="smap-pad smap-setup">
             <span className="smap-setup-icon">

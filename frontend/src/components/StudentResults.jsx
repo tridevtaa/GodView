@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteResult, listResults, saveResult } from "../data/api.js";
 import Icon from "./Icon.jsx";
 import ReportCard from "./ReportCard.jsx";
+import Loader from "./Loader.jsx";
 
 const EMPTY = { exam: "", subject: "", marks: "", max_marks: "100" };
 const pct = (r) => (r.marks !== null && r.max_marks ? Math.round((r.marks / r.max_marks) * 100) : null);
@@ -82,7 +83,7 @@ export default function StudentResults({ school, person, sessionId, me, isAdmin,
       )}
       {card && <ReportCard school={school} person={person} sessionId={sessionId} results={results} onClose={() => setCard(false)} />}
       {results === null ? (
-        <p className="row-sub">Loading…</p>
+        <Loader block />
       ) : byExam.length === 0 ? (
         <Empty title="No results yet" />
       ) : (
