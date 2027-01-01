@@ -147,7 +147,7 @@ class _VisitorsScreenState extends State<VisitorsScreen> {
             )
           : null,
       body: rows == null && error == null
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 110), children: [

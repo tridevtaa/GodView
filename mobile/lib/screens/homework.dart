@@ -188,7 +188,7 @@ class _HomeworkScreenState extends State<HomeworkScreen> {
           : error != null && items == null
               ? Padding(padding: const EdgeInsets.all(16), child: ErrorNote(error!, onRetry: () => _load(app)))
               : items == null
-                  ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+                  ? const Center(child: Loader())
                   : RefreshIndicator(
                       onRefresh: () => _load(app),
                       child: ListView(

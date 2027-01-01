@@ -206,7 +206,7 @@ class _OneMailState extends State<OneMail> {
         if (mail['confirmed'] != true) const _Note('We couldn’t confirm who sent this. Check before you act on it.', back: Color(0xFFFDF3E4), color: Color(0xFF8A4D00)),
         if (todo.isNotEmpty) _Note(todo),
         if (failed) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Couldn’t open the email. Close it and try again.', style: TextStyle(color: C.danger))),
-        if (got == null && !failed) const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: CircularProgressIndicator())),
+        if (got == null && !failed) const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: Loader())),
         for (final f in files)
           Padding(
             padding: const EdgeInsets.only(top: 12),

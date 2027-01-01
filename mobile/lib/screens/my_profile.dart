@@ -80,7 +80,7 @@ class _MyProfileScreenState extends State<MyProfileScreen> {
       body: failed && p == null
           ? Padding(padding: const EdgeInsets.all(16), child: ErrorNote('Couldn’t load your profile. Check your internet and try again.', onRetry: _load))
           : p == null
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2.5))
+          ? const Center(child: Loader())
           : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 40), children: _body(p)),
     );
   }

@@ -5,6 +5,7 @@ import { parentMessages } from "../data/parentHome.js";
 import Icon from "./Icon.jsx";
 import { onFresh } from "../pwa/fresh.js";
 import { haptic } from "../pwa/haptics.js";
+import Loader from "./Loader.jsx";
 
 const KIND = { leave: "Leave", certificate: "Certificate", message: "Message" };
 const STATUS = {
@@ -180,7 +181,7 @@ export default function Chat({ studentId, viewer, me, canSend = true, canAnswer 
         </div>
       )}
       <div className="chat-scroll" ref={scroller} onScroll={onScroll}>
-        {items === null && !error && <p className="row-sub chat-empty">Loading…</p>}
+        {items === null && !error && <Loader block />}
         {items?.length === 0 && (
           <Empty title="No messages yet" text={viewer === "staff" ? "Write to the parents below." : "Write to the school below."} />
         )}

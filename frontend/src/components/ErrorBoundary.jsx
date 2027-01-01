@@ -1,4 +1,5 @@
 import { Component } from "react";
+import { LoadingPage } from "./Loader.jsx";
 import { isStaleRelease, reloadForNewRelease } from "../pwa/release.js";
 
 // If a screen crashes, show what happened and a way out instead of a blank
@@ -17,7 +18,7 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children;
-    if (this.state.reloading) return <main className="auth-screen" aria-busy="true" />;
+    if (this.state.reloading) return <LoadingPage />;
     return (
       <main className="auth-screen">
         <div className="auth-card">

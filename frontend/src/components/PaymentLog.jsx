@@ -5,6 +5,7 @@ import { deviceName } from "../data/device.js";
 import { downloadCsv } from "../data/exportCsv.js";
 import { METHODS, rupees } from "../data/money.js";
 import Icon from "./Icon.jsx";
+import Loader from "./Loader.jsx";
 
 const PAGE = 100;
 const when = (t) =>
@@ -158,7 +159,7 @@ export default function PaymentLog({ school, header }) {
             {loading ? "Loading…" : "Show older"}
           </button>
         )}
-        {loading && !rows.length && <p className="row-sub plog-empty">Loading…</p>}
+        {loading && !rows.length && <Loader block />}
       </div>
     </>
   );

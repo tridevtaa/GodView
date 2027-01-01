@@ -1601,6 +1601,23 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('loading: the spinning logo', skip: !preview, (t) async {
+    t.view.physicalSize = const Size(390 * 3, 844 * 3);
+    t.view.devicePixelRatio = 3;
+    await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: const Scaffold(backgroundColor: C.appBg, body: Center(child: Loader()))));
+    var at = 0;
+    for (final ms in [0, 700, 1000, 1400, 2700]) {
+      await t.pump(Duration(milliseconds: ms - at));
+      at = ms;
+      await expectLater(find.byType(Loader), matchesGoldenFile('goldens/loader-${ms.toString().padLeft(4, '0')}.png'));
+    }
+    // Still, for people who ask for less motion
+    await t.pumpWidget(MaterialApp(home: MediaQuery(data: const MediaQueryData(disableAnimations: true), child: Center(child: Loader(key: UniqueKey())))));
+    await t.pumpAndSettle();
+    expect(find.byType(Loader), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('welcome', skip: !preview, (t) async {
     t.view.physicalSize = const Size(390 * 3, 844 * 3);
     t.view.devicePixelRatio = 3;

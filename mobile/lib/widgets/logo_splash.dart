@@ -4,6 +4,8 @@ import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'loader.dart';
+
 // The opening screen: the Godview eye drawn in, then alive while the app
 // checks who's signed in. The colours and shapes follow the app icon
 // (../frontend/public/icon-512.png), measured on its 512 grid. The native
@@ -13,7 +15,8 @@ import 'package:flutter/services.dart';
 const splashIndigo = Color(0xFF1D2366);
 const introLength = Duration(milliseconds: 1500);
 
-// The splash: the eye drawn in at the centre, alive while access is checked.
+// The splash: the logo drawn in at the centre, then spinning (loader.dart)
+// while access is checked.
 class LogoSplash extends StatelessWidget {
   const LogoSplash({super.key, this.text, this.intro = true});
   final String? text; // under the logo once it's drawn
@@ -38,18 +41,34 @@ class LogoStage extends StatefulWidget {
 
 class _LogoStageState extends State<LogoStage> with TickerProviderStateMixin {
   late final intro = AnimationController(vsync: this, duration: introLength, value: widget.intro ? 0 : 1);
-  late final idle = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200));
+  late final idle = AnimationController(vsync: this, duration: spins ? spinLoop : const Duration(milliseconds: 4200));
+  bool get spins => widget.content == null;
+  bool handed = false; // the drawn logo has given way to the spinning one
   late final lift = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
 
   @override
   void initState() {
     super.initState();
     if (widget.intro) {
-      intro.forward().whenComplete(() => mounted ? idle.repeat() : null);
+      intro.forward().whenComplete(_live);
     } else {
-      idle.repeat();
+      _live();
     }
     if (widget.content != null) lift.forward();
+  }
+
+  void _live() {
+    if (!mounted) return;
+    if (!spins) {
+      idle.repeat();
+      return;
+    }
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return;
+    idle.forward(from: 0).whenComplete(() {
+      if (!mounted) return;
+      handed = true;
+      idle.repeat();
+    });
   }
 
   @override
@@ -117,10 +136,17 @@ class _LogoStageState extends State<LogoStage> with TickerProviderStateMixin {
                         // With a child, CustomPaint takes the width it's given; keep it square.
                         painter: _OrbitPainter(shown: ring, turn: i),
                         child: Center(
-                          child: CustomPaint(
-                            size: Size.square(size),
-                            painter: _EyePainter(trace: _part(0, 0.38, Curves.easeInOutCubic), fill: _part(0.22, 0.5), open: _part(0.42, 0.7, Curves.easeOutBack), look: _look(i), blink: _blink(i)),
-                          ),
+                          child: Stack(alignment: Alignment.center, children: [
+                            if (spins && (handed || i > 0)) CustomPaint(size: Size(size, size * 0.86), painter: SpinPainter(i, lit: true)),
+                            if (!spins || (!handed && i < 0.06))
+                              Opacity(
+                                opacity: spins ? 1 - i / 0.06 : 1,
+                                child: CustomPaint(
+                                  size: Size.square(size),
+                                  painter: _EyePainter(trace: _part(0, 0.38, Curves.easeInOutCubic), fill: _part(0.22, 0.5), open: _part(0.42, 0.7, Curves.easeOutBack), look: spins ? 0 : _look(i), blink: spins ? 0 : _blink(i)),
+                                ),
+                              ),
+                          ]),
                         ),
                       ),
                     ),

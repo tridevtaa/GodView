@@ -589,7 +589,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
                 if (failed)
                   Tile(onTap: _load, child: const Text('Couldn’t load your AI staff. Tap to try again.', style: TextStyle(color: C.text2)))
                 else if (g == null)
-                  const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: CircularProgressIndicator()))
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Loader()))
                 else
                   const Text('The school’s owner can hire them here.', style: TextStyle(fontSize: 15, color: C.text2)),
               ]),

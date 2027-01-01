@@ -9,6 +9,7 @@ import ReactDOM from 'react-dom/client'
 const App = lazy(() => import('./App.jsx'))
 import AuthGate from './components/AuthGate.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
+import { LoadingPage } from './components/Loader.jsx'
 import './App.css'
 import './pwa/install.js'
 import './pwa/links.js'
@@ -41,7 +42,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <ErrorBoundary>
       <AuthGate>
-        <Suspense fallback={<main className="auth-screen" aria-busy="true" />}>
+        <Suspense fallback={<LoadingPage />}>
           <App />
         </Suspense>
       </AuthGate>

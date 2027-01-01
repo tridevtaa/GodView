@@ -256,7 +256,7 @@ class _FeesScreenState extends State<FeesScreen> {
                     const SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.all(40),
-                        child: Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+                        child: Center(child: Loader()),
                       ),
                     )
                   else if (view == 'today')

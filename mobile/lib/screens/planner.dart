@@ -151,7 +151,7 @@ class _CalendarState extends State<_Calendar> {
                     padding: const EdgeInsets.all(16),
                     child: ErrorNote(error!, onRetry: _load),
                   )
-                : const Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
+                : const Center(child: Loader()))
           : CalendarAgenda(
               items: calendarItems(list, notices),
               onTap: edits ? (it) => _edit(it.row) : null,
@@ -453,7 +453,7 @@ class _DatesheetState extends State<_Datesheet> {
                           padding: const EdgeInsets.all(16),
                           child: ErrorNote(error!, onRetry: _load),
                         )
-                      : const Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
+                      : const Center(child: Loader()))
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
@@ -801,7 +801,7 @@ class _TimetableState extends State<_Timetable> {
                         padding: const EdgeInsets.all(16),
                         child: ErrorNote(error!, onRetry: _load),
                       )
-                    : const Center(child: CircularProgressIndicator(strokeWidth: 2.5)))
+                    : const Center(child: Loader()))
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
