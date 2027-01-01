@@ -1,15 +1,15 @@
 import { useEffect, useRef } from "react";
 
 // While something loads: the Godview logo as a fidget spinner. The eye stays
-// still and the triangle gets a flick, blurs round it and glides back into
-// place. The app draws the same (mobile/lib/widgets/loader.dart).
-const LOOP = 2400;
+// still and the triangle gets a flick, blurs round it, glides back into
+// place, and the eye blinks. The app draws the same (mobile/lib/widgets/loader.dart).
+const LOOP = 2900;
 const EYE = 56, MIDDLE = 57.33; // the eye's height and the triangle's middle, on the logo's grid (Logo.jsx)
 const RINGS = [[26, "#070f99"], [14, "#fff"], [9, "#74bff2"], [4.5, "#150b14"]];
 
 // How far round (in turns): drawn back a little, then three turns, slowing down
 function turned(t) {
-  const back = 0.035, pull = Math.min(1, Math.max(0, t / 0.14)), u = Math.max(0, (t - 0.14) / 0.86);
+  const back = 0.035, pull = Math.min(1, Math.max(0, t / 0.116)), u = Math.min(1, Math.max(0, (t - 0.116) / 0.712));
   return -back * pull * pull * (3 - 2 * pull) + (3 + back) * u * u * (10 - 20 * u + 15 * u * u - 4 * u * u * u);
 }
 
@@ -31,13 +31,15 @@ function draw(ctx, t) {
   // The blur: where it was over the last moments
   const now = turned(t);
   for (let k = 36; k > 0; k--) {
-    const was = turned(Math.max(0, t - k * 0.0014));
+    const was = turned(Math.max(0, t - k * 0.00116));
     if (Math.abs(now - was) > 0.002) triangle(was, 0.08 * (1 - k / 40));
   }
   triangle(now, 1);
-  for (const [r, color] of RINGS) {
+  // The blink, once it has stopped: what's inside the blue closes to a line
+  const shut = 1 - 0.94 * Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.83) / 0.1)));
+  for (const [i, [r, color]] of RINGS.entries()) {
     ctx.beginPath();
-    ctx.arc(50, EYE, r, 0, 2 * Math.PI);
+    ctx.ellipse(50, EYE, r, i ? r * shut : r, 0, 0, 2 * Math.PI);
     ctx.fillStyle = color;
     ctx.fill();
   }

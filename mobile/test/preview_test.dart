@@ -1606,7 +1606,7 @@ void main() {
     t.view.devicePixelRatio = 3;
     await t.pumpWidget(MaterialApp(debugShowCheckedModeBanner: false, theme: godviewTheme(), home: const Scaffold(backgroundColor: C.appBg, body: Center(child: Loader()))));
     var at = 0;
-    for (final ms in [0, 700, 1000, 1400, 2700]) {
+    for (final ms in [0, 700, 1000, 1400, 2480, 2550, 2800]) {
       await t.pump(Duration(milliseconds: ms - at));
       at = ms;
       await expectLater(find.byType(Loader), matchesGoldenFile('goldens/loader-${ms.toString().padLeft(4, '0')}.png'));

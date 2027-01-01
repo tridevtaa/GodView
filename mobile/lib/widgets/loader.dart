@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 // While something loads: the Godview logo as a fidget spinner. The eye stays
-// still and the triangle gets a flick, blurs round it and glides back into
-// place. The same as on the web (frontend/src/components/Loader.jsx).
-const spinLoop = Duration(milliseconds: 2400);
+// still and the triangle gets a flick, blurs round it, glides back into
+// place, and the eye blinks. The same as on the web (frontend/src/components/Loader.jsx).
+const spinLoop = Duration(milliseconds: 2900);
 
 class Loader extends StatefulWidget {
   const Loader({super.key, this.size = 56});
@@ -73,7 +73,7 @@ class SpinPainter extends CustomPainter {
   // How far round (in turns): drawn back a little, then three turns, slowing down
   static double _turned(double t) {
     const back = 0.035;
-    final pull = (t / 0.14).clamp(0.0, 1.0), u = math.max(0.0, (t - 0.14) / 0.86);
+    final pull = (t / 0.116).clamp(0.0, 1.0), u = ((t - 0.116) / 0.712).clamp(0.0, 1.0);
     return -back * pull * pull * (3 - 2 * pull) + (3 + back) * u * u * (10 - 20 * u + 15 * u * u - 4 * u * u * u);
   }
 
@@ -98,12 +98,14 @@ class SpinPainter extends CustomPainter {
     // The blur: where it was over the last moments
     final now = _turned(t);
     for (var k = 36; k > 0; k--) {
-      final was = _turned(math.max(0, t - k * 0.0014));
+      final was = _turned(math.max(0, t - k * 0.00116));
       if ((now - was).abs() > 0.002) _triangle(canvas, was, 0.08 * (1 - k / 40));
     }
     _triangle(canvas, now, 1);
-    for (final (r, color) in _rings) {
-      canvas.drawCircle(_eye, r, Paint()..color = color);
+    // The blink, once it has stopped: what's inside the blue closes to a line
+    final shut = 1 - 0.94 * math.sin(math.pi * ((t - 0.83) / 0.1).clamp(0.0, 1.0));
+    for (final (i, (r, color)) in _rings.indexed) {
+      canvas.drawOval(Rect.fromCenter(center: _eye, width: r * 2, height: r * 2 * (i > 0 ? shut : 1)), Paint()..color = color);
     }
     canvas.restore();
   }
