@@ -1,7 +1,8 @@
 # AI staff
 
 Eight roles an owner can hire, each with a monthly price and jobs of their
-own. They get the work ready; a person approves it. Nothing goes out by itself.
+own. They get the work ready; a person approves it. Nothing goes out by itself
+unless an owner or admin has turned on its automation.
 
 | Role | Monthly | Gets ready | Report |
 | --- | --- | --- | --- |
@@ -13,6 +14,24 @@ own. They get the work ready; a person approves it. Nothing goes out by itself.
 | Transport head | ₹2,500 | Bus papers ending within 30 days; bus children with no stop | Bus seats taken, stops, papers in order |
 | Sales & canvassing | ₹2,000 | New parents to call; the canvassing list; enquiries gone quiet; asking settled families to recommend the school | Admissions funnel over a year, positive leads |
 | Admin head (`office`) | ₹2,500 | Children with no birth certificate or Aadhaar on record | Documents complete, school papers and when they end, new CBSE circulars |
+
+## Automations
+
+Under AI staff, owners and admins can let a job go by itself: when, for fees how
+many days late (or before) and how often, on WhatsApp too, and the words
+(`ai_auto`, `ai_auto_list`, `ai_auto_set`). All are off to begin with. Which jobs
+can, and the times to choose from, are in `ai_auto_jobs`; calls, UPI payments,
+cover, falling marks, bus papers and enquiries always wait for a person.
+
+- `ai_auto_tick` runs every ten minutes and sends what is due, once a day, in
+  the two hours after the time chosen. Nobody to write to yet: it looks again.
+- It acts as the person who turned it on, with their access at that moment, or
+  as the owner once they have left.
+- A job that goes by itself isn't listed as waiting. If it fails, it is, and the
+  list says the last one didn't go out.
+- While fees or absences go by themselves, the fixed app notes about them (fees
+  on Mondays, absences at 11) skip that school.
+- WhatsApp joins in once Meta has approved the words.
 
 ## Calls
 

@@ -95,9 +95,11 @@ Deno.serve(async (req) => {
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // The database itself; a bulk message too, when an automation sent it
+  const ours = same(req.headers.get("x-push-secret") ?? "", Deno.env.get("PUSH_SECRET") ?? "");
   if (daily || cancelled || access || nudge || hire || chat) {
-    if (!same(req.headers.get("x-push-secret") ?? "", Deno.env.get("PUSH_SECRET") ?? "")) return reply({ sent: 0 }, 401);
-  } else {
+    if (!ours) return reply({ sent: 0 }, 401);
+  } else if (!(batch && ours)) {
     const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
     const { data: who } = await admin.auth.getUser(jwt);
     if (!who?.user) return reply({ sent: 0 }, 401);

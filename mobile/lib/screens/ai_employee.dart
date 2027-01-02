@@ -22,6 +22,7 @@ import '../widgets/ai_scenes.dart';
 import '../widgets/common.dart';
 import '../widgets/upi_claims.dart' show confirmUpi, rejectUpi;
 
+part 'ai_auto.dart';
 part 'ai_chat.dart';
 part 'ai_check.dart';
 part 'ai_inbox.dart';
@@ -464,6 +465,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
   DbRow? got; // premium, staff, jobs
   DbRow? box; // the school's email: admin, address, mails
   DbRow? talk; // its WhatsApp: admin, number, chats
+  List<DbRow> autos = const []; // what they may do by themselves
   List<DbRow>? tells; // what each of them has to tell
   late bool play = widget.brief; // as soon as it's here
   bool failed = false, seen = true;
@@ -528,6 +530,20 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     );
   }
 
+  Future<void> _auto() async {
+    try {
+      final r = await aiAutos(widget.app.school.id);
+      if (mounted) setState(() => autos = r);
+    } catch (_) {
+      // The page stands without it
+    }
+  }
+
+  Future<void> _automations(List<DbRow> staff) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AutoScreen(app: widget.app, staff: staff, first: autos, talk: talk)));
+    if (mounted) await _load();
+  }
+
   Future<void> _talk() async {
     try {
       final r = await schoolChats(widget.app.school.id);
@@ -566,6 +582,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     unawaited(_post());
     unawaited(_tell());
     unawaited(_talk());
+    unawaited(_auto());
     try {
       final r = await aiEmployeeJobs(widget.app.school.id);
       if (mounted) {
@@ -652,6 +669,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
       backgroundColor: C.appBg,
       appBar: AppBar(title: const Text('AI staff'), actions: [
         if (talk?['number'] != null) IconButton(tooltip: 'WhatsApp', onPressed: _inbox, icon: const WaIcon(size: 25)),
+        if (autos.isNotEmpty) IconButton(tooltip: 'Automations', onPressed: () => _automations([for (final p in all) if (p['status'] != null) p]), icon: const Icon(Icons.bolt_outlined, size: 27)),
         if (box?['admin'] == true && all.any((p) => p['status'] != null)) IconButton(tooltip: 'School email', onPressed: _setUp, icon: const Icon(Icons.mail_outline_rounded)),
       ]),
       body: RefreshIndicator(
@@ -762,6 +780,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   bool seen = true; // played today
   DbRow? box; // the school's email
   DbRow? talk; // its WhatsApp
+  List<DbRow> autos = const []; // what they may do by themselves
   Timer? timer;
 
   AiRole get about => aiRoles[widget.role]!;
@@ -773,6 +792,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
     _history();
     _report();
     _post();
+    _auto();
     // Someone who writes on WhatsApp waits now
     unawaited(_talk().then((_) {
       if (mounted && talk?['number'] != null) timer = Timer.periodic(const Duration(seconds: 30), (_) => _talk());
@@ -783,6 +803,15 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   void dispose() {
     timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _auto() async {
+    try {
+      final r = await aiAutos(widget.app.school.id);
+      if (mounted) setState(() => autos = r);
+    } catch (_) {
+      // The page stands without it
+    }
   }
 
   Future<void> _talk() async {
@@ -840,6 +869,7 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
     unawaited(_report());
     unawaited(_post());
     unawaited(_talk());
+    unawaited(_auto());
     try {
       final r = await aiEmployeeJobs(widget.app.school.id);
       if (mounted) setState(() => got = r);
@@ -875,6 +905,28 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   }
 
   Widget _task(String job, DbRow? j) {
+    final auto = autos.where((a) => a['job'] == job && a['on'] == true).firstOrNull;
+    if (j == null && auto != null && aiJobs.containsKey(job)) {
+      return InkWell(
+        onTap: () => _then(AutoSheet(app: widget.app, auto: auto, talk: talk)),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 11, 14, 11),
+          child: Row(children: [
+            Pic(aiJobs[job]!.pic, size: 28),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(about.does[job]!, style: const TextStyle(fontSize: 15, height: 1.35, color: C.text2)),
+                Text(autoRule(auto), style: const TextStyle(fontSize: 13, height: 1.5, color: C.text2)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            const Icon(Icons.bolt_outlined, size: 22, color: C.text2),
+          ]),
+        ),
+      );
+    }
     if (j == null) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(18, 11, 12, 11),
@@ -1057,7 +1109,7 @@ class _History extends StatelessWidget {
             decoration: const ShapeDecoration(shape: StadiumBorder(), color: Color(0xFFE5F4EE)),
             child: Text.rich(TextSpan(children: [const WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: EdgeInsets.only(right: 5), child: Icon(Icons.check_rounded, size: 15, color: Color(0xFF1C6B50)))), TextSpan(text: good)]), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1C6B50))),
           ),
-        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, ${d['job'] == 'chat' ? 'sent' : job == null ? 'done' : d['job'] == 'upi' ? 'decided' : job.results.isEmpty ? 'approved' : 'called'} by ${d['by']}', style: quiet)),
+        Padding(padding: const EdgeInsets.only(top: 3), child: Text('${DateFormat('h:mm a', 'en_IN').format(at).toLowerCase()}, ${d['auto'] == true ? 'by itself' : '${d['job'] == 'chat' ? 'sent' : job == null ? 'done' : d['job'] == 'upi' ? 'decided' : job.results.isEmpty ? 'approved' : 'called'} by ${d['by']}'}', style: quiet)),
       ]);
     }
 

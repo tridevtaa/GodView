@@ -1467,6 +1467,10 @@ export async function runAiJob(schoolId, job, ids, body, whatsapp = false) {
   if (r.batch) announceBatch(r.batch);
   return r;
 }
+// The jobs they may do by themselves, and how each is set (data/autos.js)
+export const aiAutos = async (schoolId) => must(await supabase.rpc("ai_auto_list", { p_school: schoolId }));
+export const setAuto = async (schoolId, a) =>
+  must(await supabase.rpc("ai_auto_set", { p_school: schoolId, p_job: a.job, p_on: a.on, p_at: a.at, p_after: a.after, p_every: a.every, p_whatsapp: a.whatsapp, p_body: a.body }));
 // What each of them has to tell: figures, drawings and lists (role: only theirs)
 export const aiBrief = async (schoolId, role) => must(await supabase.rpc("ai_brief", { p_school: schoolId, p_role: role ?? null }));
 // UPI payments to check, with what is odd about each

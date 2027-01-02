@@ -157,6 +157,35 @@ Future<void> Function(String schoolId, String job, List<String> ids, String? bod
   if (r['batch'] != null) unawaited(db.functions.invoke('push-message', body: {'batch': r['batch']}).then((_) {}, onError: (_) {}));
 };
 
+// The jobs they may do by themselves and how each is set, for owners and admins
+Future<List<DbRow>> Function(String schoolId) aiAutos = (schoolId) async => List<DbRow>.from(await db.rpc('ai_auto_list', params: {'p_school': schoolId}) as List);
+Future<void> Function(String schoolId, DbRow a) setAuto = (schoolId, a) async => await db.rpc('ai_auto_set', params: {
+  'p_school': schoolId, 'p_job': a['job'], 'p_on': a['on'], 'p_at': a['at'], 'p_after': a['after'], 'p_every': a['every'], 'p_whatsapp': a['whatsapp'] == true, 'p_body': a['body'],
+});
+
+int _mins(String at) => int.parse(at.substring(0, 2)) * 60 + int.parse(at.substring(3, 5));
+
+// "09:30" as "9:30 am"
+String autoClock(String at) {
+  final h = _mins(at) ~/ 60, m = _mins(at) % 60;
+  return '${h % 12 == 0 ? 12 : h % 12}${m == 0 ? '' : ':$m'} ${h < 12 ? 'am' : 'pm'}';
+}
+
+// Every half hour there is to choose from
+List<String> autoTimes(String early, String late) => [for (var t = _mins(early); t <= _mins(late); t += 30) '${'${t ~/ 60}'.padLeft(2, '0')}:${t % 60 == 0 ? '00' : '30'}'];
+
+// When it goes, in one line
+String autoRule(DbRow a) {
+  final at = autoClock('${a['at']}');
+  String days(Object? n) => n == 1 ? '1 day' : '$n days';
+  if (a['everys'] != null) return '$at, from ${days(a['after'])} late, then every ${days(a['every'])}';
+  if (a['afters'] != null) return '$at, ${days(a['after'])} before';
+  return '$at ${switch (a['days']) { 'school' => 'on school days', 'week' => 'Monday to Saturday', _ => 'every day' }}';
+}
+
+// Who it is about now, as the jobs' lines take it
+DbRow autoNow(DbRow a) => DbRow.from((a['found'] as Map?)?['${a['after']}'] as Map? ?? a['now'] as Map? ?? const {'count': 0, 'rupees': 0});
+
 // What each of them has to tell: figures, drawings and lists (role: only theirs)
 Future<List<DbRow>> Function(String schoolId, [String? role]) aiBrief = (schoolId, [role]) async => List<DbRow>.from(await db.rpc('ai_brief', params: {'p_school': schoolId, 'p_role': role}) as List);
 
