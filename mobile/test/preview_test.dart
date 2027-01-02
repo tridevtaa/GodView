@@ -1502,6 +1502,91 @@ void main() {
     expect(find.text('Payment QR'), findsNothing);
   });
 
+  testWidgets('AI staff: automations', skip: !preview, (t) async {
+    final was = (aiEmployeeJobs, schoolChats, aiAutos, setAuto, aiHistory);
+    addTearDown(() {
+      aiEmployeeJobs = was.$1;
+      schoolChats = was.$2;
+      aiAutos = was.$3;
+      setAuto = was.$4;
+      aiHistory = was.$5;
+    });
+    DbRow a(String job, String role, String kind, [DbRow more = const {}]) => {
+      'job': job, 'role': role, 'kind': kind, 'on': false, 'days': 'week', 'at': '10:00', 'early': '09:00', 'late': '19:00', 'after': null, 'afters': null, 'every': null, 'everys': null,
+      'whatsapp': false, 'wa': 'waiting', 'body': null, 'problem': false, 'now': {'count': 3, 'rupees': 0}, 'found': null, ...more,
+    };
+    final list = <DbRow>[
+      a('absent', 'receptionist', 'parents', {'on': true, 'days': 'school', 'at': '11:00', 'body': 'Why?'}),
+      a('birthdays', 'receptionist', 'parents', {'wa': null, 'at': '08:00', 'days': 'all'}),
+      a('visitors', 'receptionist', 'visitors', {'wa': null, 'at': '18:00', 'days': 'all', 'on': true, 'problem': true}),
+      a('fees', 'accountant', 'parents', {'wa': 'approved', 'after': 15, 'afters': [1, 3, 7, 15, 30], 'every': 7, 'everys': [3, 7, 14, 30], 'found': {'3': {'count': 71, 'rupees': 640000}, '15': {'count': 34, 'rupees': 345000}}}),
+      a('tests', 'admissions', 'families'),
+    ];
+    aiEmployeeJobs = (_) async => {'premium': true, 'staff': [for (final (r, n) in [('receptionist', 'Tara'), ('accountant', 'Arjun'), ('admissions', 'Kavya')]) {'role': r, 'name': n, 'price': 3000, 'status': 'working'}], 'jobs': []};
+    schoolChats = (_) async => {'admin': true, 'number': '+91 90000 00001', 'chats': [], 'recent': [], 'done': [], 'words': {'fees': 'Dear parent, school fees of ₹{{amount}} are overdue for {{child}} at Fox High School.\n\nArjun, Accounts'}};
+    aiHistory = (_, _) async => {'since': null, 'month': {}, 'done': [{'id': 'x', 'job': 'fees', 'count': 2, 'names': ['Aarav'], 'by': 'Asha', 'at': DateTime.now().toIso8601String(), 'auto': true}]};
+    aiAutos = (_) async => [for (final x in list) {...x}];
+    final set = <DbRow>[];
+    var fail = true;
+    setAuto = (_, x) async {
+      if (fail) {
+        fail = false;
+        throw Exception('x');
+      }
+      set.add(x);
+      list.firstWhere((y) => y['job'] == x['job']).addAll(x);
+    };
+    Future<void> look(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    final app = sample('owner', plan: 'premium');
+    await shot(t, EmployeeScreen(app: app), 'auto-cards');
+    await t.tap(find.byTooltip('Automations'));
+    await t.pumpAndSettle();
+    await pictures(t);
+    await look('auto-list');
+    expect(find.text('11 am on school days'), findsOneWidget);
+    expect(find.text('The last one didn’t go out'), findsOneWidget);
+    await t.tap(find.byType(Switch).at(3));
+    await t.pumpAndSettle();
+    await look('auto-fees');
+    expect(set, isEmpty);
+    expect(find.text('34 students · ₹3,45,000'), findsOneWidget);
+    await t.tap(find.text('3').first);
+    await t.pumpAndSettle();
+    expect(find.text('71 students · ₹6,40,000'), findsOneWidget);
+    await t.tap(find.text('10 am').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('11:30 am').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('On WhatsApp too'));
+    await t.pumpAndSettle();
+    await look('auto-wa');
+    await t.tap(find.text('Turn on'));
+    await t.pumpAndSettle();
+    expect(find.text('Couldn’t save that. Try again.'), findsOneWidget);
+    await t.tap(find.text('Turn on'));
+    await t.pumpAndSettle();
+    expect([for (final k in ['job', 'on', 'at', 'after', 'every', 'whatsapp']) set.single[k]], ['fees', true, '11:30', 3, 7, true]);
+    expect('${set.single['body']}', contains('gentle reminder'));
+    expect(find.text('11:30 am, from 3 days late, then every 7 days'), findsOneWidget);
+    await t.tap(find.byType(Switch).first);
+    await t.pumpAndSettle();
+    expect((set.last['job'], set.last['on']), ('absent', false));
+    await t.tap(find.text('Reminds families before a test'));
+    await t.pumpAndSettle();
+    expect(find.text('Starts once Meta approves the words.'), findsOneWidget);
+    await t.tapAt(const Offset(20, 20));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: 'accountant', first: await aiEmployeeJobs('')), 'auto-person', size: const Size(390, 1900));
+    await pictures(t);
+    await look('auto-person');
+    expect(find.textContaining('by itself'), findsOneWidget);
+    await t.tap(find.text('11:30 am, from 3 days late, then every 7 days'));
+    await t.pumpAndSettle();
+    expect(find.text('Turn off'), findsOneWidget);
+  });
+
   testWidgets('AI staff: WhatsApp', skip: !preview, (t) async {
     String at(int min) => DateTime.now().subtract(Duration(minutes: min)).toUtc().toIso8601String();
     final was = (aiHistory, aiBrief, aiEmployeeJobs, schoolChats, readChat, replyChat, chatDone, moveChat, runAiJob);

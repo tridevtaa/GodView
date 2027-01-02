@@ -8,7 +8,9 @@ import { Also, BriefOnWa } from "./AiChat.jsx";
 import WaInbox, { WaFace } from "./WaInbox.jsx";
 import { MailList, MailSetup, OneMail, SortMail } from "./AiMail.jsx";
 import { Sheet, useEscape } from "./AiSheet.jsx";
-import { aiBrief, aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob, schoolChats, schoolMail } from "../data/api.js";
+import Automations, { AutoSheet } from "./Automations.jsx";
+import { ruleOf } from "../data/autos.js";
+import { aiAutos, aiBrief, aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob, schoolChats, schoolMail } from "../data/api.js";
 import { AI_JOBS, AI_ROLES, AI_WATCH, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip, waWords } from "../data/aiEmployee.js";
 import { played, setPlayed, slidesOf } from "../data/aiStory.js";
 import { picUrl } from "../data/icons.js";
@@ -468,7 +470,7 @@ function History({ past, person }) {
                         </em>
                       )}
                       <small>
-                        {timeOf(d.at)}, {AI_JOBS[d.job].by ?? (AI_JOBS[d.job].results ? "called" : "approved")} by {d.by}
+                        {timeOf(d.at)}, {d.auto ? "by itself" : <>{AI_JOBS[d.job].by ?? (AI_JOBS[d.job].results ? "called" : "approved")} by {d.by}</>}
                       </small>
                     </div>
                   </li>
@@ -497,9 +499,10 @@ function History({ past, person }) {
 
 // One of them: their portrait, what they do with what is waiting now, the
 // cost, and below it everything they've done.
-function Person({ school, person, jobs, premium, isOwner, past, report, slides, mails, chats, onPlay, onMail, onChat, onJob, onList, onAway, onChanged, onManage, onHired, onBack }) {
+function Person({ school, person, jobs, premium, isOwner, past, report, slides, mails, chats, autos, onAuto, onPlay, onMail, onChat, onJob, onList, onAway, onChanged, onManage, onHired, onBack }) {
   const { title, about, does } = AI_ROLES[person.role];
   const ready = (job) => jobs.find((j) => j.job === job);
+  const byItself = (job) => autos.find((a) => a.job === job && a.on);
   const working = person.status === "working" && premium;
   const tasks = Object.keys(does).sort((a, b) => Boolean(ready(b)) - Boolean(ready(a)));
   return (
@@ -554,6 +557,15 @@ function Person({ school, person, jobs, premium, isOwner, past, report, slides, 
                       <small>{AI_JOBS[job].line(j)}</small>
                     </span>
                     <em>{j.kind === "calls" ? "Call" : "Review"}</em>
+                  </button>
+                ) : working && byItself(job) ? (
+                  <button type="button" className="aip-task is-auto" onClick={() => onAuto(byItself(job))}>
+                    <img src={picUrl(AI_JOBS[job].pic)} alt="" width="28" height="28" decoding="async" />
+                    <span>
+                      {does[job]}
+                      <small>{ruleOf(byItself(job))}</small>
+                    </span>
+                    <Icon name="lightning" size={18} />
                   </button>
                 ) : (
                   <span className="aip-task">
@@ -624,8 +636,9 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
   const [tells, setTells] = useState(null); // ai_brief: [{ role, figures, … }]
   const [story, setStory] = useState(null); // { people, start }: what is playing
   const [box, setBox] = useState(null); // the school's email: { admin, address, mails, done }
+  const [autos, setAutos] = useState([]); // what they may do by themselves, for owners and admins
   const [talk, setTalk] = useState(null); // its WhatsApp: { number, chats, done, words }
-  const [open, setOpen] = useState(null); // { job } | { list } | { person } | { mail } | { sort } | { setup } | { away }
+  const [open, setOpen] = useState(null); // { job } | { list } | { person } | { mail } | { sort } | { setup } | { away } | { auto }
   const [start, setStart] = useState(null); // { id, at }: the WhatsApp chat to open first
   const seq = useRef(0);
   const load = useCallback(() => {
@@ -638,6 +651,10 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
     // The page stands without these if they can't be loaded
     schoolMail(school.id).then(
       (r) => at === seq.current && setBox(r),
+      () => {}
+    );
+    aiAutos(school.id).then(
+      (r) => at === seq.current && setAutos(r),
       () => {}
     );
     aiBrief(school.id).then(
@@ -734,6 +751,8 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
       )}
       {role === "whatsapp" ? (
         talk ? <WaInbox school={school} talk={talk} staff={here.filter((p) => p.status === "working")} start={start} onBack={back} onChanged={load} /> : <div className="card-skeleton aim-wait" aria-busy="true" />
+      ) : role === "auto" ? (
+        <Automations school={school} autos={autos} staff={here} onEdit={(auto) => setOpen({ auto })} onBack={back} onChanged={async () => (setAutos(await aiAutos(school.id)), load())} />
       ) : person ? (
         <Person
           key={role}
@@ -745,6 +764,8 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
           past={past?.role === role ? withMail(past, box, talk) : null}
           report={tells?.find((t) => t.role === role) ?? null}
           slides={slides}
+          autos={autos}
+          onAuto={(auto) => setOpen({ auto })}
           onPlay={(i) => play(role, i)}
           mails={mails.filter((m) => m.role === role)}
           chats={chats.filter((c) => c.role === role)}
@@ -766,6 +787,11 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
               {talk?.number && (
                 <button type="button" className="btn btn-secondary btn-sm" aria-label="WhatsApp" title={talk.number} onClick={() => toChat(null)}>
                   <Icon name="whatsapp" size={16} /> <span>WhatsApp</span>
+                </button>
+              )}
+              {autos.length > 0 && (
+                <button type="button" className="btn btn-secondary btn-sm" aria-label="Automations" onClick={() => show("auto")}>
+                  <Icon name="lightning" size={16} /> <span>Automations</span>
                 </button>
               )}
               {box?.admin && here.length > 0 && (
@@ -805,6 +831,7 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
       {open?.sort && <SortMail mails={sorting} onOpen={(mail) => setOpen({ mail })} onClose={close} />}
       {open?.setup && <MailSetup school={school} box={box} onClose={close} onChanged={load} />}
       {open?.mail && <OneMail school={school} mail={open.mail} admin={box?.admin} staff={here.filter((p) => p.status === "working")} onClose={() => setOpen(open.mail.role ? null : { sort: true })} onDone={() => (setOpen(null), load())} />}
+      {open?.auto && <AutoSheet school={school} auto={open.auto} wa={talk?.words?.[open.auto.job]} onClose={close} onDone={() => (close(), load())} />}
       {open?.brief && talk?.brief && <BriefOnWa school={school} brief={talk.brief} onChanged={load} onClose={close} />}
       {open?.list && <CanvassList school={school} onClose={close} onDone={load} />}
       {(open?.away || open?.job?.kind === "cover") && <Cover school={school} wa={talk?.words?.cover} phones={talk?.phones} onClose={close} onDone={() => (close(), load())} />}
