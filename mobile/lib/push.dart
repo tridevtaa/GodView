@@ -22,8 +22,8 @@ import 'theme.dart' show useMyAccent;
 const _tokenKey = 'godview.pushToken';
 
 class PushTarget {
-  const PushTarget({this.thread, this.notice, this.go, this.child, this.brief = false});
-  final String? thread, notice, go, child; // child: which of a parent's children
+  const PushTarget({this.thread, this.notice, this.go, this.child, this.chat, this.brief = false});
+  final String? thread, notice, go, child, chat; // child: which of a parent's children; chat: one on the school's WhatsApp
   final bool brief; // the AI staff: play today's brief
 
   static PushTarget? fromUrl(Object? url) {
@@ -31,7 +31,7 @@ class PushTarget {
     final q = Uri.parse(Uri.parse('https://godview.in').resolve(url).toString()).queryParameters;
     if (q['thread'] != null) return PushTarget(thread: q['thread']);
     if (q['notice'] != null) return PushTarget(notice: q['notice'], child: q['child']);
-    if (q['go'] != null) return PushTarget(go: q['go'], child: q['child'], brief: q['brief'] == '1');
+    if (q['go'] != null) return PushTarget(go: q['go'], child: q['child'], chat: q['chat'], brief: q['brief'] == '1');
     return null;
   }
 }

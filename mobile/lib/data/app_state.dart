@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../theme.dart';
+import 'ai_employee.dart' show waNews;
 import 'api.dart';
 import 'models.dart';
 
@@ -40,6 +41,7 @@ class AppState extends ChangeNotifier {
   }
 
   int inboxCount = 0; // conversations with unread messages or open requests
+  int waCount = 0; // who waits for an answer on the school's WhatsApp
   String? error;
   bool loading = false;
 
@@ -110,6 +112,7 @@ class AppState extends ChangeNotifier {
     perms = {};
     classTeacherOf = [];
     inboxCount = 0;
+    waCount = 0;
     students = null;
     final refresh = load();
     try {
@@ -142,6 +145,7 @@ class AppState extends ChangeNotifier {
         classTeacherOf = classes;
       }
       if (classroom) unawaited(refreshInbox());
+      unawaited(refreshWa());
       if (session == null) {
         students = [];
       } else {
@@ -173,6 +177,24 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {}
+  }
+
+  // Gives back what it found: null if there is no number, or no answer now
+  Future<DbRow?> refreshWa() async {
+    final at = school.id;
+    if (!hasEmployee || school.raw['plan'] != 'premium') return null;
+    try {
+      final r = await waNews(at);
+      if (school.id != at) return null;
+      final n = _int(r?['count'] ?? 0);
+      if (n != waCount) {
+        waCount = n;
+        notifyListeners();
+      }
+      return r;
+    } catch (_) {
+      return null;
+    }
   }
 
   static int _int(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;

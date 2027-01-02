@@ -33,6 +33,7 @@ import 'package:godview/screens/two_step.dart';
 import 'package:godview/screens/notices.dart';
 import 'package:godview/screens/planner.dart';
 import 'package:godview/screens/results.dart';
+import 'package:godview/push.dart';
 import 'package:godview/screens/shell.dart';
 import 'package:godview/screens/staff_access.dart';
 import 'package:godview/screens/student_fees.dart';
@@ -1255,7 +1256,10 @@ void main() {
       staff.firstWhere((s) => s['role'] == r)['status'] = 'working';
     }
     await t.pumpWidget(const SizedBox());
+    app.waCount = 2;
     await shot(t, AppScope(state: app, child: const Shell()), 'ai-home');
+    await tapMid(t, find.textContaining('2 WhatsApp messages', findRichText: true), tap: false);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/wa-home.png'));
     showMore(t.element(find.byType(HomeScreen)), app);
     await t.pumpAndSettle();
     await pictures(t);
@@ -1421,25 +1425,31 @@ void main() {
       {'id': 'c2', 'role': 'accountant', 'name': 'Neelam', 'sub': 'Kabir Khan, Class 7 A', 'says': 'Voice message', 'at': at(1500), 'ready': false, 'failed': true},
       {'id': 'c4', 'role': null, 'name': '+91 98222 22222', 'sub': 'Not in your records', 'says': 'Do you need a music teacher?', 'at': at(90), 'ready': false},
     ];
+    final recent = <DbRow>[
+      {'id': 'r1', 'role': 'receptionist', 'name': 'Sunita Rani', 'sub': 'Isha Rani, Class 4 A', 'says': 'The school is open from 8:30 am to 2:00 pm, Monday to Saturday.', 'ours': true, 'state': 'read', 'at': at(200)},
+      {'id': 'r2', 'role': 'accountant', 'name': 'Rakesh Jain', 'sub': 'Vivaan Jain, Class 5 A', 'says': 'Thank you', 'ours': false, 'state': 'in', 'at': at(3000)},
+    ];
     aiEmployeeJobs = (_) async => got;
     aiHistory = (_, _) async => {'since': at(9 * 1440), 'month': {}, 'done': []};
     aiBrief = (_, [role]) async => [
       {'role': 'accountant', 'figures': [{'k': 'collected', 'n': 1284500}, {'k': 'overdue', 'n': 416000}], 'upi': {'n': 3, 'sum': 13400, 'odd': 1}},
       {'role': 'receptionist', 'figures': [{'k': 'answered', 'n': 83, 'of': 90}], 'wrote': 12, 'waiting': 5, 'away': 7},
     ];
-    schoolChats = (_) async => {'admin': true, 'number': '+91 90000 00001', 'chats': chats, 'done': [{'id': 'd1', 'role': 'accountant', 'job': 'chat', 'count': 3, 'names': ['Sunita Rani', 'Neelam'], 'by': 'Asha Verma', 'at': at(1500)}], 'words': {'fees': words}};
-    var last = 'n1';
+    schoolChats = (_) async => {'admin': true, 'number': '+91 90000 00001', 'chats': chats, 'recent': recent, 'done': [{'id': 'd1', 'role': 'accountant', 'job': 'chat', 'count': 3, 'names': ['Sunita Rani', 'Neelam'], 'by': 'Asha Verma', 'at': at(1500)}], 'words': {'fees': words}};
+    var last = 'n1', sent = false;
     readChat = (id) async => switch (id) {
       'c1' => {
-        'draft': '₹4,500 is left for Aarav and ₹3,200 for Diya, both due on 10 January. Your payment of ₹6,000 on 24 December is in our records.', 'until': at(-1000), 'sign': 'Arjun, Accounts', 'phone': '+919876543210', 'last': last,
+        'name': 'Rohit Sharma', 'sub': 'Aarav Sharma, Class 5 A and Diya Sharma, Class 2 B', 'role': 'accountant', 'waiting': !sent,
+        'draft': sent ? null : '₹4,500 is left for Aarav and ₹3,200 for Diya, both due on 10 January. Your payment of ₹6,000 on 24 December is in our records.', 'until': at(-1000), 'sign': 'Arjun, Accounts', 'phone': '+919876543210', 'last': last,
         'messages': [
           {'id': 'n0', 'out': true, 'kind': 'text', 'body': words.replaceFirst('{{amount}}', '7,700').replaceFirst('{{child}}', 'Aarav Sharma and Diya Sharma'), 'state': 'read', 'at': at(1460)},
           {'id': 'n1', 'out': false, 'kind': 'text', 'body': 'How much is left for this term? I paid some last week', 'state': 'in', 'at': at(4)},
+          if (sent) {'id': 'n3', 'out': true, 'kind': 'text', 'body': '₹4,500 is left for Aarav.', 'state': 'delivered', 'at': at(0)},
           if (last == 'n2') {'id': 'n2', 'out': false, 'kind': 'text', 'body': 'And the bus fee too please', 'state': 'in', 'at': at(0)},
         ],
       },
-      'c2' => {'until': at(60), 'sign': 'Arjun, Accounts', 'phone': '+919811111111', 'last': 'v', 'messages': [{'id': 'v', 'out': false, 'kind': 'audio', 'body': '', 'url': 'https://x/y.ogg', 'file': {'name': 'Voice message.ogg', 'path': 'p'}, 'state': 'in', 'at': at(1500)}, {'id': 'w', 'out': true, 'kind': 'text', 'body': 'We will call you today.\n\nArjun, Accounts', 'state': 'failed', 'problem': 'More than 24 hours since they wrote', 'at': at(50)}]},
-      _ => {'until': at(-60), 'sign': 'Fox High School', 'last': 'g', 'messages': [{'id': 'g', 'out': false, 'kind': 'text', 'body': 'Do you need a music teacher?', 'state': 'in', 'at': at(90)}]},
+      'c2' => {'waiting': true, 'until': at(60), 'sign': 'Arjun, Accounts', 'phone': '+919811111111', 'last': 'v', 'messages': [{'id': 'v', 'out': false, 'kind': 'audio', 'body': '', 'url': 'https://x/y.ogg', 'file': {'name': 'Voice message.ogg', 'path': 'p'}, 'state': 'in', 'at': at(1500)}, {'id': 'w', 'out': true, 'kind': 'text', 'body': 'We will call you today.\n\nArjun, Accounts', 'state': 'failed', 'problem': 'More than 24 hours since they wrote', 'at': at(50)}]},
+      _ => {'name': '+91 98222 22222', 'sub': 'Not in your records', 'role': chats.where((c) => c['id'] == id).firstOrNull?['role'], 'waiting': true, 'until': at(-60), 'sign': 'Fox High School', 'last': 'g', 'messages': [{'id': 'g', 'out': false, 'kind': 'text', 'body': 'Do you need a music teacher?', 'state': 'in', 'at': at(90)}]},
     };
     final did = <String>[];
     replyChat = (id, seen, body) async {
@@ -1448,6 +1458,7 @@ void main() {
         throw Exception('something new');
       }
       did.add('$id $seen ${body.substring(0, 6)}');
+      sent = true;
       chats.removeWhere((c) => c['id'] == id);
     };
     chatDone = (id, seen) async {
@@ -1464,44 +1475,60 @@ void main() {
 
     await shot(t, EmployeeScreen(app: app), 'wa-cards');
     expect(find.text('2 to answer'), findsOneWidget);
-    await t.tap(find.text('1 WhatsApp message to sort'));
+    await t.tap(find.text('3 messages to answer'));
     await t.pumpAndSettle();
+    await pictures(t);
+    await look('wa-inbox');
+    expect(waOnScreen, isTrue);
     await t.tap(find.text('Do you need a music teacher?'));
     await t.pumpAndSettle();
-    await look('wa-stranger');
-    await t.tap(find.text('Give to someone else'));
+    await t.tap(find.text('Give to'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Tara, Receptionist'));
+    await pictures(t);
+    await look('wa-stranger');
+    await t.tap(find.text('Receptionist'));
     await t.pumpAndSettle();
     expect(did, ['c4 to receptionist']);
-    expect(find.textContaining('to sort'), findsNothing);
+    expect(find.byTooltip('With Tara. Give it to someone else'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(waOnScreen, isFalse);
 
     await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: 'accountant', first: got), 'wa-person', size: const Size(390, 1500));
     expect(find.text('Answered 3 families on WhatsApp'), findsOneWidget);
     expect(find.textContaining('sent by Asha Verma'), findsOneWidget);
+    expect(find.text('Not sent'), findsOneWidget);
     t.view.physicalSize = const Size(390, 844) * t.view.devicePixelRatio;
     await t.pumpAndSettle();
-    await t.scrollUntilVisible(find.text('Rohit Sharma'), 200, scrollable: find.byType(Scrollable).first);
-    await t.ensureVisible(find.text('Rohit Sharma'));
+    await tapMid(t, find.text('Rohit Sharma'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Rohit Sharma'));
-    await t.pumpAndSettle();
+    await pictures(t);
     await look('wa-chat');
-    await t.tap(find.text('Send on WhatsApp'));
+    expect(find.text('Arjun wrote this. Check it, then send.'), findsOneWidget);
+    await t.tap(find.byTooltip('Send on WhatsApp'));
     await t.pumpAndSettle();
-    expect(find.text('Something new came in. Look again before you send.'), findsOneWidget);
+    expect(find.text('They just wrote again. Read it, then send.'), findsOneWidget);
     expect(find.text('And the bus fee too please'), findsOneWidget);
-    await t.tap(find.text('Send on WhatsApp'));
+    await t.tap(find.byTooltip('Send on WhatsApp'));
     await t.pumpAndSettle();
     expect(did.last, 'c1 n2 ₹4,500');
+    await look('wa-sent');
+    expect(t.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(find.text('No answer needed'), findsNothing);
+    await t.pageBack();
+    await t.pumpAndSettle();
     expect(find.text('Rohit Sharma'), findsNothing);
-    await t.tap(find.text('Neelam'));
+    await tapMid(t, find.text('Neelam'));
     await t.pumpAndSettle();
     await look('wa-late');
-    expect(find.text('Call Neelam'), findsOneWidget);
-    await t.tap(find.text('No answer needed'));
+    expect(find.text('Call'), findsOneWidget);
+    await t.tap(find.text('Done'));
     await t.pumpAndSettle();
     expect(did.last, 'done c2');
+    await t.pageBack();
+    await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Overdue fees'), -200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Overdue fees'));
     await t.pumpAndSettle();
@@ -1513,6 +1540,37 @@ void main() {
     await t.pumpAndSettle();
     expect(did.last, 'fees 2 true true');
     await t.pumpWidget(const SizedBox());
+  });
+
+  // From a notification: straight to the chat, the inbox under it
+  testWidgets('AI staff: a WhatsApp notification', skip: !preview, (t) async {
+    final was = (aiEmployeeJobs, schoolChats, readChat);
+    addTearDown(() {
+      aiEmployeeJobs = was.$1;
+      schoolChats = was.$2;
+      readChat = was.$3;
+    });
+    final now = DateTime.now().toUtc();
+    final chat = <String, dynamic>{'id': 'c1', 'role': 'receptionist', 'name': 'Rohit Sharma', 'sub': 'Aarav Sharma, Class 5 A'};
+    aiEmployeeJobs = (_) async => {'staff': [{'role': 'receptionist', 'name': 'Tara', 'status': 'working'}]};
+    schoolChats = (_) async => {'chats': [{...chat, 'says': 'Is the school open tomorrow?', 'at': now.toIso8601String()}]};
+    readChat = (id) async => {...chat, 'waiting': true, 'draft': null, 'last': 'm', 'until': now.add(const Duration(hours: 20)).toIso8601String(), 'messages': [{'id': 'm', 'out': false, 'kind': 'text', 'body': 'Is the school open tomorrow?', 'state': 'in', 'at': now.subtract(const Duration(minutes: 3)).toIso8601String()}]};
+    final app = sample('owner', plan: 'premium'), to = PushTarget.fromUrl('/?go=ai-employee&chat=c1')!;
+    expect((to.go, to.chat), ('ai-employee', 'c1'));
+    t.view.physicalSize = const Size(390, 844) * 3;
+    t.view.devicePixelRatio = 3;
+    await t.pumpWidget(MaterialApp(theme: godviewTheme(), home: Builder(builder: (c) => TextButton(onPressed: () => openWhatsApp(c, app, chat: to.chat), child: const Text('Open')))));
+    await t.tap(find.text('Open'));
+    await t.pumpAndSettle();
+    await pictures(t);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/wa-none.png'));
+    expect(find.text('Tara doesn’t have this answer. Write it yourself.'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('WhatsApp'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(waOnScreen, isFalse);
   });
 
   testWidgets('AI staff: WhatsApp for those who work here', skip: !preview, (t) async {

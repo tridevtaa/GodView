@@ -15,7 +15,7 @@ import '../widgets/hero_home.dart';
 import '../widgets/home_extras.dart';
 import '../widgets/home_more.dart';
 import '../data/api.dart';
-import 'ai_employee.dart' show askHerName;
+import 'ai_employee.dart' show askHerName, openWhatsApp;
 import '../data/models.dart';
 import 'account.dart';
 import 'checkin.dart';
@@ -229,6 +229,9 @@ class _HomeBodyState extends State<_HomeBody> with CustomisableHome {
     final n = app.inboxCount;
     if (app.classroom && n > 0) {
       out.add(AlertItem(pic: 'speech-balloon', bold: n == 1 ? '1 parent' : '$n parents', rest: ' waiting on a reply', onTap: () => Shell.goTo(context, 'messages')));
+    }
+    if (app.waCount > 0) {
+      out.add(AlertItem(pic: 'speech-balloon', bold: '${app.waCount} WhatsApp ${app.waCount == 1 ? 'message' : 'messages'}', rest: ' to answer', onTap: () => openWhatsApp(context, app)));
     }
     final sunday = DateTime.now().weekday == DateTime.sunday;
     if (!sunday && app.seesAttendance) {
