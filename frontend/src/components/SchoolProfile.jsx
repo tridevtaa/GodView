@@ -7,7 +7,7 @@ const BOARDS = ["CBSE", "ICSE / ISC", "State board", "IB", "Cambridge (IGCSE)", 
 
 const FIELDS = [
   ["name", "School name", { required: true, maxLength: 120 }],
-  ["short_name", "Short name (header)", { maxLength: 40, placeholder: "e.g. Mavericks" }],
+  ["short_name", "Short name (phones)", { maxLength: 40, placeholder: "e.g. Mavericks" }],
   ["board", "Board", { maxLength: 60, list: "boards" }],
   ["affiliation_no", "Affiliation no.", { maxLength: 40 }],
   ["udise_code", "UDISE code", { inputMode: "numeric", pattern: "\\d{11}", title: "11 digits", maxLength: 11 }],
