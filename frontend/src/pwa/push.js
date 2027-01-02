@@ -139,7 +139,7 @@ const target = (params) =>
     : params.get("notice")
     ? { notice: params.get("notice"), child: params.get("child") }
     : params.get("go")
-    ? { go: params.get("go"), child: params.get("child"), brief: params.has("brief") }
+    ? { go: params.get("go"), child: params.get("child"), brief: params.has("brief"), chat: params.get("chat") }
     : null;
 
 export function onNotificationOpen(fn) {
@@ -156,7 +156,7 @@ export function onNotificationOpen(fn) {
   const params = new URLSearchParams(window.location.search);
   const first = target(params);
   if (first) {
-    for (const k of ["thread", "notice", "go", "child", "brief"]) params.delete(k);
+    for (const k of ["thread", "notice", "go", "child", "brief", "chat"]) params.delete(k);
     const rest = params.toString();
     window.history.replaceState(window.history.state, "", window.location.pathname + (rest ? `?${rest}` : ""));
     fn(first);

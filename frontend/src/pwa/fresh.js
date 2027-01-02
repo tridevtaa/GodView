@@ -4,7 +4,7 @@
 // reload at once instead of waiting for their next timer.
 
 const EVENT = "godview:fresh";
-const fire = () => window.dispatchEvent(new Event(EVENT));
+export const fire = () => window.dispatchEvent(new Event(EVENT));
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (e) => e.data?.type === "push" && fire());

@@ -348,12 +348,6 @@ Object.assign(AI_JOBS, {
   chat: { pic: "speech-balloon", done: (c) => `Answered ${families(c)} on WhatsApp`, by: "sent" },
 });
 
-// WhatsApp: how long ago, and what became of an answer
-export function sinceText(at, now = Date.now()) {
-  const min = Math.max(0, Math.floor((now - new Date(at)) / 6e4));
-  return min < 1 ? "Just now" : min < 60 ? `${min} min ago` : min < 1440 ? some(Math.floor(min / 60), "hour ago", "hours ago") : some(Math.floor(min / 1440), "day ago", "days ago");
-}
-export const chatState = (state) => ({ queued: "sending", sending: "sending", sent: "sent", delivered: "delivered", read: "read" })[state] ?? "";
 // A reminder in the words WhatsApp approved, as the first person will get it
 export const waWords = (words, person) =>
   words

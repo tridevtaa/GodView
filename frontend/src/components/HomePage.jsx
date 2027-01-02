@@ -40,7 +40,7 @@ const NO_SMALL = new Set(["rings", "attendance", "coming", "notices"]); // too m
 // white cards with the rest: a figure, what it is, and a few lines at most.
 // Every card shows, with a few words when there's nothing in it.
 // Sundays and calendar holidays are days off: no attendance to chase.
-export default function HomePage({ school, me, role, students, loading, session, feeSessionId, feesAt, today, pendingCount, structureCount, everyone = students, schools = 1, actions = [], onAction, onGo, onNeed, onOpenStudent }) {
+export default function HomePage({ school, me, role, students, loading, session, feeSessionId, feesAt, today, pendingCount, chatCount = 0, structureCount, everyone = students, schools = 1, actions = [], onAction, onGo, onNeed, onOpenStudent }) {
   const isAdmin = role === "owner" || role === "admin";
   const isAccountant = role === "accountant";
   // Academic head: checks results; no parent chats or classroom screens
@@ -187,6 +187,11 @@ export default function HomePage({ school, me, role, students, loading, session,
       key: "fee-approvals",
       text: `${pl(structureCount, "fee structure request")} to review`,
       actions: [{ label: "Review fee changes", onClick: go("structure") }],
+    },
+    chatCount > 0 && {
+      key: "whatsapp",
+      text: `${pl(chatCount, "WhatsApp message")} to answer`,
+      actions: [{ label: "Open WhatsApp", onClick: go("whatsapp") }],
     },
     upiWaiting > 0 && {
       key: "upi",
@@ -575,7 +580,7 @@ function Area({ chart }) {
 }
 
 // Each to-do's picture; the urgent ones on red
-const TASK_PIC = { access: "key", upi: "rupee", att: "attendance", requests: "speech-balloon", hw: "books", remind: "rupee", admissions: "admission", records: "id-card" };
+const TASK_PIC = { access: "key", upi: "rupee", att: "attendance", requests: "speech-balloon", whatsapp: "speech-balloon", hw: "books", remind: "rupee", admissions: "admission", records: "id-card" };
 const URGENT = new Set(["att", "remind"]);
 
 // "14 classes haven't marked attendance": the count and its noun in bold
