@@ -384,7 +384,7 @@ a:hover {
   object-fit: cover;
 }
 
-/* The account, and Demi beside it (Premium) */
+/* The account */
 .topbar-right {
   display: flex;
   flex-shrink: 0;
@@ -448,23 +448,6 @@ a:hover {
   border-radius: 50%;
   background: #f1eef6;
   object-fit: cover;
-}
-
-.ask-btn {
-  display: block;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  box-shadow: var(--shadow-md), 0 0 0 3px var(--brand-soft);
-  cursor: pointer;
-  transition: transform 0.2s ease;
-}
-
-.ask-btn:hover {
-  transform: scale(1.06);
 }
 
 /* Demi looking in from the left edge of a phone (DemiPeek.jsx): over the page,
@@ -1354,11 +1337,6 @@ a:hover {
     width: 32px;
     height: 32px;
     font-size: 13px;
-  }
-
-  .ask-btn {
-    width: 32px;
-    height: 32px;
   }
 
   .page {
@@ -16808,7 +16786,7 @@ button.class-face:hover {
 
   .dock .gsearch.is-open ~ .dock-tabs,
   .dock .gsearch.is-open ~ .fab,
-  .dock-in:has(.gsearch.is-open) .sub-nav {
+  .dock-in:has(.gsearch.is-open, .fab.is-open) .sub-nav {
     visibility: hidden;
     opacity: 0;
     transform: scale(0.97);
@@ -16989,6 +16967,31 @@ button.class-face:hover {
     box-shadow: 0 10px 26px rgba(29, 35, 102, 0.28);
   }
 
+  /* Demi, in the corner: level with the bar, and above it where there's no
+     room beside it */
+  .demi-launch {
+    position: fixed;
+    right: 20px;
+    bottom: calc(19px + env(safe-area-inset-bottom));
+    z-index: 31;
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    padding: 3px;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(29, 35, 102, 0.24), 0 2px 6px rgba(29, 35, 102, 0.1);
+    color: var(--brand);
+    cursor: pointer;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .demi-launch:hover {
+    transform: scale(1.06);
+  }
+
   /* What used to rest on the bottom edge rests on the bar */
   .app .att-save,
   .app .marks-save,
@@ -17047,6 +17050,13 @@ button.class-face:hover {
 
   .dock .gsearch:not(.is-open) .search input::placeholder {
     color: transparent;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 839px) {
+  .app .demi-launch {
+    right: 12px;
+    bottom: calc(144px + env(safe-area-inset-bottom));
   }
 }
 

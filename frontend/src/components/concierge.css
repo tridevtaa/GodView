@@ -40,13 +40,16 @@
   transform: translate3d(0, -100%, 0);
 }
 
-.cg-open,
-.cg-open body {
-  overflow: hidden;
-}
+/* Phones: it covers the page, which holds still. */
+@media (max-width: 760px) {
+  .cg-open,
+  .cg-open body {
+    overflow: hidden;
+  }
 
-.cg-open {
-  scrollbar-gutter: auto;
+  .cg-open {
+    scrollbar-gutter: auto;
+  }
 }
 
 /* ---------- The person ---------- */

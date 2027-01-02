@@ -1,6 +1,6 @@
 /* Demi's page: the assistant (concierge.css) in Demi's light studio instead
-   of a room. Demi stands on the left, on a phone at the top; dark words on
-   soft colour, white cards. The clips have a flat backdrop (--dm-floor) that
+   of a room. Demi stands at the top; dark words on soft colour, white cards.
+   Phones: the whole screen. Computers: a small window in the corner. The clips have a flat backdrop (--dm-floor) that
    fades out at the edges, so there is no frame to see. */
 
 :root .cg.cg-demi {
@@ -158,13 +158,6 @@
   flex: none;
 }
 
-@media (min-width: 761px) {
-  /* A report needs the height. */
-  :root .cg.cg-demi.has-card .cg-talk {
-    --cg-top: 92px;
-  }
-}
-
 :root .cg.cg-demi .cg-card-open {
   border-color: var(--cg-line);
 }
@@ -240,5 +233,168 @@
   /* On a phone the box comes last, under the thumb. */
   :root .cg.cg-demi .cg-talk > .cg-ask {
     order: 6 !important;
+  }
+}
+
+/* Computers: a chat window above Demi's button (DemiLaunch.jsx), laid out
+   like the phone's. */
+@media (min-width: 761px) {
+  :root .cg.cg-demi {
+    --cg-side: 16px;
+    inset: auto 20px calc(92px + env(safe-area-inset-bottom)) auto;
+    z-index: 35;
+    width: 392px;
+    --dm-h: min(570px, 100dvh - 180px);
+    --dm-words: 240px;
+    height: var(--dm-h);
+    border-radius: 28px;
+    background:
+      radial-gradient(90% 26% at 0% 72%, #fde6da 0%, transparent 100%),
+      radial-gradient(90% 34% at 100% 96%, #e0d2f3 0%, transparent 100%),
+      radial-gradient(80% 26% at 0% 104%, #cfeef0 0%, transparent 100%),
+      var(--dm-floor);
+    box-shadow: 0 24px 64px rgba(29, 35, 102, 0.28), 0 0 0 1px rgba(23, 24, 43, 0.06);
+    transform-origin: calc(100% - 30px) 100%;
+    animation: dm-open 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.05);
+  }
+
+  /* Questions to tap take more room than the two reports */
+  :root .cg.cg-demi:has(.dm-asks) {
+    --dm-h: min(640px, 100dvh - 180px);
+    --dm-words: 350px;
+  }
+
+  @keyframes dm-open {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.92);
+    }
+  }
+
+  :root .cg.cg-demi .cg-top {
+    padding: 14px 16px;
+  }
+
+  :root .cg.cg-demi .cg-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  :root .cg.cg-demi .cg-stage,
+  :root .cg.cg-demi .cg-still {
+    top: 44px;
+    left: 50%;
+    width: min(340px, (var(--dm-h) - var(--dm-words)) * 1.25);
+    transform: translateX(-50%);
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* Answering: Demi steps back to make room. */
+  :root .cg.cg-demi:has(.cg-talk.is-open) .cg-stage,
+  :root .cg.cg-demi:has(.cg-talk.is-open) .cg-still {
+    width: clamp(120px, (var(--dm-h) - 360px) * 1.25, 220px);
+  }
+
+  :root .cg.cg-demi .cg-talk {
+    --col-gap: 10px;
+    top: auto;
+    right: var(--cg-side);
+    bottom: 16px;
+    left: var(--cg-side);
+    width: auto;
+    max-height: calc(100% - 180px);
+  }
+
+  :root .cg.cg-demi .cg-talk > .cg-ask {
+    order: 6 !important;
+  }
+
+  :root .cg.cg-demi .cg-talk .cg-ask {
+    padding: 5px 5px 5px 18px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cg-ask input {
+    height: 40px;
+    font-size: 15px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cv-title {
+    margin-bottom: 2px;
+    font-size: 24px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cv-asks {
+    gap: 8px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cv-ask {
+    gap: 8px;
+    min-height: 52px;
+    padding: 8px;
+    border-radius: 16px;
+    font-size: 13.5px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cv-ask-icon,
+  :root .cg.cg-demi .cv-link-icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cv-report-text small {
+    font-size: 11.5px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cv-reply {
+    gap: 14px;
+  }
+
+  :root .cg.cg-demi .cg-talk .cv-reply-text {
+    font-size: 17px;
+  }
+
+  /* A report open stands in for the words (still spoken). */
+  :root .cg.cg-demi.has-card .cv-reply-text {
+    display: none;
+  }
+
+  :root .cg.cg-demi .cv-link {
+    height: 38px;
+    font-size: 13.5px;
+  }
+
+  :root .cg.cg-demi .dm-asks {
+    gap: 8px;
+  }
+
+  :root .cg.cg-demi .dm-asks .cv-link {
+    padding: 0 14px;
+  }
+
+  /* The bar below has the pages. An open report says what it is, and has its
+     own cross. */
+  :root .cg.cg-demi .cv-pages,
+  :root .cg.cg-demi.has-card .cv-asks,
+  :root .cg.cg-demi.has-card .cv-close {
+    display: none;
+  }
+}
+
+/* Staff, where the button sits above the bar (App.css) */
+@media (min-width: 761px) and (max-width: 839px) {
+  :root .app .cg.cg-demi {
+    right: 12px;
+    bottom: calc(214px + env(safe-area-inset-bottom));
+    --dm-h: min(570px, 100dvh - 290px);
+  }
+
+  :root .app .cg.cg-demi:has(.dm-asks) {
+    --dm-h: min(640px, 100dvh - 290px);
+  }
+}
+
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  :root .cg.cg-demi {
+    animation: none;
   }
 }
