@@ -200,13 +200,13 @@ export default function GlobalSearch({ school, students, seesStaff, screens, onS
   const shortcuts = SHORTCUTS.map(([key, tone]) => [screens.find((x) => x.key === key), tone]).filter(([x]) => x);
 
   return (
-    <div className="gsearch" ref={ref}>
+    <div className={`gsearch${open ? " is-open" : ""}`} ref={ref}>
       <label className="search gsearch-box">
         <Icon name="search" />
         <input
           ref={input}
           type="search"
-          placeholder={phone ? "Students, staff, screens" : "Search"}
+          placeholder={phone || open ? "Students, staff, screens" : "Search"}
           aria-label="Search students, staff, messages and screens"
           value={q}
           onFocus={() => (warm(), typing(true))}

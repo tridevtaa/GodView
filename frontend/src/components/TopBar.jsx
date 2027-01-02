@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Logo from "./Logo.jsx";
 import GlassPill from "./GlassPill.jsx";
@@ -85,7 +85,7 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
       {wide && (
         <div className="dock">
           <div className={`dock-in${peek ? " is-peek" : ""}`} onMouseLeave={() => point(null, 260)} onMouseEnter={() => clearTimeout(timer.current)}>
-            {sections.length > 1 && above && <SubNav key={peek ?? mode} links={above} counts />}
+            {sections.length > 1 && above && <SubNav key={peek ?? mode} links={above} counts under={sections.findIndex(([v]) => v === (peek ?? mode))} />}
             <div className="dock-row">
               {search}
               {sections.length > 1 && (
@@ -129,9 +129,28 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
 }
 
 // Above the bar, the section's screens. The current one is kept in view when
-// they scroll. counts: how many wait on each (computers).
-function SubNav({ links, counts }) {
+// they scroll. Computers: counts, how many wait on each; under, which of the
+// bar's buttons it's centred over (as far as the window's edges allow).
+function SubNav({ links, counts, under }) {
   const row = useRef(null);
+  const nav = useRef(null);
+  useLayoutEffect(() => {
+    if (under === undefined) return;
+    const el = nav.current;
+    const dock = el.closest(".dock"); // as wide as the page
+    const button = dock.querySelectorAll(".dock-tabs > button")[under];
+    const place = () => {
+      if (!button) return;
+      const d = dock.getBoundingClientRect();
+      const b = button.getBoundingClientRect();
+      const room = Math.max(0, d.width / 2 - el.offsetWidth / 2 - 12);
+      el.style.left = `${Math.max(-room, Math.min(room, b.left + b.width / 2 - d.left - d.width / 2))}px`;
+    };
+    place();
+    const watch = new ResizeObserver(place);
+    [el, button, dock].forEach((x) => x && watch.observe(x));
+    return () => watch.disconnect();
+  }, [under]);
   const [cut, setCut] = useState(false); // more to the right: it fades out
   const check = () => row.current && setCut(row.current.scrollLeft + row.current.clientWidth < row.current.scrollWidth - 2);
   const current = links.findIndex(([, , o]) => o?.current);
@@ -140,7 +159,7 @@ function SubNav({ links, counts }) {
     check();
   }, [current, links.length]);
   return (
-    <nav className="sub-nav" aria-label="In this section">
+    <nav className="sub-nav" aria-label="In this section" ref={nav}>
       <div className="sub-nav-row">
         <div className={`sub-nav-scroll no-swipe${cut ? " is-cut" : ""}`} ref={row} onScroll={check}>
           {links.map(([text, go, o]) => (

@@ -484,25 +484,6 @@ a:hover {
   will-change: transform;
 }
 
-/* Demi out on a run along the cards (DemiRun.jsx) */
-.ask-btn .demi-face {
-  transition: opacity 0.15s ease;
-}
-
-.ask-btn.is-out .demi-face {
-  opacity: 0;
-}
-
-.demi-run {
-  position: fixed;
-  inset: 0 auto auto 0;
-  z-index: 25;
-  background-repeat: no-repeat;
-  pointer-events: none;
-  visibility: hidden;
-  will-change: transform;
-}
-
 /* ---------- Menus ---------- */
 
 .popover-anchor {
@@ -16520,11 +16501,21 @@ button.class-face:hover {
     --dock-top: 92px;
   }
 
+  /* The bar's white */
+  .topbar,
+  .page > .toolbar-sticky::before {
+    background: rgba(255, 255, 255, 0.92);
+    -webkit-backdrop-filter: blur(22px) saturate(1.9);
+    backdrop-filter: blur(22px) saturate(1.9);
+  }
+
   .topbar {
-    background: color-mix(in srgb, var(--app-bg) 86%, transparent);
+    box-shadow: 0 1px 0 rgba(29, 35, 102, 0.06);
+  }
+
+  /* One strip with a pinned toolbar under it */
+  .is-scrolled .app:has(.page > .toolbar-sticky) .topbar {
     box-shadow: none;
-    -webkit-backdrop-filter: saturate(1.6) blur(14px);
-    backdrop-filter: saturate(1.6) blur(14px);
   }
 
   .topbar-inner {
@@ -16565,7 +16556,39 @@ button.class-face:hover {
     pointer-events: none;
   }
 
+  /* The page blurs away behind it, as high as the bar and its screens */
+  .dock::before,
+  .pa::after {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: calc(var(--dock-top) + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--app-bg) 55%, transparent);
+    -webkit-backdrop-filter: blur(28px);
+    backdrop-filter: blur(28px);
+    -webkit-mask-image: linear-gradient(transparent, #000 14px);
+    mask-image: linear-gradient(transparent, #000 14px);
+    transition: height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+    content: "";
+    pointer-events: none;
+  }
+
+  .pa::after {
+    z-index: 29;
+  }
+
+  .dock:has(.sub-nav, .gsearch.is-open)::before {
+    height: calc(var(--dock-top) + 56px + env(safe-area-inset-bottom));
+  }
+
+  .bars-compact .dock:not(:has(.dock-in:hover, .dock-in:focus-within))::before,
+  .app:has(.att-save, .marks-save, .fees2-pickbar) .dock:not(:has(.is-peek))::before {
+    height: calc(var(--dock-top) + env(safe-area-inset-bottom));
+  }
+
   .dock-in {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -16574,6 +16597,7 @@ button.class-face:hover {
   }
 
   .dock-row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -16680,7 +16704,9 @@ button.class-face:hover {
   }
 
   /* The open section's screens */
+  /* Centred over its button (left: TopBar.jsx) */
   .dock .sub-nav {
+    position: relative;
     display: block;
     max-width: 100%;
     pointer-events: auto;
@@ -16733,10 +16759,27 @@ button.class-face:hover {
     pointer-events: none;
   }
 
-  /* Search: opens upwards */
+  /* Search: clicked, it takes the whole row over, like on a phone, and what
+     it finds opens upwards */
   .dock .gsearch {
+    position: static;
     flex: none;
     width: 190px;
+    height: 52px;
+  }
+
+  .dock .gsearch .search {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    z-index: 2;
+    width: 190px;
+    transform: translateY(-50%);
+    transition: width 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .dock .gsearch.is-open .search {
+    width: 100%;
   }
 
   .dock .gsearch .search > .icon {
@@ -16748,17 +16791,52 @@ button.class-face:hover {
     height: 52px;
     padding: 0 16px 0 44px;
     font-size: 14px;
+    outline: none;
+    transition: height 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .dock .gsearch.is-open .search input {
+    height: 62px;
+    background: var(--surface);
+    font-size: 16px;
+  }
+
+  .dock-tabs,
+  .dock .fab {
+    transition: opacity 0.2s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s;
+  }
+
+  .dock .gsearch.is-open ~ .dock-tabs,
+  .dock .gsearch.is-open ~ .fab,
+  .dock-in:has(.gsearch.is-open) .sub-nav {
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(0.97);
+    transition: opacity 0.16s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.16s;
   }
 
   .dock .gsearch-panel {
     top: auto;
+    right: 0;
     bottom: calc(100% + 14px);
-    width: 420px;
+    left: 0;
+    width: auto;
     max-height: min(64vh, 560px);
-    padding: 10px;
-    border-radius: 24px;
-    transform-origin: 20% 100%;
-    animation: dock-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    padding: 14px;
+    border-radius: 28px;
+    animation: dock-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .dock .gsearch-panel section:not(.gsearch-screens),
+  .dock .gsearch-screens-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 2px;
+  }
+
+  .dock .gsearch-panel h4,
+  .dock .gsearch-tiles {
+    grid-column: 1 / -1;
   }
 
   .dock .gsearch-panel h4 {
@@ -16776,7 +16854,7 @@ button.class-face:hover {
 
   .gsearch-tiles {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 2px;
   }
 
@@ -16943,8 +17021,7 @@ button.class-face:hover {
   }
 }
 
-/* Less room: the sections' icons alone, and search a round button that
-   opens over them */
+/* Less room: the sections' icons alone, and search a round button */
 @media (min-width: 761px) and (max-width: 1139px) {
   .dock-tabs {
     grid-template-columns: repeat(var(--n), 54px);
@@ -16958,36 +17035,18 @@ button.class-face:hover {
     clip: rect(0 0 0 0);
   }
 
-  .dock .gsearch {
-    z-index: 2;
+  .dock .gsearch,
+  .dock .gsearch:not(.is-open) .search {
     width: 52px;
-    height: 52px;
   }
 
-  .dock .gsearch .search {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 52px;
-    transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .dock .gsearch .search input {
+  .dock .gsearch:not(.is-open) .search input {
     padding-right: 0;
     cursor: pointer;
   }
 
-  .dock .gsearch .search:not(:focus-within) input::placeholder {
+  .dock .gsearch:not(.is-open) .search input::placeholder {
     color: transparent;
-  }
-
-  .dock .gsearch .search:focus-within {
-    width: 300px;
-  }
-
-  .dock .gsearch .search:focus-within input {
-    background: var(--surface);
-    cursor: text;
   }
 }
 
