@@ -19,7 +19,7 @@ import CardShape from "./CardShapes.jsx";
 import CustomiseHome from "./CustomiseHome.jsx";
 import { useHomeLayout } from "./HomeWidgets.jsx";
 import { fillRows } from "../data/homeOrder.js";
-import { useFeeTrend, useWide } from "./HomeTrend.jsx";
+import { useFeeTrend } from "./HomeTrend.jsx";
 import { usePerms } from "../data/permissions.js";
 import CheckInCard from "./CheckIn.jsx";
 import DemiRun from "./DemiRun.jsx";
@@ -53,8 +53,6 @@ export default function HomePage({ school, me, role, students, loading, session,
   const seesFees = leads && perms.fees >= 1;
   const seesAtt = leads ? perms.attendance >= 1 : Boolean(today);
   const go = (to) => () => onGo(to);
-  // Quick actions show on computers; phones have the + beside search
-  const wide = useWide();
 
   // Data (the same remembered lists as the pages, so it's quick)
   const [homework, setHomework] = useState(() => (session ? peek(`homework:${session.id}`) ?? null : null));
@@ -470,7 +468,6 @@ export default function HomePage({ school, me, role, students, loading, session,
         />
       </div>
 
-      {wide && <QuickActions actions={actions} onAction={onAction} />}
 
       {role !== "owner" && <CheckInCard schoolId={school.id} />}
       {!isAccountant && !isAcademicHead && !isReceptionist && <NotifyPrompt text="Get notified when parents write." />}
@@ -489,30 +486,6 @@ export default function HomePage({ school, me, role, students, loading, session,
       {customising && <CustomiseHome layout={layout} sizes={sizes} noSmall={NO_SMALL} showing={shown.map((c) => c.key)} labels={Object.fromEntries(cards.map((c) => [c.key, c.label]))} onClose={closeCustomise} />}
     </div>
   );
-}
-
-// Everyday shortcuts, one button each: the + menu's actions as
-// [key, label, icon], each with its 3D picture.
-const ACTION_PIC = { student: "backpack", enquiry: "telephone", fee: "rupee", attendance: "check-mark", homework: "books", result: "graduation-cap", datesheet: "memo", notice: "loudspeaker", bulk: "speech-balloon", event: "calendar" };
-
-function QuickActions({ actions, onAction }) {
-  if (!actions.length) return null;
-  return (
-    <div className="hc-quick">
-      {actions.map(([key, label]) => (
-        <button type="button" key={key} className="hc-act-card" onClick={() => onAction(key)}>
-          <Pic name={ACTION_PIC[key] ?? "memo"} />
-          <span>{label}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-// A small 3D picture, the same set as the student profile's details
-// (Godview's icons, data/icons.js).
-function Pic({ name }) {
-  return <img className="hc-pic" src={picUrl(name)} alt="" width={28} height={28} loading="lazy" decoding="async" />;
 }
 
 // Today's attendance, as in the app: the share present, how many classes are

@@ -403,17 +403,6 @@ a:hover {
   object-fit: cover;
 }
 
-.nav-link > .ai-face {
-  width: 36px;
-  height: 36px;
-}
-
-.nav-link:has(> .ai-face) {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .more-her {
   display: flex;
   flex: none;
@@ -5203,25 +5192,12 @@ a:hover {
   padding-top: env(safe-area-inset-top);
 }
 
-.topbar-tabs .tab-icon {
-  display: none;
-}
-
-.topbar-tabs button {
-  display: inline-flex;
-  align-items: center;
-}
-
 /* Bottom tab bar: phones only. */
 .tabbar {
   display: none;
 }
 
 @media (max-width: 760px) {
-  .topbar-tabs {
-    display: none;
-  }
-
   .topbar-inner {
     justify-content: space-between;
     height: 56px;
@@ -9588,7 +9564,7 @@ h1.page-title {
 }
 
 /* ---------------------------------------------------------------
-   The common search: in the header on computers, docked just above
+   The common search: in the bottom bar on computers, docked just above
    the tab bar on phones (everything fixed at the bottom moves up by
    --dock-h to make room). */
 .gsearch {
@@ -16534,21 +16510,31 @@ button.class-face:hover {
 }
 
 /* ---------------------------------------------------------------
-   The top bar on computers: plain titles, each dropping a panel over the
-   page, which blurs behind it. */
+   Computers, like the app: the header holds just the school and the
+   account; everything else is in a floating glass row at the bottom.
+   Search, every section, then the +. The open section's screens sit
+   above it. --dock-top is how high it all reaches: save bars and the
+   like rest on it. */
 @media (min-width: 761px) {
+  :root {
+    --dock-top: 92px;
+  }
+
+  .topbar {
+    background: color-mix(in srgb, var(--app-bg) 86%, transparent);
+    box-shadow: none;
+    -webkit-backdrop-filter: saturate(1.6) blur(14px);
+    backdrop-filter: saturate(1.6) blur(14px);
+  }
+
   .topbar-inner {
+    justify-content: space-between;
     gap: 16px;
   }
 
   .topbar-left {
-    flex: none;
-    max-width: 30%;
-    margin-right: 0;
-  }
-
-  .topbar-left .logo {
     min-width: 0;
+    margin-right: 0;
   }
 
   .topbar-left .logo-partner {
@@ -16560,338 +16546,469 @@ button.class-face:hover {
     flex: none;
   }
 
-  .topbar-tabs {
+  .app {
+    padding-bottom: 84px;
+  }
+
+  .app.is-home .hc {
+    padding-top: 0;
+  }
+
+  .dock {
+    position: fixed;
+    right: 0;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 30;
     display: flex;
-    flex: 1;
-    align-items: stretch;
     justify-content: center;
-    align-self: stretch;
-    min-width: 0;
+    pointer-events: none;
   }
 
-  /* Search and messages, then the people: her portrait and the account */
-  .topbar-right {
-    gap: 6px;
-  }
-
-  .topbar-right .ask-btn {
-    margin-left: 6px;
-  }
-
-  .topbar-tabs button {
-    position: relative;
-    display: inline-flex;
+  .dock-in {
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 5px;
-    padding: 0 6px;
-    border: none;
+    gap: 10px;
+    max-width: calc(100vw - 24px);
+  }
+
+  .dock-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  /* One glass for the three of them, and the row above */
+  .dock-tabs,
+  .dock .sub-nav-row,
+  .dock .gsearch .search input {
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.8));
+    -webkit-backdrop-filter: blur(22px) saturate(1.9);
+    backdrop-filter: blur(22px) saturate(1.9);
+    box-shadow:
+      0 12px 32px rgba(29, 35, 102, 0.16),
+      0 2px 6px rgba(29, 35, 102, 0.07),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .dock-tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--n), 76px);
+    height: 62px;
+    padding: 6px;
+  }
+
+  /* On its own, for parents */
+  .dock-tabs.is-alone {
+    position: fixed;
+    right: 0;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: 30;
+    grid-template-columns: repeat(var(--n), 84px);
+    width: max-content;
+    margin: 0 auto;
+  }
+
+  .pa {
+    padding-bottom: 84px;
+  }
+
+  .dock-tabs > button {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
     background: none;
     color: var(--text-2);
-    font-size: 13px;
-    font-weight: 500;
-    white-space: nowrap;
     cursor: pointer;
     transition: color 0.15s;
   }
 
-  .topbar-tabs button:hover,
-  .topbar-tabs button.is-open {
+  .dock-tabs > button:hover {
     color: var(--text);
   }
 
-  .topbar-tabs button.active {
+  .dock-tabs > button.active {
     color: var(--brand);
+  }
+
+  .dock-tabs .tab-icon {
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .dock-tabs > button:hover .tab-icon {
+    transform: translateY(-2px);
+  }
+
+  .dock-tabs .tab-label {
+    font-size: 11px;
     font-weight: 600;
+    line-height: 1.2;
   }
 
-  /* Where you are: a short line under the title */
-  .topbar-tabs button.active::after {
-    content: "";
+  .dock-tabs .seg-count {
     position: absolute;
-    right: 6px;
-    bottom: 0;
-    left: 6px;
-    height: 2px;
-    border-radius: 2px 2px 0 0;
-    background: var(--brand);
+    top: 2px;
+    left: calc(50% + 5px);
+    margin: 0;
   }
 
-  .nav-icon-btn {
-    position: relative;
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    border: none;
-    border-radius: 50%;
+  .dock-tabs .glass-pill {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: calc(6px + (100% - 12px) / var(--n) * var(--i));
+    z-index: 0;
+    width: calc((100% - 12px) / var(--n));
+    border-radius: 999px;
+    background: var(--brand-soft);
+    transition: left 0.5s cubic-bezier(0.32, 1.35, 0.45, 1);
+    pointer-events: none;
+  }
+
+  /* The open section's screens */
+  .dock .sub-nav {
+    display: block;
+    max-width: 100%;
+    pointer-events: auto;
+    animation: dock-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    transition: opacity 0.2s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .dock .sub-nav-row {
+    padding: 4px;
+  }
+
+  .dock .sub-nav-scroll {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .dock .sub-nav-scroll button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
     background: none;
     color: var(--text-2);
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-  }
-
-  .nav-icon-btn:hover,
-  .nav-icon-btn.is-open {
-    background: var(--surface-2);
-    color: var(--text);
-  }
-
-  .nav-icon-btn.active {
-    color: var(--brand);
-  }
-
-  .nav-icon-btn .tab-label {
-    display: none;
-  }
-
-  .nav-icon-btn .seg-count {
-    position: absolute;
-    top: -2px;
-    right: -4px;
-  }
-
-  .topbar.has-panel {
-    box-shadow: none;
-  }
-
-  .nav-panel {
-    position: absolute;
-    top: 100%;
-    right: 0;
-    left: 0;
-    max-height: calc(100dvh - 64px);
-    overflow: hidden;
-    visibility: hidden;
-    background: var(--surface);
-    box-shadow: 0 18px 30px -18px rgba(29, 35, 102, 0.18);
-    transition: height 0.32s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.32s;
-  }
-
-  .nav-panel.is-open {
-    visibility: visible;
-    transition: height 0.32s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s;
-  }
-
-  .nav-panel-inner {
-    box-sizing: border-box;
-    max-width: var(--page-w);
-    max-height: calc(100dvh - 64px);
-    margin: 0 auto;
-    padding: 24px var(--gutter) 40px;
-    overflow-y: auto;
-    opacity: 0;
-    transition: opacity 0.16s;
-  }
-
-  .nav-panel.is-open .nav-panel-inner {
-    opacity: 1;
-  }
-
-  .nav-columns {
-    display: flex;
-    gap: 72px;
-  }
-
-  .nav-col {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    min-width: 0;
-  }
-
-  .nav-panel h3 {
-    margin: 0 0 12px;
-    color: var(--text-3);
-    font-size: 12px;
-    font-weight: 500;
-  }
-
-  .nav-col-links {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  /* Many classes: two columns rather than a long list */
-  .nav-col.is-wide .nav-col-links {
-    display: grid;
-    grid-auto-flow: column;
-    grid-template-rows: repeat(6, auto);
-    column-gap: 40px;
-  }
-
-  .nav-link {
-    padding: 5px 0;
-    border: none;
-    background: none;
-    color: var(--text);
     font-size: 13px;
-    font-weight: 600;
-    text-align: left;
+    font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition: color 0.12s;
-    animation: nav-in 0.32s cubic-bezier(0.32, 0.72, 0, 1) both;
-    animation-delay: calc(var(--i, 0) * 14ms + 30ms);
   }
 
-  .nav-link.is-big {
-    padding: 4px 0;
-    font-size: 24px;
-    letter-spacing: -0.015em;
+  .dock .sub-nav-scroll button:hover {
+    color: var(--text);
   }
 
-  .nav-link:hover,
-  .nav-link:focus-visible {
-    color: var(--brand);
+  .dock .sub-nav-scroll button.is-current {
+    background: var(--brand);
+    color: #fff;
   }
 
-  .nav-scrim {
-    position: fixed;
-    inset: 0;
-    z-index: 19;
-    visibility: hidden;
-    background: rgba(245, 245, 247, 0.4);
+  /* Reading down the page: it steps aside until the bar is pointed at */
+  .bars-compact .dock-in:not(:hover, :focus-within) .sub-nav,
+  .app:has(.att-save, .marks-save, .fees2-pickbar) .dock-in:not(.is-peek) .sub-nav {
     opacity: 0;
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    transition: opacity 0.3s ease, visibility 0s 0.3s;
+    transform: translateY(12px);
+    pointer-events: none;
   }
 
-  .nav-scrim.is-open {
-    visibility: visible;
-    opacity: 1;
-    transition: opacity 0.3s ease, visibility 0s;
-  }
-
-  /* Search, in the same panel */
-  .nav-search[hidden] {
-    display: none;
-  }
-
-  .nav-search .gsearch {
+  /* Search: opens upwards */
+  .dock .gsearch {
     flex: none;
-    width: 100%;
+    width: 190px;
   }
 
-  .nav-search .search {
-    max-width: none;
+  .dock .gsearch .search > .icon {
+    left: 18px;
+    z-index: 1;
   }
 
-  .nav-search .search > .icon {
-    left: 0;
-    width: 22px;
-    height: 22px;
-  }
-
-  .nav-search .search input {
-    height: 48px;
-    padding: 0 0 0 34px;
-    border: none;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    outline: none;
-  }
-
-  .nav-search .search input::-webkit-search-cancel-button {
-    transform: scale(0.6);
-    cursor: pointer;
-  }
-
-  /* Lined up with the search text, with room for a row's hover */
-  .nav-search .gsearch-panel {
-    position: static;
-    width: auto;
-    max-width: 640px;
-    max-height: none;
-    margin: 12px 0 0 -10px;
-    padding: 0;
-    overflow: visible;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-  }
-
-  .nav-quick {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    margin-top: 18px;
-  }
-
-  .nav-search:has(.gsearch-panel) .nav-quick {
-    display: none;
-  }
-}
-
-/* Room for three parts: the school on the left, the titles truly centred with
-   even gaps, the actions on the right. */
-@media (min-width: 1200px) {
-  .topbar-inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 24px;
-  }
-
-  .topbar-left {
-    max-width: none;
-  }
-
-  .topbar-tabs {
-    flex: none;
-    gap: clamp(4px, 0.9vw, 14px);
-  }
-
-  .topbar-tabs button {
-    padding: 0 10px;
+  .dock .gsearch .search input {
+    height: 52px;
+    padding: 0 16px 0 44px;
     font-size: 14px;
   }
 
-  .topbar-tabs button.active::after {
-    right: 10px;
-    left: 10px;
+  .dock .gsearch-panel {
+    top: auto;
+    bottom: calc(100% + 14px);
+    width: 420px;
+    max-height: min(64vh, 560px);
+    padding: 10px;
+    border-radius: 24px;
+    transform-origin: 20% 100%;
+    animation: dock-up 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 
-  .topbar-right {
-    grid-column: 3;
-    justify-self: end;
+  .dock .gsearch-panel h4 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
   }
-}
 
-/* Tablets: icons alone, or the titles wouldn't fit */
-@media (min-width: 761px) and (max-width: 979px) {
-  .topbar-tabs .tab-icon {
+  .dock .gsearch-panel section + section {
+    border-top: 0;
+  }
+
+  .gsearch-tiles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+  }
+
+  .dock .gsearch-tile {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  /* The +, its actions rising from it */
+  .dock .fab {
+    position: relative;
     display: block;
+    flex: none;
+    width: 52px;
+    height: 52px;
   }
 
-  .topbar-tabs .tab-label {
-    display: none;
+  .fab-main {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--brand);
+    color: #fff;
+    box-shadow: 0 12px 28px -6px rgb(var(--brand-rgb) / 0.5);
+    cursor: pointer;
+    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .fab-main:hover {
+    transform: scale(1.06);
+  }
+
+  .fab.is-open .fab-main {
+    transform: rotate(45deg);
+  }
+
+  /* The page steps back while they're out */
+  .fab-dim {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: color-mix(in srgb, var(--app-bg) 62%, transparent);
+    animation: dock-fade 0.2s both;
+  }
+
+  .fab-actions {
+    position: absolute;
+    right: 5px;
+    bottom: calc(100% + 14px);
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 8px;
+    width: max-content;
+    visibility: hidden;
+    pointer-events: none;
+    transition: visibility 0s 0.25s;
+  }
+
+  .fab.is-open .fab-actions {
+    visibility: visible;
+    pointer-events: auto;
+    transition: none;
+  }
+
+  .fab-action {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+    transform-origin: 100% 50%;
+    transition:
+      transform 0.32s cubic-bezier(0.22, 1, 0.36, 1) var(--d),
+      opacity 0.2s var(--d);
+    cursor: pointer;
+  }
+
+  .fab.is-open .fab-action {
+    opacity: 1;
+    transform: none;
+  }
+
+  .fab-action-label,
+  .fab-action-icon {
+    background: var(--surface);
+    box-shadow: 0 8px 22px rgba(29, 35, 102, 0.18);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .fab-action-label {
+    padding: 9px 15px;
+    border-radius: 999px;
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .fab-action-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    color: var(--brand);
+  }
+
+  .fab-action-icon img {
+    display: block;
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    transition: transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
+  }
+
+  .fab-action:hover .fab-action-icon img,
+  .fab-action:focus-visible .fab-action-icon img {
+    transform: scale(1.14) rotate(-4deg);
+  }
+
+  .fab-action:hover .fab-action-label,
+  .fab-action:focus-visible .fab-action-label {
+    color: var(--brand);
+    box-shadow: 0 10px 26px rgba(29, 35, 102, 0.28);
+  }
+
+  /* What used to rest on the bottom edge rests on the bar */
+  .app .att-save,
+  .app .marks-save,
+  .app .fees2-pickbar,
+  .app .profile-full .edit-foot {
+    bottom: var(--dock-top);
+  }
+
+  .app .att-save,
+  .app .marks-save {
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgba(30, 34, 90, 0.16);
+  }
+
+  .app .marks-toast {
+    bottom: calc(var(--dock-top) + 64px);
+  }
+
+  .app .wa-news,
+  .app .install {
+    bottom: calc(var(--dock-top) + 52px);
+  }
+
+  .app .inbox {
+    height: calc(100dvh - 64px - 28px - var(--dock-top) - 8px);
+  }
+
+  .app .page:has(> .inbox, > * > .inbox) {
+    padding-bottom: 0;
   }
 }
 
-@keyframes nav-in {
+/* Less room: the sections' icons alone, and search a round button that
+   opens over them */
+@media (min-width: 761px) and (max-width: 1139px) {
+  .dock-tabs {
+    grid-template-columns: repeat(var(--n), 54px);
+  }
+
+  .app .dock-tabs .tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .dock .gsearch {
+    z-index: 2;
+    width: 52px;
+    height: 52px;
+  }
+
+  .dock .gsearch .search {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 52px;
+    transition: width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .dock .gsearch .search input {
+    padding-right: 0;
+    cursor: pointer;
+  }
+
+  .dock .gsearch .search:not(:focus-within) input::placeholder {
+    color: transparent;
+  }
+
+  .dock .gsearch .search:focus-within {
+    width: 300px;
+  }
+
+  .dock .gsearch .search:focus-within input {
+    background: var(--surface);
+    cursor: text;
+  }
+}
+
+@keyframes dock-fade {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+  }
+}
+
+@keyframes dock-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-panel,
-  .nav-panel.is-open,
-  .nav-panel-inner,
-  .nav-scrim,
-  .nav-scrim.is-open {
-    transition: none;
-  }
-
-  .nav-link {
-    animation: none;
+  .dock *,
+  .dock .glass-pill {
+    transition: none !important;
+    animation: none !important;
   }
 }
 
@@ -19763,7 +19880,6 @@ button.class-face:hover {
 }
 
 /* Underline groups: a short bar under the active tab */
-.topbar-tabs[data-slide]::before,
 .ig-tabs[data-slide]:not(.profile-page .ig-tabs)::before {
   top: auto;
   bottom: 0;
@@ -19773,14 +19889,6 @@ button.class-face:hover {
   transform: translateX(var(--slide-x, 0));
   width: calc(var(--slide-w, 0px) - 24px);
   margin-left: 12px;
-}
-
-@media (min-width: 761px) {
-  .topbar-tabs[data-slide]::before {
-    height: 2px;
-    width: calc(var(--slide-w, 0px) - 20px);
-    margin-left: 10px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -20293,75 +20401,6 @@ button.hc-card:active {
   }
 }
 
-/* Quick actions, right under the tasks: small white cards in the same
-   style as the bento (gradient edge, soft shadow, lift on hover) */
-.hc-quick {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.hc-act-card {
-  display: flex;
-  flex: 1 1 auto;
-  justify-content: center;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 11px 14px 11px 12px;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background:
-    linear-gradient(180deg, #fff, #fdfdff) padding-box,
-    linear-gradient(170deg, rgb(var(--brand-rgb) / 0.3), rgba(17, 20, 45, 0.07) 45%, rgba(17, 20, 45, 0.12)) border-box;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 1px 2px rgba(17, 20, 45, 0.04),
-    0 4px 12px -2px rgba(17, 20, 45, 0.05),
-    0 14px 30px -14px rgba(29, 35, 102, 0.14);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  animation: hc-in 0.45s ease both;
-  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.hc-act-card span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hc-act-card .hc-pic {
-  width: 26px;
-  height: 26px;
-  transition: transform 0.25s cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-
-.hc-act-card:hover {
-  background:
-    linear-gradient(180deg, #fff, #fdfdff) padding-box,
-    linear-gradient(170deg, rgb(var(--brand-rgb) / 0.55), rgb(var(--brand-rgb) / 0.14) 50%, rgba(17, 20, 45, 0.12)) border-box;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 4px rgba(17, 20, 45, 0.04),
-    0 10px 24px -6px rgba(17, 20, 45, 0.08),
-    0 24px 44px -18px rgba(29, 35, 102, 0.2);
-  transform: translateY(-2px);
-}
-
-.hc-act-card:hover .hc-pic {
-  transform: scale(1.12) rotate(-4deg);
-}
-
-.hc-act-card:active {
-  transform: translateY(0) scale(0.98);
-}
-
 /* Big screens: the cards grow with the window, so Home fills the screen
    rather than sitting small at the top */
 @media (min-width: 1100px) {
@@ -20369,7 +20408,6 @@ button.hc-card:active {
     gap: 14px;
   }
 
-  .hc-quick,
   .hc-checks {
     gap: 12px 14px;
   }

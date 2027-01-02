@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { useDismiss } from "./useDismiss.js";
 import Icon from "./Icon.jsx";
+import { picUrl } from "../data/icons.js";
+import { useWide } from "./HomeTrend.jsx";
 
-// The + above the tab bar (phones). Tapping it lists the quick actions in a
+// On computers each action has its 3D picture
+const PIC = { student: "backpack", enquiry: "telephone", fee: "rupee", attendance: "check-mark", homework: "books", result: "graduation-cap", datesheet: "memo", notice: "loudspeaker", bulk: "speech-balloon", event: "calendar" };
+
+// The + beside the bottom bar (above it on phones). Tapping it lists the quick actions in a
 // short column rising from it: each a named pill with its icon, the most
 // used nearest the thumb. Tap one to go and do it. Closes on a tap
 // outside, Escape, or when the page changes (resetKey).
 // actions: [[key, label, icon], …]
 export default function QuickActions({ actions, onAction, resetKey }) {
   const [open, setOpen] = useState(false);
+  const wide = useWide();
   const ref = useDismiss(open, useCallback(() => setOpen(false), []));
 
   useEffect(() => setOpen(false), [resetKey]);
@@ -39,7 +45,7 @@ export default function QuickActions({ actions, onAction, resetKey }) {
           >
             <span className="fab-action-label">{label}</span>
             <span className="fab-action-icon" aria-hidden="true">
-              <Icon name={icon} size={19} />
+              {wide && PIC[key] ? <img src={picUrl(PIC[key])} alt="" width={26} height={26} decoding="async" /> : <Icon name={icon} size={19} />}
             </span>
           </button>
         ))}

@@ -327,20 +327,8 @@ export default function ParentApp({ phone }) {
           <>
             <ChildHero key={child.id} child={child} onTab={setTab} />
 
-            <nav className="ig-tabs pa-tabs" aria-label="Sections">
-              {TABS.map(([v, l, icon]) => (
-                <button key={v} className={lit === v ? "is-on" : ""} onClick={() => setTab(v)} aria-current={lit === v ? "page" : undefined}>
-                  <span className="pa-tab-icon">
-                    <Icon name={icon} size={20} weight={lit === v ? "fill" : "regular"} />
-                    {lit !== v && badge(count(child.id, v), l.toLowerCase())}
-                  </span>
-                  <span>{l}</span>
-                </button>
-              ))}
-            </nav>
-
-            {/* Phones: the same sections in a bottom bar, like the staff app. */}
-            <nav className="tabbar" aria-label="Sections">
+            {/* The sections, in a glass bar at the bottom like the staff app. */}
+            <nav className={wide ? "dock-tabs is-alone" : "tabbar"} style={{ "--n": TABS.length }} aria-label="Sections">
               <GlassPill index={Math.max(0, TABS.findIndex(([v]) => v === lit))} count={TABS.length} />
               {TABS.map(([v, l, icon]) => (
                 <button key={v} className={lit === v ? "active" : ""} aria-current={lit === v ? "page" : undefined} onClick={() => setTab(v)}>
