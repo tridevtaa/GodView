@@ -928,6 +928,109 @@ a:hover {
   font-weight: 500;
 }
 
+/* Office hours: days to tap, then from and to */
+.hours {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.hours > span {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hours-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  margin-top: 8px;
+}
+
+.hours-days,
+.hours-times {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hours-days button {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.hours-days button[aria-pressed="true"] {
+  background: var(--action);
+  color: #fff;
+}
+
+.hours-times {
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.hours .hours-times .select {
+  width: 122px;
+  height: 44px;
+  padding: 0 32px 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background-color: var(--surface-2);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b6b6b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hours .hours-times .select:disabled {
+  opacity: 0.45;
+}
+
+.hours .row-sub {
+  margin: 10px 0 0;
+}
+
+@media (max-width: 760px) {
+  .hours-row,
+  .hours-days,
+  .hours-times {
+    width: 100%;
+  }
+
+  .hours-days {
+    gap: 4px;
+  }
+
+  .hours-days button {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .hours .hours-times .select {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    font-size: 16px;
+  }
+}
+
 .field-error {
   margin: 12px 0 0;
   color: var(--danger);

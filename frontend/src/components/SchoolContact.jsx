@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CONTACT_FIELDS, updateSchoolContact } from "../data/api.js";
+import { DAYS, hoursText, readHours, timeText } from "../data/officeHours.js";
 import Icon from "./Icon.jsx";
 import { StepBar } from "./Steps.jsx";
 
@@ -13,12 +14,55 @@ const FIELDS = {
   city: ["City", { maxLength: 80 }],
   state: ["State", { maxLength: 80 }],
   pincode: ["PIN code", { inputMode: "numeric", pattern: "\\d{6}", title: "6 digits", maxLength: 6 }],
-  office_hours: ["Office hours", { maxLength: 120, placeholder: "e.g. Mon to Sat, 8 AM to 2 PM", wide: true }],
 };
 const STEPS = [
   ["Phone & email", ["phone", "phone_2", "email", "website"]],
   ["Address & hours", ["address", "city", "state", "pincode", "office_hours"]],
 ];
+
+// Every quarter of an hour from 5 am to 10 pm, and the one that is set
+const timesFor = (now, after = 0, before = 1321) => {
+  const all = Array.from({ length: 69 }, (_, i) => 300 + i * 15).filter((m) => m > after && m < before);
+  return all.includes(now) ? all : [...all, now].sort((a, b) => a - b);
+};
+
+// Days to tap and two times. Hours written in some other way stay as they
+// are, shown underneath, until something here is picked.
+function OfficeHours({ value, onChange }) {
+  const read = readHours(value);
+  const [times, setTimes] = useState({ from: read?.from ?? 480, to: read?.to ?? 840 });
+  const days = read?.days ?? Array(7).fill(false);
+  const { from, to } = read ?? times;
+  const set = (next) => {
+    const now = { days, from, to, ...next };
+    if (now.to <= now.from) now.to = Math.min(now.from + 360, 1320);
+    setTimes({ from: now.from, to: now.to });
+    onChange(hoursText(now));
+  };
+  const time = (key, label, after, before) => (
+    <select className="select" aria-label={label} value={{ from, to }[key]} disabled={!days.some(Boolean)} onChange={(e) => set({ [key]: Number(e.target.value) })}>
+      {timesFor({ from, to }[key], after, before).map((m) => <option key={m} value={m}>{timeText(m)}</option>)}
+    </select>
+  );
+  return (
+    <div className="hours" role="group" aria-label="Office hours">
+      <span>Office hours</span>
+      <div className="hours-row">
+        <div className="hours-days">
+          {DAYS.map((d, i) => (
+            <button key={d} type="button" aria-pressed={days[i]} onClick={() => set({ days: days.map((on, j) => (j === i ? !on : on)) })}>{d}</button>
+          ))}
+        </div>
+        <div className="hours-times">
+          {time("from", "Opens at", 0, 1320)}
+          <span>to</span>
+          {time("to", "Closes at", from)}
+        </div>
+      </div>
+      {value && !read && <p className="row-sub">Now: {value}</p>}
+    </div>
+  );
+}
 
 const placeOf = (s) => [s.address, s.city, s.state, s.pincode].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(", ");
 const mapsUrl = (s) =>
@@ -75,6 +119,7 @@ export function SchoolContactPanel({ school, onSaved }) {
           <StepBar steps={STEPS.map(([t]) => t)} step={step} onPick={(i) => (setStep(i), setError(""))} marks={STEPS.map(([, keys]) => keys.some(changed))} />
           <div className="form-grid">
             {STEPS[step][1].map((k) => {
+              if (k === "office_hours") return <OfficeHours key={k} value={form[k]} onChange={(v) => setForm({ ...form, [k]: v })} />;
               const [label, { wide, ...attrs }] = FIELDS[k];
               return (
                 <label key={k} className={wide ? "span-2" : ""}>
