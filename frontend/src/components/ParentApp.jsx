@@ -64,7 +64,7 @@ import ParentProfile from "./ParentProfile.jsx";
 import { followSchoolAccent } from "../data/accent.js";
 import { localDay, today } from "../data/dates.js";
 import { UpiPay } from "./UpiPay.jsx";
-import DemiFace from "./DemiFace.jsx";
+import DemiLaunch from "./DemiLaunch.jsx";
 import DemiPeek from "./DemiPeek.jsx";
 import { useWide } from "./HomeTrend.jsx";
 import { primeVoice } from "./voicePlayer.js";
@@ -274,17 +274,13 @@ export default function ParentApp({ phone }) {
             )}
           </span>
           <span className="topbar-right">
-            {wide && hasDemi && (
-              <button type="button" className="ask-btn" aria-label="Ask Demi" title="Ask Demi" onClick={askDemi}>
-                <DemiFace />
-              </button>
-            )}
             <ParentMenu onAsk={!wide && hasDemi ? askDemi : null} onPreferences={() => setTab("preferences")} phone={phone} onPassword={() => setPwOpen(true)} onProfile={() => setTab("profile")} />
           </span>
         </div>
       </header>
 
-      {/* Phones: no face in the header, Demi looks in on Home instead */}
+      {/* Computers: Demi in the corner. Phones: Demi looks in on Home instead */}
+      {wide && hasDemi && <DemiLaunch open={asking} onOpen={askDemi} onClose={closeDemi} />}
       {!wide && hasDemi && tab === "home" && !asking && <DemiPeek onAsk={askDemi} />}
       {asking && child && (
         <Suspense fallback={null}>

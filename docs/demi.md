@@ -40,6 +40,12 @@ quicker pace. `DEMI_VOICE_NAME` (optional secret) picks another. If it is off or
 over the free allowance, the phone's or browser's own voice is used, a little
 higher.
 
+## The corner on computers
+
+On computers Demi waits in the bottom right corner (`DemiLaunch.jsx`), for staff
+and parents. A click opens the chat in a small window above, and the page behind
+can still be used. The window is the phone's layout, sized in `demi.css`.
+
 ## The peek on phones
 
 On phones (the app, and the website up to 760 px) there is no face in the

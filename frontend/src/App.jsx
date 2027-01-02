@@ -33,6 +33,7 @@ import { useSwipeTabs } from "./pwa/swipeTabs.js";
 import { usePageHistory } from "./pwa/pageHistory.js";
 import { usePullRefresh } from "./pwa/pullRefresh.js";
 import { useDemiSwipe } from "./pwa/demiSwipe.js";
+import DemiLaunch from "./components/DemiLaunch.jsx";
 import DemiPeek from "./components/DemiPeek.jsx";
 import { demiAsks } from "./data/demiAsks.js";
 import { PermsContext, useMyPermissions } from "./data/permissions.js";
@@ -895,12 +896,14 @@ export default function App() {
       setQuick({ kind, at: Date.now() });
     }
   }
-  // The assistant: opens as its own history entry, so Back closes it.
+  // The assistant: on phones it opens as its own history entry, so Back closes
+  // it. On computers it's a small window, and the page behind stays in use.
   const openAsk = useCallback(() => {
     // This tap unlocks sound on phones, so her greeting can be heard.
     primeVoice();
     setAskPulled(false);
-    if (!window.history.state?.avatar) window.history.pushState({ page: window.history.state?.page, avatar: true }, "", "/avatar");
+    if (!window.matchMedia("(min-width: 761px)").matches && !window.history.state?.avatar)
+      window.history.pushState({ page: window.history.state?.page, avatar: true }, "", "/avatar");
     setAsking(true);
   }, []);
   const closeAsk = useCallback(() => {
@@ -1548,6 +1551,7 @@ export default function App() {
 
       {/* Phones: the + at the right end of the search row (not on a student's
           page, where it would sit on the page's own tabs). */}
+      {canAsk && wideScreen && <DemiLaunch open={asking} onOpen={openAsk} onClose={closeAsk} />}
       {canAsk && !wideScreen && mode === "home" && !studentPage && !asking && !askPeek && <DemiPeek onAsk={openAsk} />}
       {!wideScreen && quickActions}
 

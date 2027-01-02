@@ -24,7 +24,7 @@ const useMedia = (query) => {
 };
 
 // sections: [[value, label, badgeCount?], …], already filtered by role.
-// The header holds the school, the session, Demi and the account. Everything
+// The header holds the school, the session and the account. Everything
 // else is in a glass bar at the bottom.
 // Computers: one floating row, search then every section then the + (plus). The
 // open section's screens sit above it, and pausing on another section shows
@@ -33,8 +33,8 @@ const useMedia = (query) => {
 // data/screens.js), with search or the section's screens floating above it.
 // onSettings: School settings (owners and admins), from the account menu.
 // session: the session picker, shown beside the logo.
-// onAsk: opens Demi (Premium): a small face beside the account, or on phones a
-// row in More (there Demi also looks in on Home, DemiPeek.jsx).
+// onAsk: opens Demi (Premium), a row in More on phones. There Demi also looks in
+// on Home (DemiPeek.jsx); on computers Demi waits in the corner (DemiLaunch.jsx).
 export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, subNav = true, onSettings, onProfile, session, search, plus, onAsk }) {
   const [more, setMore] = useState(false);
   const wide = useMedia("(min-width: 761px)");
@@ -61,6 +61,11 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
       {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
     </button>
   );
+  // On to search or the +, the other section's screens go; on them, they stay
+  const over = (e) => {
+    if (e.target.closest(".gsearch, .fab")) peek ? point(null, 90) : clearTimeout(timer.current);
+    else if (e.target.closest(".sub-nav")) clearTimeout(timer.current);
+  };
   // Inbox has its filters on its page, and Home is one screen
   const screensOf = (v) => (v && v !== "home" && v !== "requests" && menus[v]?.big.length > 1 ? menus[v].big : null);
   const above = screensOf(peek) ?? (peek || !subNav ? null : screensOf(mode));
@@ -73,18 +78,13 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
             {session}
           </span>
           <span className="topbar-right">
-            {wide && onAsk && (
-              <button type="button" className="ask-btn" onClick={onAsk} aria-label="Ask Demi" title="Ask Demi">
-                <DemiFace />
-              </button>
-            )}
             <AccountMenu onSettings={onSettings} onProfile={onProfile} />
           </span>
         </div>
       </header>
       {wide && (
         <div className="dock">
-          <div className={`dock-in${peek ? " is-peek" : ""}`} onMouseLeave={() => point(null, 260)} onMouseEnter={() => clearTimeout(timer.current)}>
+          <div className={`dock-in${peek ? " is-peek" : ""}`} onMouseLeave={() => point(null, 260)} onMouseOver={over}>
             {sections.length > 1 && above && <SubNav key={peek ?? mode} links={above} counts under={sections.findIndex(([v]) => v === (peek ?? mode))} />}
             <div className="dock-row">
               {search}
