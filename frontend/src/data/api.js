@@ -1499,6 +1499,8 @@ export async function readChat(id) {
   const url = new Map((data ?? []).map((l) => [l.path, l.signedUrl]));
   return { ...c, messages: c.messages.map((m) => (m.file ? { ...m, url: url.get(m.file.path) } : m)) };
 }
+// How many wait and who wrote last, or null while the school has no number
+export const waNews = async (schoolId) => must(await supabase.rpc("wa_news", { p_school: schoolId }));
 export const replyChat = async (id, last, body) => must(await supabase.rpc("wa_reply", { p_id: id, p_last: last, p_body: body }));
 // The morning brief on the caller's own WhatsApp: what to send to get it, and the end of it
 export const askBrief = async (schoolId) => must(await supabase.rpc("wa_brief_ask", { p_school: schoolId }));

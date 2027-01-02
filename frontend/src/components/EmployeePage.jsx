@@ -4,7 +4,8 @@ import { CallList, CanvassList, Lists } from "./AiWork.jsx";
 import { Cover, UpiCheck } from "./AiCheck.jsx";
 import AiStory, { Say, faceOf } from "./AiStory.jsx";
 import Scene from "./AiScenes.jsx";
-import { Also, BriefOnWa, ChatList, OneChat, SortChats } from "./AiChat.jsx";
+import { Also, BriefOnWa } from "./AiChat.jsx";
+import WaInbox, { WaFace } from "./WaInbox.jsx";
 import { MailList, MailSetup, OneMail, SortMail } from "./AiMail.jsx";
 import { Sheet, useEscape } from "./AiSheet.jsx";
 import { aiBrief, aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob, schoolChats, schoolMail } from "../data/api.js";
@@ -524,6 +525,23 @@ function Person({ school, person, jobs, premium, isOwner, past, report, slides, 
       </Portrait>
       <section className="aip-card">
         <ul className="aip-tasks">
+          {chats.slice(0, 3).map((c) => (
+            <li key={c.id}>
+              <button type="button" className="aie-job is-chat" onClick={() => onChat(c)}>
+                <WaFace chat={c} size={40} to={false} />
+                <span>
+                  <b>{c.name}</b>
+                  <small>{c.failed ? "Your answer didn’t go out" : c.says}</small>
+                </span>
+                <em>{c.ready && !c.failed ? "Check answer" : "Answer"}</em>
+              </button>
+            </li>
+          ))}
+          {chats.length > 3 && (
+            <li>
+              <button type="button" className="link-btn aip-more" onClick={() => onChat(chats[3])}>{chats.length - 3} more on WhatsApp</button>
+            </li>
+          )}
           {tasks.map((job) => {
             const j = ready(job);
             return (
@@ -566,7 +584,6 @@ function Person({ school, person, jobs, premium, isOwner, past, report, slides, 
           <Hire school={school} person={person} premium={premium} onDone={onHired} />
         )}
       </section>
-      {working && chats.length > 0 && <ChatList chats={chats} onOpen={onChat} />}
       {working && mails.length > 0 && <MailList mails={mails} onOpen={onMail} />}
       {slides.length > 0 && (
         <ul className={`aip-tells is-${slides.length}`}>
@@ -598,7 +615,8 @@ const withMail = (past, box, talk) => {
 // The AI staff. Owners, admins and the principal; hiring is the owner's. Each
 // opens as their own page, with Back to everyone.
 // brief: changes each time a notification asks for the brief to play.
-export default function EmployeePage({ school, isOwner, brief, onNamed }) {
+// chat: { id, at }, a WhatsApp chat to open ("all": just the inbox).
+export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) {
   const [got, setGot] = useState(null); // { premium, staff, jobs }
   const [failed, setFailed] = useState(false);
   const [role, setRole] = useState(() => window.history.state?.ai ?? null);
@@ -608,6 +626,7 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
   const [box, setBox] = useState(null); // the school's email: { admin, address, mails, done }
   const [talk, setTalk] = useState(null); // its WhatsApp: { number, chats, done, words }
   const [open, setOpen] = useState(null); // { job } | { list } | { person } | { mail } | { sort } | { setup } | { away }
+  const [start, setStart] = useState(null); // { id, at }: the WhatsApp chat to open first
   const seq = useRef(0);
   const load = useCallback(() => {
     const at = ++seq.current;
@@ -692,7 +711,17 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
   const sorting = mails.filter((m) => !m.role);
   const loose = sorting.filter((m) => m.kind !== "junk").length;
   const chats = talk?.chats ?? [];
-  const lost = chats.filter((c) => !c.role);
+  const toChat = (id) => {
+    setStart({ id, at: Date.now() });
+    if (role !== "whatsapp") show("whatsapp");
+  };
+  // Opened from a notification, the note that slides in, or Home
+  const opened = useRef(0);
+  useEffect(() => {
+    if (!chat || chat.at === opened.current) return;
+    opened.current = chat.at;
+    toChat(chat.id === "all" ? null : chat.id);
+  }, [chat]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       {failed && (
@@ -703,7 +732,9 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
           </button>
         </p>
       )}
-      {person ? (
+      {role === "whatsapp" ? (
+        talk ? <WaInbox talk={talk} staff={here.filter((p) => p.status === "working")} start={start} onBack={back} onChanged={load} /> : <div className="card-skeleton aim-wait" aria-busy="true" />
+      ) : person ? (
         <Person
           key={role}
           school={school}
@@ -718,7 +749,7 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
           mails={mails.filter((m) => m.role === role)}
           chats={chats.filter((c) => c.role === role)}
           onMail={(mail) => setOpen({ mail })}
-          onChat={(chat) => setOpen({ chat })}
+          onChat={(c) => toChat(c.id)}
           onJob={(job) => setOpen({ job })}
           onList={() => setOpen({ list: true })}
           onAway={() => setOpen({ away: true })}
@@ -733,9 +764,9 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
             <h1>AI staff</h1>
             <span>
               {talk?.number && (
-                <a className="btn btn-secondary btn-sm" href={`https://wa.me/${talk.number.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" title="The school’s WhatsApp number" aria-label={`The school’s WhatsApp number, ${talk.number}`}>
-                  <Icon name="whatsapp" size={16} /> <span>{talk.number}</span>
-                </a>
+                <button type="button" className="btn btn-secondary btn-sm" aria-label="WhatsApp" title={talk.number} onClick={() => toChat(null)}>
+                  <Icon name="whatsapp" size={16} /> <span>WhatsApp</span>
+                </button>
               )}
               {box?.admin && here.length > 0 && (
                 <button type="button" className="btn btn-secondary btn-sm" aria-label="School email" onClick={() => setOpen({ setup: true })}>
@@ -745,10 +776,10 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
             </span>
           </header>
           {people.length > (talk?.brief ? 0 : 1) && <Brief people={people} seen={played(school.id, "all")} wa={talk?.brief} onPlay={() => play("all")} onWa={() => setOpen({ brief: true })} />}
-          {lost.length > 0 && (
-            <button type="button" className="ais-sort" onClick={() => setOpen({ lost: true })}>
-              <img src={picUrl("speech-balloon")} alt="" width="36" height="36" />
-              <b>{lost.length} WhatsApp {lost.length === 1 ? "message" : "messages"} to sort</b>
+          {chats.length > 0 && (
+            <button type="button" className="ais-sort" onClick={() => toChat(null)}>
+              <WhatsAppLogo size={36} />
+              <b>{chats.length} WhatsApp {chats.length === 1 ? "message" : "messages"} to answer</b>
               <Icon name="chevronRight" size={18} />
             </button>
           )}
@@ -774,9 +805,7 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
       {open?.sort && <SortMail mails={sorting} onOpen={(mail) => setOpen({ mail })} onClose={close} />}
       {open?.setup && <MailSetup school={school} box={box} onClose={close} onChanged={load} />}
       {open?.mail && <OneMail school={school} mail={open.mail} admin={box?.admin} staff={here.filter((p) => p.status === "working")} onClose={() => setOpen(open.mail.role ? null : { sort: true })} onDone={() => (setOpen(null), load())} />}
-      {open?.lost && <SortChats chats={lost} onOpen={(chat) => setOpen({ chat })} onClose={close} />}
       {open?.brief && talk?.brief && <BriefOnWa school={school} brief={talk.brief} onChanged={load} onClose={close} />}
-      {open?.chat && <OneChat chat={open.chat} admin={talk?.admin} staff={here.filter((p) => p.status === "working")} onClose={() => (close(), load())} onDone={() => (close(), load())} />}
       {open?.list && <CanvassList school={school} onClose={close} onDone={load} />}
       {(open?.away || open?.job?.kind === "cover") && <Cover school={school} wa={talk?.words?.cover} phones={talk?.phones} onClose={close} onDone={() => (close(), load())} />}
       {open?.job?.kind === "upi" && <UpiCheck school={school} onClose={close} onDone={() => (close(), load())} />}

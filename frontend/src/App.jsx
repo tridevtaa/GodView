@@ -87,6 +87,7 @@ const MyProfile = lazy(() => import("./components/MyProfile.jsx"));
 const OrgChart = lazy(() => import("./components/OrgChart.jsx"));
 const StaffCheckins = lazy(() => import("./components/StaffCheckins.jsx"));
 const EmployeePage = lazy(() => import("./components/EmployeePage.jsx"));
+const WaNews = lazy(() => import("./components/WaInbox.jsx").then((m) => ({ default: m.WaNews })));
 const NameEmployee = lazy(() => import("./components/EmployeePage.jsx").then((m) => ({ default: m.NameEmployee })));
 const loadConcierge = () => import("./components/Concierge.jsx");
 const Concierge = lazy(loadConcierge);
@@ -230,6 +231,7 @@ export default function App() {
   }, [isOwner, school.id]);
   // Inbox badge: conversations with unread parent messages or open requests.
   const [inboxCount, setInboxCount] = useState(0);
+  const [chatCount, setChatCount] = useState(0); // waiting on WhatsApp (WaNews)
   // Badges refresh on opening, every minute, and when the app comes back to
   // the screen; not on every tab switch. (Inbox and Staff update them too.)
   useEffect(() => {
@@ -721,7 +723,7 @@ export default function App() {
     keepKey(laterKey, Date.now());
     setNamedLater(true);
   }, [laterKey]);
-  const screens = listScreens({ employee: hasEmployee, isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
+  const screens = listScreens({ employee: hasEmployee, isAdmin, isOwner, leads, classroom, seesAttendance, canWrite: writesResults, reviewsResults, computerOnly, pendingCount, chatCount, seesFees, editsFees, structureCount, seesAdmissions, seesCertificates, seesTransport, seesStaff, seesNotices: perms.notices >= 1 });
   // A page kept from before a reload that this person can't open any more
   // (their role or access changed): Home instead.
   useEffect(() => {
@@ -739,7 +741,7 @@ export default function App() {
     ...(isAccountant || isReceptionist ? [] : [["academics", "Academics"]]),
     ["planner", "Planner"],
     ...(classroom ? [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]] : []),
-    ...(seesStaff || isOwner ? [["employees", "Staff", isOwner ? pendingCount : 0]] : []),
+    ...(seesStaff || isOwner ? [["employees", "Staff", (isOwner ? pendingCount : 0) + chatCount]] : []),
     ...(seesTransport ? [["transport", "Transport"]] : []),
   ];
   // Phones have room for these; More lists everything else directly.
@@ -816,10 +818,12 @@ export default function App() {
   // a tapped notification is about (a conversation, the noticeboard, or a
   // page for the everyday ones).
   const [briefAt, setBriefAt] = useState(0); // the AI staff's morning brief
+  const [waChat, setWaChat] = useState(null); // { id, at }: a WhatsApp chat to open there
   const showTarget = useRef(null);
-  showTarget.current = ({ thread, notice, go, brief }) => {
+  showTarget.current = ({ thread, notice, go, brief, chat }) => {
     if (notice) return switchMode("notices");
     if (brief) setBriefAt(Date.now());
+    if (chat) setWaChat({ id: chat, at: Date.now() });
     if (go) return switchMode(go);
     switchMode("requests");
     setOpenThread({ id: thread, at: Date.now() });
@@ -1004,7 +1008,7 @@ export default function App() {
         ["Org chart", () => switchMode("org-chart"), { current: mode === "employees" && staffTab === "people" && staffView === "chart" }],
         ...(seesStaff ? [["Attendance", () => switchMode("staff-attendance"), { current: mode === "employees" && staffTab === "checkins" }]] : []),
         ...(isOwner ? [["App access", () => switchMode("access"), { current: mode === "employees" && staffTab === "access", count: pendingCount }]] : []),
-        ...(hasEmployee ? [["AI staff", () => switchMode("ai-employee"), { current: mode === "ai-employee", face: true }]] : []),
+        ...(hasEmployee ? [["AI staff", () => switchMode("ai-employee"), { current: mode === "ai-employee", face: true, count: chatCount }]] : []),
       ],
       columns: seesStaff && perms.staff >= 2 ? [{ title: "Quick actions", links: [["Add staff", () => runAction("staff")]] }] : [],
     },
@@ -1180,7 +1184,7 @@ export default function App() {
         )}
         <Suspense fallback={<div className="grid" aria-busy="true"><div className="card card-skeleton" /><div className="card card-skeleton" /><div className="card card-skeleton" /></div>}>
         {mode === "ai-employee" && hasEmployee ? (
-          <EmployeePage key={school.id} school={school} isOwner={isOwner} brief={briefAt} onNamed={herName} />
+          <EmployeePage key={school.id} school={school} isOwner={isOwner} brief={briefAt} chat={waChat} onNamed={herName} />
         ) : mode === "me" ? (
           <MyProfile school={school} session={currentSession} email={user.email} googleName={user.displayName} onBack={() => switchMode("home")} />
         ) : mode === "employees" && isOwner && staffTab === "access" ? (
@@ -1216,12 +1220,14 @@ export default function App() {
             feesAt={feesAt}
             today={today}
             pendingCount={pendingCount}
+            chatCount={chatCount}
             structureCount={structureCount}
             onOpenStudent={openStudent}
             routes={routes}
             actions={plusActions}
             onAction={runAction}
             onGo={(to) => {
+              if (to === "whatsapp") return showTarget.current({ go: "ai-employee", chat: "all" });
               if (to !== "checkin-setup") return switchMode(to);
               switchMode("staff-attendance");
               setQuick({ kind: to, at: Date.now() });
@@ -1554,6 +1560,11 @@ export default function App() {
       {!studentPage && <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />}
 
       <Suspense fallback={null}>
+        {hasEmployee && (
+          <Suspense fallback={null}>
+            <WaNews key={school.id} school={school} onCount={setChatCount} onOpen={(id) => showTarget.current({ go: "ai-employee", chat: id })} />
+          </Suspense>
+        )}
         {askHerName && <NameEmployee school={school} onNamed={(name) => (herName(name), switchMode("ai-employee"))} onClose={nameLater} />}
         {(asking || askPeek) && canAsk && (
           <Concierge

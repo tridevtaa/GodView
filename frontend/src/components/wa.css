@@ -1,0 +1,440 @@
+/* The school's WhatsApp: the Inbox's own look (App.css), on WhatsApp's colours */
+.wa-inbox .inbox-head {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 8px 14px 0;
+}
+
+.wa-inbox .inbox-head h1.page-title {
+  display: block;
+  flex: 1;
+}
+
+.aie-job > .wa-face {
+  flex: none;
+}
+
+.aip-tasks .aie-job.is-chat small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aip-more {
+  min-height: 44px;
+  padding: 0 14px;
+}
+
+.wa-inbox .inbox-row:hover,
+.wa-inbox .inbox-row.is-on {
+  background: var(--surface-2);
+}
+
+.wa-inbox .inbox-last .wa-ticks {
+  margin-right: 4px;
+  vertical-align: -1px;
+}
+
+.wa-inbox .inbox-last .is-bad,
+.wa-talk .bubble em {
+  color: var(--danger);
+  font-style: normal;
+}
+
+.wa-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: #25d366;
+}
+
+.wa-face {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--wa-face);
+  height: var(--wa-face);
+}
+
+.wa-face .inbox-photo {
+  width: 100%;
+  height: 100%;
+  font-size: calc(var(--wa-face) * 0.34);
+}
+
+.wa-face .inbox-photo.is-new {
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+
+.wa-face > img:last-child:not(.inbox-photo),
+.wa-face > svg:last-child {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--surface);
+  object-fit: cover;
+}
+
+.wa-inbox .inbox-chat {
+  padding: 0;
+  overflow: hidden;
+  background: #f4f0e8;
+}
+
+.wa-talk {
+  min-height: 0;
+}
+
+.wa-inbox .inbox-chat .chat-head {
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--surface);
+}
+
+.wa-talk .inbox-who {
+  cursor: default;
+}
+
+.wa-call {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.wa-give {
+  position: relative;
+  flex: none;
+}
+
+.wa-to {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+button.wa-to {
+  cursor: pointer;
+}
+
+.wa-to b {
+  font-weight: 600;
+}
+
+.wa-to > b:first-child {
+  padding-left: 8px;
+}
+
+.wa-to img,
+.wa-menu img,
+.wa-note img {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.wa-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  width: 236px;
+  max-height: 340px;
+  padding: 8px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: 0 16px 48px rgb(20 20 30 / 0.2);
+}
+
+.wa-menu button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wa-menu button:hover,
+.wa-menu button:focus-visible {
+  background: var(--surface-2);
+}
+
+.wa-menu span {
+  display: grid;
+}
+
+.wa-menu b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.wa-menu small {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.wa-talk .chat-scroll {
+  padding: 8px 20px 10px;
+}
+
+.wa-talk .chat-day {
+  background: rgb(255 255 255 / 0.8);
+  color: var(--text-2);
+}
+
+.wa-talk .bubble-row {
+  margin-top: 6px;
+}
+
+.wa-talk .bubble-row.is-same {
+  margin-top: 0;
+}
+
+.wa-talk .bubble {
+  max-width: min(74%, 500px);
+  padding: 9px 13px 7px;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 1px 1px rgb(60 50 30 / 0.1);
+}
+
+.wa-talk .bubble-row.is-mine .bubble {
+  background: #d9f7d0;
+  color: var(--text);
+}
+
+.wa-talk .bubble time {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: rgb(40 50 40 / 0.62);
+  font-size: 11.5px;
+}
+
+.wa-talk .bubble-row.is-mine .bubble time {
+  color: rgb(40 50 40 / 0.62);
+}
+
+.wa-talk .bubble em {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.wa-talk .bubble img {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  margin: -3px -7px 6px;
+  border-radius: 13px;
+}
+
+.wa-talk .bubble audio {
+  width: 260px;
+  max-width: 100%;
+}
+
+.wa-quiet {
+  color: var(--text-2);
+}
+
+.wa-ticks {
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.wa-ticks.is-read {
+  stroke: #2f9fe0;
+}
+
+.wa-talk .chat-compose {
+  gap: 8px;
+  padding: 10px 16px 16px;
+}
+
+.wa-talk .chat-compose > * {
+  flex: 1 1 100%;
+}
+
+.wa-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  color: var(--text-2);
+  font-size: 13.5px;
+}
+
+.wa-note > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-note .link-btn {
+  flex: none;
+  font-size: 13.5px;
+}
+
+.wa-note.is-late {
+  gap: 14px;
+  padding: 10px 10px 10px 18px;
+  border-radius: 22px;
+  background: var(--surface);
+  font-size: 14.5px;
+}
+
+.wa-talk .chat-box:focus-within {
+  border-color: #1fa855;
+  box-shadow: 0 0 0 3px rgb(37 211 102 / 0.18);
+}
+
+.wa-talk .chat-box .chat-input {
+  max-height: 180px;
+}
+
+.wa-talk .chat-send {
+  background: #1fa855;
+}
+
+/* Who just wrote, on whatever page is open */
+.wa-news {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(360px, calc(100vw - 24px));
+  padding: 8px 10px 8px 8px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 18px 54px rgb(20 20 30 / 0.24);
+  animation: wa-news 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+@keyframes wa-news {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.wa-news-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 6px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wa-news-open > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.wa-news b {
+  font-size: 15px;
+}
+
+.wa-news small {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .wa-inbox .inbox-chat {
+    background: none;
+  }
+
+  .chat.is-screen.wa-talk {
+    background: #f4f0e8;
+  }
+
+  .wa-inbox .inbox-chat .chat.is-screen .chat-head {
+    gap: 4px;
+    padding: calc(6px + env(safe-area-inset-top)) 10px 6px 4px;
+  }
+
+  .chat.is-screen.wa-talk .chat-compose {
+    background: none;
+  }
+
+  /* Only the face: the name has no room beside who wrote */
+  .wa-talk .wa-to {
+    gap: 4px;
+    padding: 0 9px 0 7px;
+  }
+
+  .wa-talk .wa-to img + b {
+    display: none;
+  }
+
+  .wa-talk .bubble {
+    max-width: 84%;
+  }
+
+  .wa-news {
+    top: calc(10px + env(safe-area-inset-top));
+    right: 12px;
+    bottom: auto;
+    left: 12px;
+    width: auto;
+  }
+
+  @keyframes wa-news {
+    from {
+      opacity: 0;
+      transform: translateY(-18px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-news {
+    animation: none;
+  }
+}

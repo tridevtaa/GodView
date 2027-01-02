@@ -94,6 +94,19 @@ async function ask(name: string, system: string, messages: { role: "user" | "ass
   }
 }
 
+// push-message wants a sign-in key as well as our secret
+async function tell(chat: string) {
+  const key = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/push-message`, {
+    method: "POST",
+    signal: AbortSignal.timeout(20000),
+    headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}`, "x-push-secret": Deno.env.get("PUSH_SECRET") ?? "" },
+    body: JSON.stringify({ chat }),
+  });
+  if (!res.ok) throw new Error(`push ${res.status}`);
+  await res.body?.cancel();
+}
+
 // Gives the chat to the right one, tells the office, and gets the answer
 // ready. keep: a person chose who it's for.
 async function prepare(chat: string, message: string | null, keep = false) {
@@ -123,8 +136,8 @@ async function prepare(chat: string, message: string | null, keep = false) {
     role ??= fallback(working, c.role);
     must(await db.from("wa_chats").update({ role }).eq("id", chat).eq("waiting", true));
   }
-  // Everyone who may answer hears of it once
-  fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/push-message`, { method: "POST", headers: { "Content-Type": "application/json", "x-push-secret": Deno.env.get("PUSH_SECRET") ?? "" }, body: JSON.stringify({ chat }) }).then((r) => r.body?.cancel(), () => {});
+  // The owner and the admins hear of it once
+  later(tell(chat));
   if (!role || !text || busy) return;
   const who = staff.find((s) => s.role === role)!;
   const { desk } = must(await db.from("ai_roles").select("desk").eq("role", role).single()) as Row;
