@@ -738,12 +738,12 @@ export default function App() {
     ["home", "Home"],
     ["students", "Students"],
     ...(screens.some((s) => s.section === "office") ? [["office", "Office"]] : []),
-    ...(seesFees ? [["fees", "Fees"]] : []),
     ...(isAccountant || isReceptionist ? [] : [["academics", "Academics"]]),
+    ...(seesFees ? [["fees", "Fees"]] : []),
     ["planner", "Planner"],
     ...(seesStaff || isOwner ? [["employees", "Staff", isOwner ? pendingCount : 0]] : []),
-    ...(hasEmployee ? [["ai-employee", "AI staff", chatCount]] : []),
     ...(seesTransport ? [["transport", "Transport"]] : []),
+    ...(hasEmployee ? [["ai-employee", "AI staff", chatCount]] : []),
     ...(classroom ? [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]] : []),
   ];
   // Phones have room for these; More lists everything else directly.
