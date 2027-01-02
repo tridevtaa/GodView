@@ -7,6 +7,13 @@
   margin: 4px 0 18px;
 }
 
+.ais-head > span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .ais h1 {
   margin: 0;
   font-size: 28px;
@@ -971,6 +978,22 @@
     margin-bottom: 14px;
   }
 
+  .ais-head .btn {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  .ais-head .btn span {
+    display: none;
+  }
+
+  .ais-head .btn .icon {
+    width: 20px;
+    height: 20px;
+  }
+
   .ais h1 {
     font-size: 24px;
   }
@@ -1856,4 +1879,239 @@
   .ast-back {
     animation: none;
   }
+}
+
+/* WhatsApp: who waits, and one chat */
+.aic-row {
+  gap: 3px;
+}
+
+.aiw-list .aic-says {
+  display: block;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aic-row em {
+  margin-left: 10px;
+  color: #1d7a5c;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.aic-row em.is-bad {
+  color: var(--danger);
+}
+
+.aic-who {
+  margin: 0 0 14px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.aic-talk {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+}
+
+.aic-talk li {
+  display: grid;
+  gap: 4px;
+  max-width: min(84%, 420px);
+  padding: 11px 15px;
+  border-radius: 20px 20px 20px 6px;
+  background: var(--surface-2);
+}
+
+.aic-talk li.is-ours {
+  justify-self: end;
+  border-radius: 20px 20px 6px 20px;
+  background: #e3f3ec;
+}
+
+.aic-talk li.is-day {
+  justify-self: center;
+  padding: 4px 0;
+  background: none;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.aic-talk p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.aic-talk small {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.aic-talk small.is-bad {
+  color: var(--danger);
+}
+
+.aic-talk img {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 12px;
+}
+
+.aic-talk audio {
+  width: 250px;
+  max-width: 100%;
+}
+
+.aic-talk .aim-file {
+  background: var(--surface);
+}
+
+.aic-sign {
+  margin: -2px 0 2px;
+  text-align: left;
+}
+
+.aic-links {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+}
+
+.aic-link {
+  min-height: 40px;
+}
+
+.aic-also {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.aic-also span {
+  flex: 1;
+}
+
+.aic-also input {
+  position: relative;
+  width: 46px;
+  height: 28px;
+  margin: 0;
+  border-radius: 28px;
+  background: #d5d8dd;
+  appearance: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.aic-also input::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  content: "";
+  transition: transform 0.2s;
+}
+
+.aic-also input:checked {
+  background: #1d9e75;
+}
+
+.aic-also input:checked::after {
+  transform: translateX(18px);
+}
+
+.aic-label {
+  margin: 0 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.aic-words {
+  margin-bottom: 12px;
+  white-space: pre-line;
+}
+
+/* The brief, and WhatsApp beside it: grey until it comes there */
+.ais-briefs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.ais-briefs .ais-brief {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.ais-wa {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid rgb(0 0 0 / 0.05);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+}
+
+/* Room for both on a phone */
+@media (max-width: 560px) {
+  .ais-brief:not(:only-child) .ais-faces img:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+.ais-wa:not(.is-on) svg {
+  filter: grayscale(1) opacity(0.55);
+}
+
+.aic-brief {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 18px 0 10px;
+  text-align: center;
+}
+
+.aic-brief p {
+  max-width: 32ch;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 15.5px;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.aie-foot .is-off {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.aie-who em.aic-none {
+  color: var(--text-3);
+  font-size: 12.5px;
+  font-weight: 500;
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { aiCover, aiUpi, confirmUpiClaim, rejectUpiClaim, setAway, setCover } from "../data/api.js";
 import { rupees } from "../data/money.js";
 import { useAuth } from "./AuthGate.jsx";
+import { Also } from "./AiChat.jsx";
 import { Sheet } from "./AiSheet.jsx";
 
 const day = (d) => new Date(`${d}T00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -110,7 +111,9 @@ export function UpiCheck({ school, onClose, onDone }) {
 const why = (f) => (f.subject ? "Same subject" : f.class ? "Knows the class" : f.lessons ? `${f.lessons} ${f.lessons === 1 ? "lesson" : "lessons"} today` : "No lessons today");
 
 // Who is away today, and someone free for each of their lessons.
-export function Cover({ school, onClose, onDone }) {
+// wa: the words on WhatsApp, if they may go out; phones: who has a number
+export function Cover({ school, wa, phones, onClose, onDone }) {
+  const [also, setAlso] = useState(false);
   const [got, setGot] = useState(null); // { lessons, teachers, timetable }
   const [pick, setPick] = useState({}); // lesson -> email, where changed
   const [busy, setBusy] = useState(false);
@@ -141,7 +144,12 @@ export function Cover({ school, onClose, onDone }) {
       setBusy(false);
     }
   };
-  const save = async () => (await run(() => setCover(school.id, open.map((l) => ({ class: l.class, section: l.section, period: l.period, email: who(l) }))))) && onDone();
+  const reach = open.find((l) => phones?.includes(who(l)));
+  const first = reach && {
+    name: reach.free.find((f) => f.email === who(reach))?.name,
+    sub: open.filter((l) => who(l) === who(reach)).map((l) => `${l.title}, period ${l.period} (${l.subject})`).join(" and "),
+  };
+  const save = async () => (await run(() => setCover(school.id, open.map((l) => ({ class: l.class, section: l.section, period: l.period, email: who(l) })), Boolean(wa && reach && also)))) && onDone();
   return (
     <Sheet
       title="Teachers away today"
@@ -203,6 +211,7 @@ export function Cover({ school, onClose, onDone }) {
               );
             })}
           </ul>
+          {wa && reach && <Also on={also} onChange={setAlso} words={wa} person={first} />}
           {away.length > 0 && !lessons.length && <p className="aic-hint">No lessons to cover today.</p>}
         </>
       )}

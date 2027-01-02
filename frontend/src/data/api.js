@@ -1462,8 +1462,8 @@ export async function sendBulkMessage(schoolId, studentIds, body) {
 export const aiEmployeeJobs = async (schoolId) => must(await supabase.rpc("ai_employee_jobs", { p_school: schoolId }));
 // One of them: since when, this month, and what was done with what came of it
 export const aiHistory = async (schoolId, role) => must(await supabase.rpc("ai_history", { p_school: schoolId, p_role: role }));
-export async function runAiJob(schoolId, job, ids, body) {
-  const r = must(await supabase.rpc("ai_staff_run", { p_school: schoolId, p_job: job, p_ids: ids, p_body: body ?? null }));
+export async function runAiJob(schoolId, job, ids, body, whatsapp = false) {
+  const r = must(await supabase.rpc(whatsapp ? "wa_job" : "ai_staff_run", { p_school: schoolId, p_job: job, p_ids: ids, p_body: body ?? null }));
   if (r.batch) announceBatch(r.batch);
   return r;
 }
@@ -1474,7 +1474,7 @@ export const aiUpi = async (schoolId) => must(await supabase.rpc("ai_upi", { p_s
 // Today's lessons without their teacher and who is free; who is away; who takes them
 export const aiCover = async (schoolId) => must(await supabase.rpc("ai_cover", { p_school: schoolId }));
 export const setAway = async (schoolId, email, away) => must(await supabase.rpc("ai_away_set", { p_school: schoolId, p_email: email, p_away: away }));
-export const setCover = async (schoolId, covers) => must(await supabase.rpc("ai_cover_set", { p_school: schoolId, p_covers: covers }));
+export const setCover = async (schoolId, covers, whatsapp = false) => must(await supabase.rpc(whatsapp ? "wa_cover" : "ai_cover_set", { p_school: schoolId, p_covers: covers }));
 // How a call from their list went: good, later, missed or no
 export const callDone = async (schoolId, job, person, result) => must(await supabase.rpc("ai_call_done", { p_school: schoolId, p_job: job, p_person: person, p_result: result }));
 export const addCanvassList = async (schoolId, rows) => must(await supabase.rpc("add_canvass_list", { p_school: schoolId, p_rows: rows }));
@@ -1488,6 +1488,23 @@ export async function readMail(id) {
   const links = must(await supabase.storage.from("school-mail").createSignedUrls(m.files.map((f) => f.path), 60 * 30));
   return { ...m, files: m.files.map((f, i) => ({ ...f, url: links[i].signedUrl })) };
 }
+// The school's WhatsApp: who waits for an answer, one chat, and answering it.
+// last: the newest message that was seen, so nobody answers past another.
+export const schoolChats = async (schoolId) => must(await supabase.rpc("wa_box", { p_school: schoolId }));
+export async function readChat(id) {
+  const c = must(await supabase.rpc("wa_chat", { p_id: id }));
+  const files = c.messages.filter((m) => m.file);
+  if (!files.length) return c;
+  const { data } = await supabase.storage.from("school-whatsapp").createSignedUrls(files.map((m) => m.file.path), 60 * 60);
+  const url = new Map((data ?? []).map((l) => [l.path, l.signedUrl]));
+  return { ...c, messages: c.messages.map((m) => (m.file ? { ...m, url: url.get(m.file.path) } : m)) };
+}
+export const replyChat = async (id, last, body) => must(await supabase.rpc("wa_reply", { p_id: id, p_last: last, p_body: body }));
+// The morning brief on the caller's own WhatsApp: what to send to get it, and the end of it
+export const askBrief = async (schoolId) => must(await supabase.rpc("wa_brief_ask", { p_school: schoolId }));
+export const endBrief = async (schoolId) => must(await supabase.rpc("wa_brief_off", { p_school: schoolId }));
+export const chatDone = async (id, last) => must(await supabase.rpc("wa_done", { p_id: id, p_last: last }));
+export const moveChat = async (id, role) => must(await supabase.rpc("wa_move", { p_id: id, p_role: role }));
 export const saveSchoolPaper = async (schoolId, { id, name, until }) =>
   must(await (id ? supabase.from("school_papers").update({ name, until }).eq("id", id) : supabase.from("school_papers").insert({ school_id: schoolId, name, until })));
 export const removeSchoolPaper = async (id) => must(await supabase.from("school_papers").delete().eq("id", id));
@@ -1496,6 +1513,9 @@ export const nameAi = async (schoolId, role, name) => must(await supabase.rpc("a
 export const letGoAi = async (schoolId, role) => must(await supabase.rpc("ai_let_go", { p_school: schoolId, p_role: role }));
 // Godview admins: everyone asked for or at work, and switching one on or off
 export const adminAiStaff = async () => must(await supabase.rpc("admin_ai_staff"));
+// Godview admins: the schools' WhatsApp numbers
+export const adminWa = async () => must(await supabase.rpc("admin_wa"));
+export const adminWaSet = async (schoolId, { id, account, number }, on) => must(await supabase.rpc("admin_wa_set", { p_school: schoolId, p_id: id, p_account: account, p_number: number, p_on: on }));
 export const adminAiSet = async (schoolId, role, on) => must(await supabase.rpc("admin_ai_set", { p_school: schoolId, p_role: role, p_on: on }));
 
 export async function sendMessage(studentId, body) {

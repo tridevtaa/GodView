@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SignedUrlSuccess;
 
 import 'api.dart';
 import 'models.dart';
@@ -91,7 +92,7 @@ final aiJobs = <String, AiJob>{
 };
 
 // Emails dealt with, in the history
-const mailJobs = {'notice': 'Dealt with a notice', 'statement': 'Dealt with a bank statement', 'accounts': 'Dealt with an email', 'other': 'Dealt with an email'};
+const mailJobs = {'notice': 'Dealt with a notice', 'statement': 'Dealt with a bank statement', 'accounts': 'Dealt with an email', 'other': 'Dealt with an email', 'chat': ''};
 
 // What came of a job, once something did
 String cameOf(DbRow d) {
@@ -150,8 +151,8 @@ Future<DbRow> Function(String schoolId) aiEmployeeJobs = (schoolId) async => DbR
 // One of them: since when, this month, and what was done with what came of it
 Future<DbRow> Function(String schoolId, String role) aiHistory = (schoolId, role) async => DbRow.from(await db.rpc('ai_history', params: {'p_school': schoolId, 'p_role': role}) as Map);
 
-Future<void> Function(String schoolId, String job, List<String> ids, String? body) runAiJob = (schoolId, job, ids, body) async {
-  final r = await db.rpc('ai_staff_run', params: {'p_school': schoolId, 'p_job': job, 'p_ids': ids, 'p_body': body}) as Map;
+Future<void> Function(String schoolId, String job, List<String> ids, String? body, {bool whatsapp}) runAiJob = (schoolId, job, ids, body, {whatsapp = false}) async {
+  final r = await db.rpc(whatsapp ? 'wa_job' : 'ai_staff_run', params: {'p_school': schoolId, 'p_job': job, 'p_ids': ids, 'p_body': body}) as Map;
   if (r['batch'] != null) unawaited(db.functions.invoke('push-message', body: {'batch': r['batch']}).then((_) {}, onError: (_) {}));
 };
 
@@ -164,7 +165,7 @@ Future<List<DbRow>> Function(String schoolId) aiUpi = (schoolId) async => List<D
 // Today's lessons without their teacher and who is free; who is away; who takes them
 Future<DbRow> Function(String schoolId) aiCover = (schoolId) async => DbRow.from(await db.rpc('ai_cover', params: {'p_school': schoolId}) as Map);
 Future<void> Function(String schoolId, String email, bool away) setAway = (schoolId, email, away) async => await db.rpc('ai_away_set', params: {'p_school': schoolId, 'p_email': email, 'p_away': away});
-Future<void> Function(String schoolId, List<Map<String, dynamic>> covers) setCover = (schoolId, covers) async => await db.rpc('ai_cover_set', params: {'p_school': schoolId, 'p_covers': covers});
+Future<void> Function(String schoolId, List<Map<String, dynamic>> covers, {bool whatsapp}) setCover = (schoolId, covers, {whatsapp = false}) async => await db.rpc(whatsapp ? 'wa_cover' : 'ai_cover_set', params: {'p_school': schoolId, 'p_covers': covers});
 
 // How a call from their list went: good, later, missed or no
 Future<void> Function(String schoolId, String job, String person, String result) callDone = (schoolId, job, person, result) async =>
@@ -186,6 +187,44 @@ Future<String> Function(String path) mailFileUrl = (path) => db.storage.from('sc
 // day: yyyy-MM-dd. Staff see it, parents don't
 Future<void> Function(String schoolId, String title, String day, String note) addMailDay = (schoolId, title, day, note) async =>
     await db.from('calendar_events').insert({'school_id': schoolId, 'title': title.length > 120 ? title.substring(0, 120) : title, 'kind': 'other', 'starts_on': day, 'note': note, 'for_parents': false});
+
+// The school's WhatsApp: who waits for an answer, one chat, and answering it.
+// last: the newest message that was seen, so nobody answers past another.
+Future<DbRow> Function(String schoolId) schoolChats = (schoolId) async => DbRow.from(await db.rpc('wa_box', params: {'p_school': schoolId}) as Map);
+Future<DbRow> Function(String id) readChat = (id) async {
+  final c = DbRow.from(await db.rpc('wa_chat', params: {'p_id': id}) as Map);
+  final files = [for (final m in c['messages'] as List) if ((m as Map)['file'] != null) m];
+  if (files.isEmpty) return c;
+  final links = await db.storage.from('school-whatsapp').createSignedUrlsResult([for (final m in files) '${(m['file'] as Map)['path']}'], 3600);
+  for (final (i, m) in files.indexed) {
+    if (links[i] case SignedUrlSuccess(:final signedUrl)) m['url'] = signedUrl;
+  }
+  return c;
+};
+Future<void> Function(String id, String last, String body) replyChat = (id, last, body) async => await db.rpc('wa_reply', params: {'p_id': id, 'p_last': last, 'p_body': body});
+// The morning brief on the caller's own WhatsApp: what to send to get it, and the end of it
+Future<DbRow> Function(String schoolId) askBrief = (schoolId) async => DbRow.from(await db.rpc('wa_brief_ask', params: {'p_school': schoolId}) as Map);
+Future<void> Function(String schoolId) endBrief = (schoolId) async => await db.rpc('wa_brief_off', params: {'p_school': schoolId});
+Future<void> Function(String id, String last) chatDone = (id, last) async => await db.rpc('wa_done', params: {'p_id': id, 'p_last': last});
+Future<void> Function(String id, String role) moveChat = (id, role) async => await db.rpc('wa_move', params: {'p_id': id, 'p_role': role});
+
+String sinceText(DateTime at) {
+  final min = max(0, DateTime.now().difference(at).inMinutes);
+  return min < 1 ? 'Just now' : min < 60 ? '$min min ago' : min < 1440 ? _some(min ~/ 60, 'hour ago', 'hours ago') : _some(min ~/ 1440, 'day ago', 'days ago');
+}
+
+String chatState(String state) => switch (state) {
+  'queued' || 'sending' => 'sending',
+  'sent' || 'delivered' || 'read' => state,
+  _ => '',
+};
+String answered(num families) => 'Answered ${_families(families)} on WhatsApp';
+// A reminder in the words WhatsApp approved, as the first family will get it
+String waWords(String words, DbRow? person) => words
+    .replaceFirst('{{child}}', '${person?['name'] ?? 'your child'}')
+    .replaceFirst('{{amount}}', _n.format((person?['rupees'] as num? ?? 0).round()))
+    .replaceFirst('{{teacher}}', '${person?['name'] ?? 'there'}'.split(' ').first)
+    .replaceFirst('{{what}}', '${person?['sub'] ?? ''}');
 
 // A pasted canvassing list, one family on each line, as on the web: the number
 // wherever it stands, the first words as the name, a class if there is one.

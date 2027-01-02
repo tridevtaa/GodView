@@ -111,15 +111,17 @@ class _Ring extends CustomPainter {
 
 // Everyone's day in one go, a slide from each
 class _Brief extends StatelessWidget {
-  const _Brief({required this.people, required this.seen, required this.onPlay});
+  const _Brief({required this.people, required this.seen, required this.onPlay, this.wa, this.onWa});
   final List<AiTeller> people;
   final bool seen;
   final VoidCallback onPlay;
+  final Map? wa; // theirs on WhatsApp, { on }; null while nobody can have it
+  final VoidCallback? onWa;
 
   @override
   Widget build(BuildContext context) {
-    final faces = people.take(4).toList();
-    return Semantics(
+    final faces = people.take(wa != null && MediaQuery.sizeOf(context).width < 560 ? 2 : 4).toList(), on = wa?['on'] == true;
+    final play = Semantics(
       button: true,
       child: Tile(
         onTap: onPlay,
@@ -146,6 +148,16 @@ class _Brief extends StatelessWidget {
         ]),
       ),
     );
+    if (wa == null) return play;
+    return IntrinsicHeight(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Expanded(child: play),
+      const SizedBox(width: 10),
+      Tooltip(
+        message: on ? 'Your brief comes on WhatsApp' : 'Get your brief on WhatsApp',
+        child: Tile(onTap: onWa, padding: const EdgeInsets.symmetric(horizontal: 15), child: Center(child: WaIcon(size: 30, on: on))),
+      ),
+    ]));
   }
 }
 

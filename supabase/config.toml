@@ -423,3 +423,7 @@ verify_jwt = false
 
 [functions.mail-in]
 verify_jwt = false
+
+# Meta (WhatsApp) calls it, signed with the app's secret.
+[functions.whatsapp]
+verify_jwt = false

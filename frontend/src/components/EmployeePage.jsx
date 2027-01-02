@@ -4,15 +4,16 @@ import { CallList, CanvassList, Lists } from "./AiWork.jsx";
 import { Cover, UpiCheck } from "./AiCheck.jsx";
 import AiStory, { Say, faceOf } from "./AiStory.jsx";
 import Scene from "./AiScenes.jsx";
+import { Also, BriefOnWa, ChatList, OneChat, SortChats } from "./AiChat.jsx";
 import { MailList, MailSetup, OneMail, SortMail } from "./AiMail.jsx";
 import { Sheet, useEscape } from "./AiSheet.jsx";
-import { aiBrief, aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob, schoolMail } from "../data/api.js";
-import { AI_JOBS, AI_ROLES, AI_WATCH, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip } from "../data/aiEmployee.js";
+import { aiBrief, aiEmployeeJobs, aiHistory, hireAi, letGoAi, nameAi, runAiJob, schoolChats, schoolMail } from "../data/api.js";
+import { AI_JOBS, AI_ROLES, AI_WATCH, approveWords, cameOf, cleanName, goodName, monthFigures, monthly, nextClip, waWords } from "../data/aiEmployee.js";
 import { played, setPlayed, slidesOf } from "../data/aiStory.js";
 import { picUrl } from "../data/icons.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
 import EmployeeFace from "./EmployeeFace.jsx";
-import Icon from "./Icon.jsx";
+import Icon, { WhatsAppLogo } from "./Icon.jsx";
 import "./employee.css";
 
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -294,10 +295,15 @@ function Manage({ school, person, onDone, onClose }) {
 }
 
 // One job, before it goes out: who it's for and the words, both changeable.
-function Review({ school, job, onDone, onClose }) {
+// wa: its words on WhatsApp, if they may go out; phones: who works here with a number
+function Review({ school, job, wa, phones, onDone, onClose }) {
   const words = AI_JOBS[job.job];
   const [off, setOff] = useState(() => new Set());
   const [body, setBody] = useState(words.body?.(school.name) ?? "");
+  const [also, setAlso] = useState(false);
+  const families = job.kind === "families"; // they aren't in the app: WhatsApp or nothing
+  const whatsapp = wa && (families || also);
+  const noPhone = (p) => job.kind === "staff" && !phones?.includes(p.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const chosen = job.people.filter((p) => !off.has(p.id));
@@ -306,7 +312,7 @@ function Review({ school, job, onDone, onClose }) {
     setBusy(true);
     setError("");
     try {
-      await runAiJob(school.id, job.job, chosen.map((p) => p.id), job.kind === "parents" ? body.trim() : null);
+      await runAiJob(school.id, job.job, chosen.map((p) => p.id), job.kind === "parents" ? body.trim() : null, Boolean(whatsapp));
       onDone();
     } catch (e) {
       if (/done already/.test(e?.message ?? "")) return onDone();
@@ -323,12 +329,15 @@ function Review({ school, job, onDone, onClose }) {
         <>
           {error && <p className="field-error" role="alert">{error}</p>}
           <button type="button" className="btn btn-primary" disabled={busy || !chosen.length || (words.body && !body.trim())} onClick={approve}>
-            {busy ? "Working…" : approveWords(job.kind, chosen.length)}
+            {busy ? "Working…" : approveWords(whatsapp && families ? "parents" : job.kind, chosen.length)}
           </button>
         </>
       }
     >
-      {words.body && <textarea className="textarea" rows={7} maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" />}
+      {wa && !families && !job.people.every(noPhone) && <Also on={also} onChange={setAlso} words={wa} person={chosen.find((p) => !noPhone(p)) ?? chosen[0]} />}
+      {whatsapp && families && <p className="aiw-say aic-words">{waWords(wa, chosen[0])}</p>}
+      {whatsapp && job.kind === "parents" && <p className="aic-label">In the app</p>}
+      {words.body && !(whatsapp && families) && <textarea className="textarea" rows={7} maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} aria-label="Message" />}
       <ul className="aie-who">
         {job.people.map((p) => (
           <li key={p.id}>
@@ -338,9 +347,10 @@ function Review({ school, job, onDone, onClose }) {
                 <b>{p.name}</b>
                 {p.sub && <small>{p.sub}</small>}
               </span>
+              {whatsapp && noPhone(p) && <em className="aic-none">No phone number</em>}
               {p.rupees > 0 && <em>₹{Number(p.rupees).toLocaleString("en-IN")}</em>}
             </label>
-            {p.phone && (
+            {p.phone && !whatsapp && (
               <a className="btn btn-secondary btn-sm" href={`https://wa.me/91${p.phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(body)}`} target="_blank" rel="noreferrer" aria-label={job.job === "papers" ? `WhatsApp the driver of ${p.name}` : `WhatsApp ${p.name}’s family`}>
                 <Icon name="whatsapp" size={16} /> WhatsApp
               </a>
@@ -353,7 +363,7 @@ function Review({ school, job, onDone, onClose }) {
 }
 
 // Everyone as a card: those who work here, then who there is to hire
-function Cards({ staff, jobs, mails, onOpen }) {
+function Cards({ staff, jobs, mails, chats, onOpen }) {
   return (
     <ul className="ais-grid">
       {staff.map((p) => {
@@ -362,7 +372,8 @@ function Cards({ staff, jobs, mails, onOpen }) {
         const ready = mine.filter((j) => j.kind !== "calls").length;
         const calls = mine.reduce((a, j) => a + (j.kind === "calls" ? j.count : 0), 0);
         const post = mails.filter((m) => m.role === p.role).length;
-        const waits = ready ? `${ready} to approve` : calls ? `${calls} to call` : post ? `${post} new ${post === 1 ? "email" : "emails"}` : "";
+        const asks = chats.filter((c) => c.role === p.role).length;
+        const waits = asks ? `${asks} to answer` : ready ? `${ready} to approve` : calls ? `${calls} to call` : post ? `${post} new ${post === 1 ? "email" : "emails"}` : "";
         return (
           <li key={p.role}>
             <button type="button" className="ais-card" onClick={() => onOpen(p.role)}>
@@ -389,20 +400,27 @@ const Play = () => (
   </svg>
 );
 
-// Everyone's day in one go, a slide from each
-function Brief({ people, seen, onPlay }) {
+// Everyone's day in one go, a slide from each. wa: theirs on WhatsApp, { on }
+function Brief({ people, seen, wa, onPlay, onWa }) {
   return (
-    <button type="button" className={`ais-brief${seen ? "" : " is-new"}`} onClick={onPlay}>
-      <span className="ais-faces">
-        {people.slice(0, 5).map(({ person }) => (
-          <img key={person.role} src={faceOf(person.role)} alt="" width="46" height="46" />
-        ))}
-      </span>
-      <b>Today’s brief</b>
-      <i>
-        <Play />
-      </i>
-    </button>
+    <div className="ais-briefs">
+      <button type="button" className={`ais-brief${seen ? "" : " is-new"}`} onClick={onPlay}>
+        <span className="ais-faces">
+          {people.slice(0, 5).map(({ person }) => (
+            <img key={person.role} src={faceOf(person.role)} alt="" width="46" height="46" />
+          ))}
+        </span>
+        <b>Today’s brief</b>
+        <i>
+          <Play />
+        </i>
+      </button>
+      {wa && (
+        <button type="button" className={`ais-wa${wa.on ? " is-on" : ""}`} onClick={onWa} aria-label={wa.on ? "Your brief comes on WhatsApp" : "Get your brief on WhatsApp"} title={wa.on ? "Your brief comes on WhatsApp" : "Get your brief on WhatsApp"}>
+          <WhatsAppLogo size={38} />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -478,7 +496,7 @@ function History({ past, person }) {
 
 // One of them: their portrait, what they do with what is waiting now, the
 // cost, and below it everything they've done.
-function Person({ school, person, jobs, premium, isOwner, past, report, slides, mails, onPlay, onMail, onJob, onList, onAway, onChanged, onManage, onHired, onBack }) {
+function Person({ school, person, jobs, premium, isOwner, past, report, slides, mails, chats, onPlay, onMail, onChat, onJob, onList, onAway, onChanged, onManage, onHired, onBack }) {
   const { title, about, does } = AI_ROLES[person.role];
   const ready = (job) => jobs.find((j) => j.job === job);
   const working = person.status === "working" && premium;
@@ -542,12 +560,13 @@ function Person({ school, person, jobs, premium, isOwner, past, report, slides, 
         {person.status ? (
           <footer>
             <b>{monthly(person.price)}</b>
-            <span>{person.status === "asked" ? "Starts once the payment is confirmed" : !premium ? "Needs the Premium plan" : jobs.some((j) => j.kind !== "calls") ? "Waiting for your approval" : jobs.length ? "Calls to make" : mails.length ? "Emails to look at" : "All caught up"}</span>
+            <span>{person.status === "asked" ? "Starts once the payment is confirmed" : !premium ? "Needs the Premium plan" : chats.length ? "Parents waiting for an answer" : jobs.some((j) => j.kind !== "calls") ? "Waiting for your approval" : jobs.length ? "Calls to make" : mails.length ? "Emails to look at" : "All caught up"}</span>
           </footer>
         ) : (
           <Hire school={school} person={person} premium={premium} onDone={onHired} />
         )}
       </section>
+      {working && chats.length > 0 && <ChatList chats={chats} onOpen={onChat} />}
       {working && mails.length > 0 && <MailList mails={mails} onOpen={onMail} />}
       {slides.length > 0 && (
         <ul className={`aip-tells is-${slides.length}`}>
@@ -570,9 +589,9 @@ function Person({ school, person, jobs, premium, isOwner, past, report, slides, 
   );
 }
 
-// The emails they dealt with, among the rest of what was done
-const withMail = (past, box) => {
-  const done = (box?.done ?? []).filter((m) => m.role === past.role).map((m) => ({ ...m, count: 1, names: [m.title] }));
+// The emails and chats they dealt with, among the rest of what was done
+const withMail = (past, box, talk) => {
+  const done = [...(box?.done ?? []).map((m) => ({ ...m, count: 1, names: [m.title] })), ...(talk?.done ?? [])].filter((m) => m.role === past.role);
   return done.length ? { ...past, done: [...past.done, ...done].sort((a, b) => new Date(b.at) - new Date(a.at)) } : past;
 };
 
@@ -587,6 +606,7 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
   const [tells, setTells] = useState(null); // ai_brief: [{ role, figures, … }]
   const [story, setStory] = useState(null); // { people, start }: what is playing
   const [box, setBox] = useState(null); // the school's email: { admin, address, mails, done }
+  const [talk, setTalk] = useState(null); // its WhatsApp: { number, chats, done, words }
   const [open, setOpen] = useState(null); // { job } | { list } | { person } | { mail } | { sort } | { setup } | { away }
   const seq = useRef(0);
   const load = useCallback(() => {
@@ -605,6 +625,10 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
       (r) => at === seq.current && setTells(r),
       () => {}
     );
+    schoolChats(school.id).then(
+      (r) => at === seq.current && setTalk(r),
+      () => {}
+    );
     if (role) {
       aiHistory(school.id, role).then(
         (r) => at === seq.current && setPast({ role, ...r }),
@@ -613,6 +637,13 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
     }
   }, [school.id, role]);
   useEffect(load, [load]);
+  // Someone who writes on WhatsApp waits now
+  const live = Boolean(talk?.number);
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => document.visibilityState === "visible" && schoolChats(school.id).then(setTalk, () => {}), 30000);
+    return () => clearInterval(timer);
+  }, [live, school.id]);
   useEffect(() => {
     const onPop = (e) => setRole(e.state?.ai ?? null);
     window.addEventListener("popstate", onPop);
@@ -660,6 +691,8 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
   const mails = box?.mails ?? [];
   const sorting = mails.filter((m) => !m.role);
   const loose = sorting.filter((m) => m.kind !== "junk").length;
+  const chats = talk?.chats ?? [];
+  const lost = chats.filter((c) => !c.role);
   return (
     <>
       {failed && (
@@ -678,12 +711,14 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
           jobs={jobs.filter((j) => j.role === role)}
           premium={got.premium}
           isOwner={isOwner}
-          past={past?.role === role ? withMail(past, box) : null}
+          past={past?.role === role ? withMail(past, box, talk) : null}
           report={tells?.find((t) => t.role === role) ?? null}
           slides={slides}
           onPlay={(i) => play(role, i)}
           mails={mails.filter((m) => m.role === role)}
+          chats={chats.filter((c) => c.role === role)}
           onMail={(mail) => setOpen({ mail })}
+          onChat={(chat) => setOpen({ chat })}
           onJob={(job) => setOpen({ job })}
           onList={() => setOpen({ list: true })}
           onAway={() => setOpen({ away: true })}
@@ -696,13 +731,27 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
         <div className="ais">
           <header className="ais-head">
             <h1>AI staff</h1>
-            {box?.admin && here.length > 0 && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen({ setup: true })}>
-                <Icon name="mail" size={16} /> School email
-              </button>
-            )}
+            <span>
+              {talk?.number && (
+                <a className="btn btn-secondary btn-sm" href={`https://wa.me/${talk.number.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" title="The school’s WhatsApp number" aria-label={`The school’s WhatsApp number, ${talk.number}`}>
+                  <Icon name="whatsapp" size={16} /> <span>{talk.number}</span>
+                </a>
+              )}
+              {box?.admin && here.length > 0 && (
+                <button type="button" className="btn btn-secondary btn-sm" aria-label="School email" onClick={() => setOpen({ setup: true })}>
+                  <Icon name="mail" size={16} /> <span>School email</span>
+                </button>
+              )}
+            </span>
           </header>
-          {people.length > 1 && <Brief people={people} seen={played(school.id, "all")} onPlay={() => play("all")} />}
+          {people.length > (talk?.brief ? 0 : 1) && <Brief people={people} seen={played(school.id, "all")} wa={talk?.brief} onPlay={() => play("all")} onWa={() => setOpen({ brief: true })} />}
+          {lost.length > 0 && (
+            <button type="button" className="ais-sort" onClick={() => setOpen({ lost: true })}>
+              <img src={picUrl("speech-balloon")} alt="" width="36" height="36" />
+              <b>{lost.length} WhatsApp {lost.length === 1 ? "message" : "messages"} to sort</b>
+              <Icon name="chevronRight" size={18} />
+            </button>
+          )}
           {(loose > 0 || (sorting.length > 0 && box.admin)) && (
             <button type="button" className="ais-sort" onClick={() => setOpen({ sort: true })}>
               <img src={picUrl("email")} alt="" width="36" height="36" />
@@ -718,17 +767,20 @@ export default function EmployeePage({ school, isOwner, brief, onNamed }) {
             </div>
           )}
           {got && !staff.length && <p className="aie-quiet">The school’s owner can hire them here.</p>}
-          {got && staff.length > 0 && <Cards staff={staff} jobs={jobs} mails={mails} onOpen={show} />}
+          {got && staff.length > 0 && <Cards staff={staff} jobs={jobs} mails={mails} chats={chats} onOpen={show} />}
         </div>
       )}
       {open?.job?.kind === "calls" && <CallList school={school} job={open.job} onClose={(changed) => (close(), changed && load())} />}
       {open?.sort && <SortMail mails={sorting} onOpen={(mail) => setOpen({ mail })} onClose={close} />}
       {open?.setup && <MailSetup school={school} box={box} onClose={close} onChanged={load} />}
       {open?.mail && <OneMail school={school} mail={open.mail} admin={box?.admin} staff={here.filter((p) => p.status === "working")} onClose={() => setOpen(open.mail.role ? null : { sort: true })} onDone={() => (setOpen(null), load())} />}
+      {open?.lost && <SortChats chats={lost} onOpen={(chat) => setOpen({ chat })} onClose={close} />}
+      {open?.brief && talk?.brief && <BriefOnWa school={school} brief={talk.brief} onChanged={load} onClose={close} />}
+      {open?.chat && <OneChat chat={open.chat} admin={talk?.admin} staff={here.filter((p) => p.status === "working")} onClose={() => (close(), load())} onDone={() => (close(), load())} />}
       {open?.list && <CanvassList school={school} onClose={close} onDone={load} />}
-      {(open?.away || open?.job?.kind === "cover") && <Cover school={school} onClose={close} onDone={() => (close(), load())} />}
+      {(open?.away || open?.job?.kind === "cover") && <Cover school={school} wa={talk?.words?.cover} phones={talk?.phones} onClose={close} onDone={() => (close(), load())} />}
       {open?.job?.kind === "upi" && <UpiCheck school={school} onClose={close} onDone={() => (close(), load())} />}
-      {open?.job && !["calls", "cover", "upi"].includes(open.job.kind) && <Review school={school} job={open.job} onClose={close} onDone={() => (close(), load())} />}
+      {open?.job && !["calls", "cover", "upi"].includes(open.job.kind) && <Review school={school} job={open.job} wa={talk?.words?.[open.job.job]} phones={talk?.phones} onClose={close} onDone={() => (close(), load())} />}
       {story && <AiStory people={story.people} start={story.start} jobs={jobs.filter((j) => story.people.some((p) => p.person.role === j.role))} busy={Boolean(open)} Film={StoryFilm} onJob={(job) => setOpen({ job })} onClose={closeStory} />}
       {open?.person && <Manage school={school} person={open.person} onClose={close} onDone={changed} />}
     </>
