@@ -14,7 +14,7 @@ import SchoolFilm from "./SchoolFilm.jsx";
 import { classText } from "./PersonCard.jsx";
 import { useHomeDetails } from "./HomeDetails.jsx";
 import { DONE, bars, homeworkDue, missing, none, papersPending, ring, split } from "../data/homeFacts.js";
-import FactCard, { CardFrame, CardName } from "./FactCard.jsx";
+import FactCard, { CardFrame, CardName, QuietCards, quietOf } from "./FactCard.jsx";
 import CardShape from "./CardShapes.jsx";
 import CustomiseHome from "./CustomiseHome.jsx";
 import { useHomeLayout } from "./HomeWidgets.jsx";
@@ -294,7 +294,7 @@ export default function HomePage({ school, me, role, students, loading, session,
       width: 4,
       node: (
         <FactCard
-          fact={rings.length ? { ...none("How far along things are"), rows: rings } : loading ? undefined : none("Nothing to track yet")}
+          fact={rings.length ? { ...none(""), rows: rings } : loading ? undefined : none("Nothing to track yet")}
           onClick={rings.length ? undefined : go("calendar")}
         />
       ),
@@ -303,6 +303,7 @@ export default function HomePage({ school, me, role, students, loading, session,
       key: "attendance",
       label: "Attendance today",
       width: 2,
+      quiet: !dayOff && today && !today.marked ? "Attendance not marked yet" : undefined,
       node: dayOff ? (
         <FactCard fact={none(`School's closed today: ${dayOff}`)} onClick={go("attendance")} />
       ) : (
@@ -372,7 +373,7 @@ export default function HomePage({ school, me, role, students, loading, session,
       node: (
         <FactCard
           name="Coming up"
-          fact={upcoming === null ? undefined : !coming.length ? none("Nothing in the next two weeks") : { value: dayLabel(coming[0].start, todayIso), text: coming[0].title, rows: coming.slice(1).map((it) => ({ key: it.id, label: it.title, value: shortDate(`${it.start}T12:00:00`) })) }}
+          fact={upcoming === null ? undefined : !coming.length ? none("No events coming up") : { value: dayLabel(coming[0].start, todayIso), text: coming[0].title, rows: coming.slice(1).map((it) => ({ key: it.id, label: it.title, value: shortDate(`${it.start}T12:00:00`) })) }}
           onClick={go("calendar")}
         />
       ),
@@ -383,7 +384,10 @@ export default function HomePage({ school, me, role, students, loading, session,
   ].filter(Boolean);
   const layout = useHomeLayout(`home:cards:${school.id}:${role}`, cards, `home:cards:${school.id}:${role}:${me}`);
   const cardAt = new Map(cards.map((c) => [c.key, c]));
-  const shown = layout.visible.map((k) => cardAt.get(k));
+  const chosen = layout.visible.map((k) => cardAt.get(k));
+  // Cards with nothing to report share one at the end
+  const quiet = chosen.map(quietOf).filter(Boolean);
+  const shown = quiet.length ? chosen.filter((c) => !quiet.some((q) => q.id === c.key)) : chosen;
   // Their own size for a card, or the recommended one
   const widthOf = (c) => WIDTH[layout.sizes[c.key]] ?? c.width ?? 1;
   const widths = fillRows(shown.map(widthOf), 4);
@@ -476,12 +480,13 @@ export default function HomePage({ school, me, role, students, loading, session,
             <CardName.Provider value={{ id: c.key, label: c.label, people: detail.people }}>{c.node}</CardName.Provider>
           </div>
         ))}
+        {quiet.length > 0 && <div className="hc-slot" style={{ "--w": 4, "--n": 2 }}><QuietCards items={quiet} /></div>}
       </div>
 
       <button type="button" className="link-btn hw-edit-link" onClick={() => setCustomising(true)}>
         <Icon name="edit" size={14} /> Customise Home
       </button>
-      {customising && <CustomiseHome layout={layout} sizes={sizes} noSmall={NO_SMALL} showing={shown.map((c) => c.key)} labels={Object.fromEntries(cards.map((c) => [c.key, c.label]))} onClose={closeCustomise} />}
+      {customising && <CustomiseHome layout={layout} sizes={sizes} noSmall={NO_SMALL} showing={chosen.map((c) => c.key)} labels={Object.fromEntries(cards.map((c) => [c.key, c.label]))} onClose={closeCustomise} />}
     </div>
   );
 }
@@ -490,7 +495,7 @@ export default function HomePage({ school, me, role, students, loading, session,
 // in, and a bar by mark. Just the words while nothing is marked: the classes
 // themselves are on the Attendance page.
 function AttendanceToday({ today, onClick }) {
-  if (today === null || today === undefined) return <CardFrame text="Loading" onClick={onClick} />;
+  if (today === null || today === undefined) return <CardFrame text="Loading" loading onClick={onClick} />;
   const rows = (today.rows ?? []).filter((r) => Number(r.students) > 0);
   const marked = today.marked ?? 0;
   const late = rows.reduce((t, r) => t + Number(r.late), 0);
@@ -504,7 +509,7 @@ function AttendanceToday({ today, onClick }) {
   const note = rows.length ? (done === rows.length ? `All ${pl(done, "class", "classes")} marked` : `${done} of ${pl(rows.length, "class", "classes")} marked`) : null;
   if (!marked) return <CardFrame text="Attendance not marked yet" note={note} onClick={onClick} />;
   return (
-    <CardFrame value={`${Math.round((today.present / marked) * 100)}%`} text={`${n(today.present)} of ${n(marked)} present`} note={note} onClick={onClick}>
+    <CardFrame value={`${Math.round((today.present / marked) * 100)}%`} text={note ?? `${n(today.present)} of ${n(marked)} present`} onClick={onClick}>
       <CardShape shape="split" fact={{ rows: parts.map(([label, value, tone]) => ({ key: label, label, value: n(value), tone })), art: split(parts.map(([, k, tone]) => [k, tone])) }} />
     </CardFrame>
   );

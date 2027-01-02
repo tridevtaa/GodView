@@ -167,6 +167,7 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
   const weekTotal = week?.reduce((t, d) => t + d.amount, 0) ?? 0;
   const card = (key, label, fact, to, more) => ({ key, label, node: <FactCard fact={fact} name={label} onClick={go(to)} onStudent={studentAccess ? onOpenStudent : undefined} />, ...more });
 
+  const born = facts.birthdays(students, date);
   const cards = [
     role === "teacher" && card("periods", "Today’s periods", from(periods, teaching), "timetable"),
     has("absent-today", attAccess) && card("absent-today", "Absent today", from(marks, (m) => facts.absentToday(m, names)), "attendance"),
@@ -228,7 +229,7 @@ export function useHomeDetails({ schoolId, sessionId, me, role, perms, students,
         </CardFrame>
       ),
     },
-    studentAccess && { key: "birthdays", label: "Birthdays", node: <BirthdayCard born={facts.birthdays(students, date)} people={kids} onClick={go("students")} onStudent={onOpenStudent} /> },
+    studentAccess && { key: "birthdays", label: "Birthdays", width: 2, quiet: born.lead.length ? undefined : born.text, node: <BirthdayCard born={born} people={kids} onClick={go("students")} onStudent={onOpenStudent} /> },
   ].filter(Boolean);
   return { ...Object.fromEntries(cards.map((c) => [c.key, c])), people: kids };
 }
