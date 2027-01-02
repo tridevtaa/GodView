@@ -13,8 +13,9 @@ export function LogoMark({ size = 28 }) {
   );
 }
 
-// Signed in: just the school's logo (else its name). The Godview mark only
-// shows when there's no school yet.
+// Signed in: the school's logo, with its full name beside it on computers.
+// Phones have room for just the logo (else the short name). The Godview mark
+// only shows when there's no school yet.
 export default function Logo() {
   const school = useAuth()?.school;
   const label = school?.short_name || school?.name;
@@ -25,8 +26,9 @@ export default function Logo() {
       ) : school.logo_path ? (
         <img className="logo-partner" src={logoUrl(school.logo_path)} alt={label} style={{ "--logo-scale": school.logo_scale ?? 1 }} />
       ) : (
-        <span className="logo-school">{label}</span>
+        <span className="logo-school is-short">{label}</span>
       )}
+      {school && <span className="logo-school is-full">{school.name}</span>}
     </a>
   );
 }

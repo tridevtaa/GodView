@@ -1918,7 +1918,7 @@ a:hover {
 }
 
 .logo-school {
-  max-width: 220px;
+  max-width: min(520px, 50vw);
   overflow: hidden;
   color: var(--text);
   font-weight: 600;
@@ -1926,7 +1926,18 @@ a:hover {
   text-overflow: ellipsis;
 }
 
+/* The full name on computers, the short one on phones */
+@media (min-width: 761px) {
+  .logo-school.is-short {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
+  .logo-school.is-full {
+    display: none;
+  }
+
   .logo-school {
     max-width: 120px;
     font-size: 14px;
