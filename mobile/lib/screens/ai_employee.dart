@@ -23,6 +23,7 @@ import '../widgets/common.dart';
 import '../widgets/upi_claims.dart' show confirmUpi, rejectUpi;
 
 part 'ai_auto.dart';
+part 'ai_desk.dart';
 part 'ai_chat.dart';
 part 'ai_check.dart';
 part 'ai_inbox.dart';
@@ -468,12 +469,26 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
   List<DbRow> autos = const []; // what they may do by themselves
   List<DbRow>? tells; // what each of them has to tell
   late bool play = widget.brief; // as soon as it's here
-  bool failed = false, seen = true;
+  bool failed = false, team = false, expanded = false, briefSeen = true;
+  String? picked;
+  int chatRequest = 0;
+  Timer? poll;
 
   @override
   void initState() {
     super.initState();
     _load();
+    poll = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (talk?['number'] != null && (ModalRoute.of(context)?.isCurrent ?? true) && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_talk());
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    poll?.cancel();
+    super.dispose();
   }
 
   Future<void> _post() async {
@@ -487,13 +502,12 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
 
   Future<void> _tell() async {
     try {
-      final r = await aiBrief(widget.app.school.id), was = await playedToday(widget.app.school.id, const ['all']);
+      final r = await aiBrief(widget.app.school.id);
       if (!mounted) return;
-      setState(() {
-        tells = r;
-        seen = was.isNotEmpty;
-      });
+      setState(() => tells = r);
       _asked();
+      final seen = await playedToday(widget.app.school.id, ['all']);
+      if (mounted && seen.contains('all') != briefSeen) setState(() => briefSeen = !briefSeen);
     } catch (_) {
       // The cards stand without it
     }
@@ -517,7 +531,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     final people = _people;
     List<DbRow> jobs() => [for (final j in _rows(got?['jobs'])) if (aiJobs.containsKey(j['job']) && people.any((p) => p.person['role'] == j['role'])) j];
     unawaited(setPlayed(widget.app.school.id, 'all'));
-    setState(() => seen = true);
+    setState(() => briefSeen = true);
     await _playStory(
       context,
       people: people,
@@ -545,9 +559,10 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
   }
 
   Future<void> _talk() async {
+    final request = ++chatRequest;
     try {
       final r = await schoolChats(widget.app.school.id);
-      if (mounted) setState(() => talk = r);
+      if (mounted && request == chatRequest) setState(() => talk = r);
     } catch (_) {
       // The same
     }
@@ -642,66 +657,117 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     );
   }
 
+  Future<void> _connections() async {
+    final choice = await _lift<String>(context, _SheetBody(title: 'Connections', foot: const [], children: [
+      if (talk?['number'] != null)
+        ListTile(leading: const WaIcon(size: 26), title: const Text('WhatsApp inbox'), subtitle: Text('${talk!['number']}'), onTap: () => Navigator.pop(context, 'inbox')),
+      if (box?['admin'] == true)
+        ListTile(leading: const Icon(Icons.mail_outline_rounded), title: const Text('School email'), subtitle: Text('${box!['address'] ?? 'Set up Gmail forwarding'}'), onTap: () => Navigator.pop(context, 'email')),
+      if (talk?['brief'] != null)
+        ListTile(leading: const Icon(Icons.notifications_none_rounded), title: const Text('Your brief on WhatsApp'), subtitle: Text((talk!['brief'] as Map)['on'] == true ? 'On' : 'Off'), onTap: () => Navigator.pop(context, 'updates')),
+    ]));
+    if (!mounted) return;
+    if (choice == 'inbox') await _inbox();
+    if (choice == 'email') await _setUp();
+    if (choice == 'updates') await _briefOnWa();
+  }
+
+  Future<void> _review(_Decision item) async {
+    final app = widget.app;
+    if (item.kind == 'sort') return _sort();
+    if (item.kind == 'chat') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaChat(app: app, chat: item.row)));
+      if (mounted) await _talk();
+      return;
+    }
+    await _sheet(context, switch (item.kind) {
+      'auto' => AutoSheet(app: app, auto: item.row, talk: talk),
+      'mail' => OneMail(app: app, mail: item.row, admin: box?['admin'] == true, names: _names(got)),
+      _ => _workOn(app, item.row, talk),
+    });
+    if (mounted) await _load();
+  }
+
+  Future<void> _inspect(_Activity row) async {
+    final action = await _lift<String>(context, _ActivitySheet(row));
+    if (!mounted || action == null) return;
+    if (action == 'profile') return _open(row.role);
+    final a = row.rules.firstWhere((a) => a['job'] == action);
+    if (await _sheet(context, AutoSheet(app: widget.app, auto: a, talk: talk)) && mounted) await _load();
+  }
+
+  void _sent(DbRow chat) {
+    if (!mounted) return;
+    setState(() => talk = {...?talk, 'chats': _rows(talk?['chats'])..removeWhere((c) => c['id'] == chat['id'] && c['at'] == chat['at'])});
+    unawaited(widget.app.refreshWa());
+    unawaited(_talk());
+  }
+
+  void _back() => setState(() {
+    if (team) {
+      team = false;
+    } else {
+      expanded = false;
+    }
+  });
+
   @override
   Widget build(BuildContext context) {
     final g = got, owner = widget.app.role == 'owner';
     final all = _rows(g?['staff']).where((p) => aiRoles.containsKey(p['role'])).toList();
-    final shown = [...all.where((p) => p['status'] != null), if (owner) ...all.where((p) => p['status'] == null)];
-    final people = _people;
-    final sorting = [for (final m in _rows(box?['mails'])) if (m['role'] == null) m], loose = sorting.where((m) => m['kind'] != 'junk').length;
-    final asks = _rows(talk?['chats']).length;
-    Widget row(Widget pic, String text, VoidCallback onTap) => SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      sliver: SliverToBoxAdapter(
-        child: Tile(
-          onTap: onTap,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(children: [
-            SizedBox.square(dimension: 34, child: Center(child: pic)),
-            const SizedBox(width: 14),
-            Expanded(child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-            const Icon(Icons.chevron_right_rounded, color: C.text2),
-          ]),
+    final here = all.where((p) => p['status'] != null).toList();
+    final shown = [...here, if (owner) ...all.where((p) => p['status'] == null)];
+    final working = here.where((p) => p['status'] == 'working' && g?['premium'] == true).toList();
+    final queue = _decisions(g, talk, box, autos);
+    final connections = box?['admin'] == true || talk?['number'] != null || talk?['brief'] != null;
+    final showTeam = team || working.isEmpty;
+    return PopScope(
+      canPop: !team && !expanded,
+      onPopInvokedWithResult: (popped, _) { if (!popped) _back(); },
+      child: Scaffold(
+        backgroundColor: C.appBg,
+        appBar: AppBar(
+          leading: team || expanded ? BackButton(onPressed: _back) : null,
+          title: Text(team ? 'My team' : 'AI staff'),
+          actions: [
+            if (showTeam) ...[
+              if (autos.isNotEmpty) IconButton(tooltip: 'Automations', onPressed: () => _automations(here), icon: const Icon(Icons.bolt_outlined)),
+              if (connections) IconButton(tooltip: 'Connections', onPressed: _connections, icon: const Icon(Icons.tune_rounded)),
+            ] else
+              Padding(padding: const EdgeInsets.only(right: 14), child: _TeamButton(working, () => setState(() => team = true))),
+          ],
         ),
-      ),
-    );
-    return Scaffold(
-      backgroundColor: C.appBg,
-      appBar: AppBar(title: const Text('AI staff'), actions: [
-        if (talk?['number'] != null) IconButton(tooltip: 'WhatsApp', onPressed: _inbox, icon: const WaIcon(size: 25)),
-        if (autos.isNotEmpty) IconButton(tooltip: 'Automations', onPressed: () => _automations([for (final p in all) if (p['status'] != null) p]), icon: const Icon(Icons.bolt_outlined, size: 27)),
-        if (box?['admin'] == true && all.any((p) => p['status'] != null)) IconButton(tooltip: 'School email', onPressed: _setUp, icon: const Icon(Icons.mail_outline_rounded)),
-      ]),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: g != null && shown.isNotEmpty
-            ? CustomScrollView(slivers: [
-                if (people.length > (talk?['brief'] == null ? 1 : 0))
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    sliver: SliverToBoxAdapter(child: _Brief(people: people, seen: seen, onPlay: _playAll, wa: talk?['brief'] as Map?, onWa: _briefOnWa)),
-                  ),
-                if (asks > 0) row(const WaIcon(size: 30), '$asks ${asks == 1 ? 'message' : 'messages'} to answer', _inbox),
-                if (sorting.isNotEmpty) row(const Pic('email', size: 34), loose > 0 ? '$loose ${loose == 1 ? 'email' : 'emails'} to sort' : 'Only junk to look through', _sort),
+        body: RefreshIndicator(
+          onRefresh: _load,
+          child: CustomScrollView(
+            key: ValueKey((team, expanded)),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              if (failed)
+                SliverToBoxAdapter(child: Tile(onTap: _load, child: const Text('Couldn’t load your AI staff. Tap to try again.', style: TextStyle(color: C.text2))))
+              else if (g == null)
+                const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Loader()))),
+              if (g != null && !team && (working.isNotEmpty || queue.isNotEmpty))
+                SliverPadding(padding: const EdgeInsets.fromLTRB(16, 10, 16, 156), sliver: SliverToBoxAdapter(child: _Desk(
+                  queue: queue, activities: [for (final p in working) _Activity(p, tells, autos, _rows(talk?['recent']))],
+                  school: widget.app.school.name, picked: picked, expanded: expanded,
+                  onPick: (id) => setState(() => picked = id),
+                  onExpand: () => setState(() => expanded = !expanded),
+                  onTeam: () => setState(() => team = true),
+                  onReview: _review, onSent: _sent, onInspect: _inspect,
+                  onBrief: _people.length > 1 ? _playAll : null, briefSeen: briefSeen,
+                ))),
+              if (g != null && showTeam && shown.isNotEmpty)
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-                  sliver: SliverGrid.extent(
-                    maxCrossAxisExtent: 260,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 2 / 3,
-                    children: [for (final p in shown) KeyedSubtree(key: ValueKey(p['role']), child: _card(p))],
-                  ),
-                ),
-              ])
-            : ListView(padding: const EdgeInsets.all(16), children: [
-                if (failed)
-                  Tile(onTap: _load, child: const Text('Couldn’t load your AI staff. Tap to try again.', style: TextStyle(color: C.text2)))
-                else if (g == null)
-                  const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Center(child: Loader()))
-                else
-                  const Text('The school’s owner can hire them here.', style: TextStyle(fontSize: 15, color: C.text2)),
-              ]),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 156),
+                  sliver: SliverGrid.extent(maxCrossAxisExtent: 260, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 2 / 3,
+                    children: [for (final p in shown) KeyedSubtree(key: ValueKey(p['role']), child: _card(p))]),
+                )
+              else if (g != null && shown.isEmpty)
+                const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(16), child: Text('The school’s owner can hire them here.'))),
+            ],
+          ),
+        ),
       ),
     );
   }

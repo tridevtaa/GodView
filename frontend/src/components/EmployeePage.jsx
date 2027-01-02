@@ -16,7 +16,8 @@ import { played, setPlayed, slidesOf } from "../data/aiStory.js";
 import { picUrl } from "../data/icons.js";
 import { BASE, ClipStage, useClips } from "./GoddessStage.jsx";
 import EmployeeFace from "./EmployeeFace.jsx";
-import Icon, { WhatsAppLogo } from "./Icon.jsx";
+import AiDesk from "./AiDesk.jsx";
+import Icon from "./Icon.jsx";
 import "./employee.css";
 
 const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -403,30 +404,6 @@ const Play = () => (
   </svg>
 );
 
-// Everyone's day in one go, a slide from each. wa: theirs on WhatsApp, { on }
-function Brief({ people, seen, wa, onPlay, onWa }) {
-  return (
-    <div className="ais-briefs">
-      <button type="button" className={`ais-brief${seen ? "" : " is-new"}`} onClick={onPlay}>
-        <span className="ais-faces">
-          {people.slice(0, 5).map(({ person }) => (
-            <img key={person.role} src={faceOf(person.role)} alt="" width="46" height="46" />
-          ))}
-        </span>
-        <b>Today’s brief</b>
-        <i>
-          <Play />
-        </i>
-      </button>
-      {wa && (
-        <button type="button" className={`ais-wa${wa.on ? " is-on" : ""}`} onClick={onWa} aria-label={wa.on ? "Your brief comes on WhatsApp" : "Get your brief on WhatsApp"} title={wa.on ? "Your brief comes on WhatsApp" : "Get your brief on WhatsApp"}>
-          <WhatsAppLogo size={38} />
-        </button>
-      )}
-    </div>
-  );
-}
-
 // What was done, newest first, with what came of it
 function History({ past, person }) {
   const days = [];
@@ -629,6 +606,7 @@ const withMail = (past, box, talk) => {
 // brief: changes each time a notification asks for the brief to play.
 // chat: { id, at }, a WhatsApp chat to open ("all": just the inbox).
 export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) {
+  const [picked, choose] = useState(null);
   const [got, setGot] = useState(null); // { premium, staff, jobs }
   const [failed, setFailed] = useState(false);
   const [role, setRole] = useState(() => window.history.state?.ai ?? null);
@@ -665,7 +643,7 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
       (r) => at === seq.current && setTalk(r),
       () => {}
     );
-    if (role) {
+    if (AI_ROLES[role]) {
       aiHistory(school.id, role).then(
         (r) => at === seq.current && setPast({ role, ...r }),
         () => {}
@@ -677,8 +655,13 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
   const live = Boolean(talk?.number);
   useEffect(() => {
     if (!live) return;
-    const timer = setInterval(() => document.visibilityState === "visible" && schoolChats(school.id).then(setTalk, () => {}), 30000);
-    return () => clearInterval(timer);
+    let active = true;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      const at = seq.current;
+      schoolChats(school.id).then((r) => active && at === seq.current && setTalk(r), () => {});
+    }, 30000);
+    return () => { active = false; clearInterval(timer); };
   }, [live, school.id]);
   useEffect(() => {
     const onPop = (e) => setRole(e.state?.ai ?? null);
@@ -726,7 +709,15 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
   const closeStory = useCallback(() => setStory(null), []);
   const mails = box?.mails ?? [];
   const sorting = mails.filter((m) => !m.role);
-  const loose = sorting.filter((m) => m.kind !== "junk").length;
+  const working = got?.premium ? here.filter((p) => p.status === "working") : [];
+  const team = role === "team";
+  const connections = box?.admin || talk?.number || talk?.brief;
+  const review = (item) => {
+    if (item.job) setOpen({ job: item.job });
+    else if (item.mail) setOpen({ mail: item.mail });
+    else if (item.auto) setOpen({ auto: item.auto });
+    else setOpen({ sort: true });
+  };
   const chats = talk?.chats ?? [];
   const toChat = (id) => {
     setStart({ id, at: Date.now() });
@@ -781,41 +772,20 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
         />
       ) : (
         <div className="ais">
-          <header className="ais-head">
-            <h1>AI staff</h1>
+          <header className={`ais-head aid-head${team ? " is-team" : ""}`}>
+            <div>
+              {(team || role === "activity") && <button className="btn-icon" aria-label="Back to AI staff" onClick={back}><Icon name="arrowLeft" size={20} /></button>}
+              <h1>{team ? "My team" : "AI staff"}</h1>
+            </div>
             <span>
-              {talk?.number && (
-                <button type="button" className="btn btn-secondary btn-sm" aria-label="WhatsApp" title={talk.number} onClick={() => toChat(null)}>
-                  <Icon name="whatsapp" size={16} /> <span>WhatsApp</span>
-                </button>
-              )}
-              {autos.length > 0 && (
-                <button type="button" className="btn btn-secondary btn-sm" aria-label="Automations" onClick={() => show("auto")}>
-                  <Icon name="lightning" size={16} /> <span>Automations</span>
-                </button>
-              )}
-              {box?.admin && here.length > 0 && (
-                <button type="button" className="btn btn-secondary btn-sm" aria-label="School email" onClick={() => setOpen({ setup: true })}>
-                  <Icon name="mail" size={16} /> <span>School email</span>
-                </button>
-              )}
+              {autos.length > 0 && <button className="btn btn-secondary" onClick={() => show("auto")}><Icon name="lightning" size={17} /> Automations</button>}
+              {connections && <button className="btn btn-secondary" onClick={() => setOpen({ connections: true })}><Icon name="filter" size={17} /> Connections</button>}
+              {!team && <button className="btn btn-secondary aid-team" onClick={() => show("team")}>
+                {working.slice(0, 3).map((p) => <img key={p.role} src={faceOf(p.role)} alt="" />)}
+                Team <Icon name="chevronDown" size={13} />
+              </button>}
             </span>
           </header>
-          {people.length > (talk?.brief ? 0 : 1) && <Brief people={people} seen={played(school.id, "all")} wa={talk?.brief} onPlay={() => play("all")} onWa={() => setOpen({ brief: true })} />}
-          {chats.length > 0 && (
-            <button type="button" className="ais-sort" onClick={() => toChat(null)}>
-              <WhatsAppLogo size={36} />
-              <b>{chats.length} WhatsApp {chats.length === 1 ? "message" : "messages"} to answer</b>
-              <Icon name="chevronRight" size={18} />
-            </button>
-          )}
-          {(loose > 0 || (sorting.length > 0 && box.admin)) && (
-            <button type="button" className="ais-sort" onClick={() => setOpen({ sort: true })}>
-              <img src={picUrl("email")} alt="" width="36" height="36" />
-              <b>{loose ? `${loose} ${loose === 1 ? "email" : "emails"} to sort` : "Only junk to look through"}</b>
-              <Icon name="chevronRight" size={18} />
-            </button>
-          )}
           {!got && !failed && (
             <div className="ais-grid" aria-busy="true">
               {[1, 2, 3, 4].map((n) => (
@@ -824,8 +794,30 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
             </div>
           )}
           {got && !staff.length && <p className="aie-quiet">The school’s owner can hire them here.</p>}
-          {got && staff.length > 0 && <Cards staff={staff} jobs={jobs} mails={mails} chats={chats} onOpen={show} />}
+          {got && !team && (working.length > 0 || chats.length > 0 || mails.length > 0) &&
+            <AiDesk school={school} people={working} jobs={jobs} talk={talk} box={box} autos={autos} reports={tells}
+              brief={people.length > 1 ? { seen: played(school.id, "all"), play: () => play("all") } : null} picked={picked} choose={choose} expanded={role === "activity"} show={show} back={back}
+              onChat={toChat} onReview={review} onSent={(chat) => {
+                setTalk((prev) => ({ ...prev, chats: prev.chats.filter((c) => c.id !== chat.id || c.at !== chat.at) }));
+                load();
+              }} />}
+          {got && staff.length > 0 && (team || !working.length) && <Cards staff={staff} jobs={jobs} mails={mails} chats={chats} onOpen={show} />}
         </div>
+      )}
+      {open?.connections && (
+        <Sheet title="Connections" onClose={close}>
+          <div className="aid-channels">
+            {talk?.number && <button className="aid-doing" onClick={() => { close(); toChat(null); }}>
+              <Icon name="whatsapp" size={26} /><span className="aid-grow"><b>WhatsApp inbox</b><small>{talk.number}</small></span><Icon name="chevronRight" size={16} />
+            </button>}
+            {box?.admin && <button className="aid-doing" onClick={() => setOpen({ setup: true })}>
+              <Icon name="mail" size={26} /><span className="aid-grow"><b>School email</b><small>{box.address || "Set up Gmail forwarding"}</small></span><Icon name="chevronRight" size={16} />
+            </button>}
+            {talk?.brief && <button className="aid-doing" onClick={() => setOpen({ brief: true })}>
+              <Icon name="bell" size={24} /><span className="aid-grow"><b>Your brief on WhatsApp</b><small>{talk.brief.on ? "On" : "Off"}</small></span><Icon name="chevronRight" size={16} />
+            </button>}
+          </div>
+        </Sheet>
       )}
       {open?.job?.kind === "calls" && <CallList school={school} job={open.job} onClose={(changed) => (close(), changed && load())} />}
       {open?.sort && <SortMail mails={sorting} onOpen={(mail) => setOpen({ mail })} onClose={close} />}

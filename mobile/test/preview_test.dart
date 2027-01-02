@@ -1271,6 +1271,8 @@ void main() {
     await t.pumpAndSettle();
     await pictures(t);
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/ai-staff.png'));
+    await t.tap(find.text('Team'));
+    await t.pumpAndSettle();
     expect(find.text('Hire'), findsWidgets);
     expect(find.text('1 to approve'), findsWidgets);
     await t.tap(find.text('Arjun'), warnIfMissed: false);
@@ -1539,6 +1541,8 @@ void main() {
     Future<void> look(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
     final app = sample('owner', plan: 'premium');
     await shot(t, EmployeeScreen(app: app), 'auto-cards');
+    await t.tap(find.text('Team'));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('Automations'));
     await t.pumpAndSettle();
     await pictures(t);
@@ -1666,8 +1670,11 @@ void main() {
     final app = sample('owner', plan: 'premium');
 
     await shot(t, EmployeeScreen(app: app), 'wa-cards');
-    expect(find.text('2 to answer'), findsOneWidget);
-    await t.tap(find.text('3 messages to answer'));
+    await t.tap(find.text('Team'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Connections'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('WhatsApp inbox'));
     await t.pumpAndSettle();
     await pictures(t);
     await look('wa-inbox');
@@ -1827,7 +1834,11 @@ void main() {
     final app = sample('owner', plan: 'premium');
 
     await shot(t, EmployeeScreen(app: app), 'wa-brief');
-    await t.tap(find.byTooltip('Get your brief on WhatsApp'));
+    await t.tap(find.text('Team'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Connections'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Your brief on WhatsApp'));
     await t.pumpAndSettle();
     await look('wa-brief-ask');
     expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open WhatsApp')).onPressed, isNotNull);
@@ -1839,7 +1850,7 @@ void main() {
     await t.tap(find.text('Stop it'));
     await t.pumpAndSettle();
     expect(did, ['end']);
-    expect(find.byTooltip('Get your brief on WhatsApp'), findsOneWidget);
+    expect(find.byTooltip('Connections'), findsOneWidget);
 
     await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: 'hr', first: got), 'wa-hr', size: const Size(390, 1300));
     t.view.physicalSize = const Size(390, 844) * t.view.devicePixelRatio;
@@ -1961,7 +1972,8 @@ void main() {
 
     // The brief, a slide from each
     await shot(t, EmployeeScreen(app: app), 'story-page');
-    await t.tap(find.text('Today’s brief'));
+    expect(find.text('Today’s brief'), findsOneWidget);
+    await t.pumpWidget(MaterialApp(theme: godviewTheme(), home: EmployeeScreen(key: UniqueKey(), app: app, brief: true)));
     await t.pumpAndSettle();
     await look('story-1');
     expect(say('5 parents are waiting for an answer'), findsOneWidget);
@@ -1978,13 +1990,13 @@ void main() {
     await t.pumpAndSettle();
 
     // Work opens over it, and what is done leaves the list
-    await t.tap(find.text('Marks that fell'));
+    await t.tap(find.descendant(of: find.byType(AiStory), matching: find.text('Marks that fell')));
     await t.pumpAndSettle();
     await look('story-over');
     await t.tap(find.text('Approve and send to 1'));
     await t.pumpAndSettle();
     expect(find.text('6 things need you'), findsOneWidget);
-    await t.tap(find.text('UPI payments to check'));
+    await t.tap(find.descendant(of: find.byType(AiStory), matching: find.text('UPI payments to check')));
     await t.pumpAndSettle();
     expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Confirm')).onPressed, isNull);
     await t.tap(find.text('Aarav Mehta'));
@@ -2111,8 +2123,9 @@ void main() {
     final app = sample('owner', plan: 'premium');
 
     await shot(t, EmployeeScreen(app: app), 'mail-cards');
-    expect(find.text('2 new emails'), findsOneWidget);
-    await t.tap(find.text('1 email to sort'));
+    await tapMid(t, find.text('Sort email'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Review email'));
     await t.pumpAndSettle();
     await t.tap(find.text('Junk (1), deleted after 7 days'));
     await t.pumpAndSettle();
@@ -2124,7 +2137,11 @@ void main() {
     await t.pumpAndSettle();
     expect(moved, ['m4 office']);
 
-    await t.tap(find.byTooltip('School email'));
+    await t.tap(find.text('Team'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Connections'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('School email'));
     await t.pumpAndSettle();
     await look('mail-start');
     await t.tap(find.text('Get the school’s address'));

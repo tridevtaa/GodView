@@ -19,29 +19,6 @@
   font-size: 28px;
 }
 
-.ais-sort {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  margin-bottom: 18px;
-  padding: 14px 18px;
-  border: 1px solid rgb(0 0 0 / 0.05);
-  border-radius: 22px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ais-sort b {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-}
-
 .ais-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -978,22 +955,6 @@
     margin-bottom: 14px;
   }
 
-  .ais-head .btn {
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-  }
-
-  .ais-head .btn span {
-    display: none;
-  }
-
-  .ais-head .btn .icon {
-    width: 20px;
-    height: 20px;
-  }
-
   .ais h1 {
     font-size: 24px;
   }
@@ -1263,45 +1224,7 @@
   animation: ai-live 1.8s ease-out infinite;
 }
 
-/* Today's brief: everyone's faces and a play button, ringed until played */
-.ais-brief {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  margin-bottom: 18px;
-  padding: 14px 16px 14px 18px;
-  border: 1px solid rgb(0 0 0 / 0.05);
-  border-radius: 999px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ais-brief b {
-  flex: 1;
-  font-size: 17px;
-  white-space: nowrap;
-}
-
-.ais-faces {
-  display: flex;
-}
-
-.ais-faces img {
-  border: 3px solid #fff;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.ais-faces img + img {
-  margin-left: -14px;
-}
-
-.ais-brief i,
+/* A play button on their portrait, ringed until played */
 .aip-play {
   position: relative;
   display: grid;
@@ -1314,7 +1237,6 @@
   color: #fff;
 }
 
-.ais-brief.is-new i::before,
 .aip-play.is-new::before {
   position: absolute;
   inset: -6px;
@@ -1851,20 +1773,6 @@
     padding-inline: 22px;
   }
 
-  .ais-brief {
-    gap: 12px;
-    padding: 12px 14px;
-  }
-
-  .ais-faces img {
-    width: 40px;
-    height: 40px;
-  }
-
-  .ais-faces img:nth-child(n + 5) {
-    display: none;
-  }
-
   .aip-tells {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -1872,7 +1780,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ais-brief.is-new i::before,
   .aip-play.is-new::before,
   .ai-scene.is-live .sc,
   .ast,
@@ -1938,44 +1845,6 @@
 .aic-words {
   margin-bottom: 12px;
   white-space: pre-line;
-}
-
-/* The brief, and WhatsApp beside it: grey until it comes there */
-.ais-briefs {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.ais-briefs .ais-brief {
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 0;
-}
-
-.ais-wa {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  border: 1px solid rgb(0 0 0 / 0.05);
-  border-radius: 50%;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-  cursor: pointer;
-}
-
-/* Room for both on a phone */
-@media (max-width: 560px) {
-  .ais-brief:not(:only-child) .ais-faces img:nth-child(n + 3) {
-    display: none;
-  }
-}
-
-.ais-wa:not(.is-on) svg {
-  filter: grayscale(1) opacity(0.55);
 }
 
 .aic-brief {
