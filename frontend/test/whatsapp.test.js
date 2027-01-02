@@ -1,8 +1,9 @@
 import { waWords } from "../src/data/aiEmployee.js";
+import { offered, papersOf } from "../src/data/waPapers.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { again, byRule, checked, fallback, fileOf, jobOf, read, saysStop, sendBody, signedBy, templateAsk, templateState, turns, wantsAnswer } from "../../supabase/functions/_shared/whatsapp.js";
+import { ANSWER, answerShape, answerSystem, offersOf, again, byRule, checked, fallback, fileOf, jobOf, read, saysStop, sendBody, signedBy, templateAsk, templateState, turns, wantsAnswer } from "../../supabase/functions/_shared/whatsapp.js";
 
 const from = (messages, more = {}) => ({ object: "whatsapp_business_account", entry: [{ id: "200", changes: [{ field: "messages", value: { metadata: { phone_number_id: "106" }, contacts: [{ profile: { name: "Rohit" }, wa_id: "919876543210", user_id: "IN.1" }], messages, ...more } }] }] });
 const text = (body) => ({ kind: "text", body });
@@ -123,4 +124,36 @@ test("reminders for staff: example values for Meta, and no line breaks sent", ()
 
 test("the words as the first teacher gets them", () => {
   assert.equal(waWords("Hello {{teacher}}, marks for {{what}}.", { name: "Neha Rani", sub: "Class 5 A (Half Yearly)" }), "Hello Neha, marks for Class 5 A (Half Yearly).");
+});
+
+test("files go out with their words", () => {
+  const m = { phone: "+919876543210", body: "Scan this.\n\nArjun, Accounts", kind: "image", file: { name: "QR.png", path: "a/b/c.png" } };
+  assert.deepEqual(sendBody(m, "https://x/y").image, { link: "https://x/y", caption: m.body });
+  assert.deepEqual(sendBody({ ...m, kind: "document" }, "https://x/y").document, { link: "https://x/y", caption: m.body, filename: "QR.png" });
+  assert.equal(sendBody({ phone: "+91", body: "Hi", kind: "text" }).type, "text");
+});
+
+const kit = { school: { name: "S", upi_id: "s@bank" }, children: [
+  { id: "k1", name: "Aarav Sharma", class: "5 A", due: 4500, by: null, payments: [{ id: "p1", receipt_no: "R-42", amount: 6000, paid_on: "2026-12-24", lines: [], left: 0 }] },
+  { id: "k2", name: "Diya Sharma", class: "2 B", due: 0, by: null, payments: [] },
+] };
+test("only what is there is offered", () => {
+  const offers = offersOf(kit);
+  assert.deepEqual(offers.map((o) => [o.key, o.offer.what, o.offer.child]), [["qr1", "qr", "k1"], ["receipt2", "receipt", "k1"]]);
+  assert.match(offers[0].says, /₹4,500 for Aarav Sharma/);
+  assert.deepEqual(answerShape(offers).properties.attach.enum, ["none", "qr1", "receipt2"]);
+  assert.equal(answerShape([]), ANSWER);
+  assert.match(answerSystem("Arjun, Accounts", {}, offers), /receipt2: the receipt R-42/);
+  assert.doesNotMatch(answerSystem("Arjun, Accounts", {}), /attach/);
+  assert.deepEqual(offersOf({ ...kit, school: { name: "S", upi_id: null } }).map((o) => o.offer.what), ["receipt"]);
+  assert.deepEqual(offersOf(null), []);
+});
+
+test("what staff can attach, and what was offered", () => {
+  const list = papersOf(kit);
+  assert.deepEqual(list.map((p) => [p.what, p.sub]), [["qr", "Aarav, ₹4,500"], ["receipt", "Aarav, ₹6,000, 24 Dec"]]);
+  assert.equal(offered(list, { what: "receipt", child: "k1", payment: "p1" }), list[1]);
+  assert.equal(offered(list, { what: "receipt", child: "k1", payment: "gone" }), undefined);
+  assert.equal(offered(list, null), undefined);
+  assert.deepEqual(papersOf(null), []);
 });

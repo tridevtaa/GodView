@@ -1501,7 +1501,15 @@ export async function readChat(id) {
 }
 // How many wait and who wrote last, or null while the school has no number
 export const waNews = async (schoolId) => must(await supabase.rpc("wa_news", { p_school: schoolId }));
-export const replyChat = async (id, last, body) => must(await supabase.rpc("wa_reply", { p_id: id, p_last: last, p_body: body }));
+// file: { name, path }, added with addChatFile
+export const replyChat = async (id, last, body, file = null) => must(await supabase.rpc("wa_reply", { p_id: id, p_last: last, p_body: body, ...(file ? { p_file: file } : {}) }));
+// What a payment QR and receipts for this family need; null without access to fees
+export const chatPapers = async (id) => must(await supabase.rpc("wa_papers", { p_id: id }));
+export async function addChatFile(schoolId, chatId, blob) {
+  const path = `${schoolId}/${chatId}/out-${crypto.randomUUID()}.${{ "image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf" }[blob.type]}`;
+  must(await supabase.storage.from("school-whatsapp").upload(path, blob, { contentType: blob.type }));
+  return path;
+}
 // The morning brief on the caller's own WhatsApp: what to send to get it, and the end of it
 export const askBrief = async (schoolId) => must(await supabase.rpc("wa_brief_ask", { p_school: schoolId }));
 export const endBrief = async (schoolId) => must(await supabase.rpc("wa_brief_off", { p_school: schoolId }));
