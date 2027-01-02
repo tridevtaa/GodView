@@ -30,10 +30,11 @@ String upiReference() {
   return 'GV${List.generate(10, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 }
 
-String feeNote(Child child) {
+String feeNote(Child child) => feeNoteOf(child.student.raw['admission_no'], child.id);
+String feeNoteOf(Object? number, String student) {
   String clean(Object? value) => (value ?? '').toString().replaceAll(RegExp('[^a-zA-Z0-9]'), '').toUpperCase();
-  final admission = clean(child.student.raw['admission_no']);
-  final id = clean(child.id);
+  final admission = clean(number);
+  final id = clean(student);
   if (admission.isEmpty) return 'GVFID${id.substring(0, id.length > 10 ? 10 : id.length)}';
   return 'GVF${admission.length > 16 ? admission.substring(admission.length - 16) : admission}';
 }

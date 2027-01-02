@@ -208,6 +208,8 @@ class _WaChatState extends State<WaChat> {
   Map<String, String> names = const {}; // who works here, by role
   bool failed = false, busy = false, touched = false;
   String? error;
+  _Adds? file; // goes with the answer
+  Object? looked; // the message whose offer was looked at
   int seq = 0;
   late final Timer timer;
 
@@ -243,9 +245,58 @@ class _WaChatState extends State<WaChat> {
         final ready = r['waiting'] == true ? '${r['draft'] ?? ''}' : '';
         if (!touched && box.text != ready) box.text = ready;
       });
+      if (r['waiting'] == true && r['offer'] != null && looked != r['last'] && !touched) {
+        looked = r['last'];
+        unawaited(_offer(r['offer'] as Map));
+      }
     } catch (_) {
       if (mounted && at == seq) setState(() => failed = true);
     }
+  }
+
+  // What was offered with the answer, made here and shown as it will go out
+  Future<void> _offer(Map offer) async {
+    try {
+      final p = offeredPaper(papersOf(await chatPapers(id)), offer);
+      if (p == null) return;
+      final it = _Adds(p.name, await p.draw(), 'image/png');
+      if (mounted && file == null && !touched) setState(() => file = it);
+    } catch (_) {
+      // It can still be picked
+    }
+  }
+
+  // A QR to pay with, a receipt, or a photo
+  Future<void> _add() async {
+    final pick = await _lift<Object>(context, _AddSheet(chat: id));
+    if (pick == null || !mounted) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      _Adds? it;
+      if (pick is WaPaper) {
+        it = _Adds(pick.name, await pick.draw(), 'image/png');
+        // Words about another paper don't fit this one
+        if (box.text.trim().isEmpty || (!touched && got?['offer'] != null)) {
+          box.text = pick.words;
+          touched = true;
+        }
+      } else {
+        final photo = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2000, maxHeight: 2000, imageQuality: 85, requestFullMetadata: false);
+        if (photo != null) {
+          final bytes = await photo.readAsBytes(), png = bytes.length > 3 && bytes[0] == 0x89 && bytes[1] == 0x50;
+          if (!png && !(bytes.length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8)) throw const FormatException('Pick a JPG or PNG photo.');
+          if (bytes.length > 5 * 1024 * 1024) throw const FormatException('That photo is over 5 MB.');
+          it = _Adds('Photo.${png ? 'png' : 'jpg'}', bytes, png ? 'image/png' : 'image/jpeg');
+        }
+      }
+      if (mounted && it != null) setState(() => file = it);
+    } catch (e) {
+      if (mounted) setState(() => error = e is FormatException ? e.message : 'Couldn’t make that. Try again.');
+    }
+    if (mounted) setState(() => busy = false);
   }
 
   Future<void> _run(Future<void> Function() fn) async {
@@ -266,6 +317,8 @@ class _WaChatState extends State<WaChat> {
         wrong = 'They just wrote again. Read it, then send.';
       } else if (why.contains('too late')) {
         await _read();
+      } else if (why.contains('too long')) {
+        wrong = 'Make the message shorter to send it with a picture.';
       } else {
         wrong = why.contains('number off') ? 'The school’s WhatsApp is switched off.' : 'That didn’t work. Try again.';
       }
@@ -278,10 +331,13 @@ class _WaChatState extends State<WaChat> {
   }
 
   Future<void> _send() => _run(() async {
-    await replyChat(id, '${got!['last']}', box.text.trim());
+    final f = file;
+    if (f != null) f.path ??= await addChatFile(widget.app.school.id, id, f.bytes, f.type);
+    await replyChat(id, '${got!['last']}', box.text.trim(), file: f == null ? null : {'name': f.name, 'path': f.path!});
     HapticFeedback.lightImpact();
     if (!mounted) return;
     touched = false;
+    file = null;
     box.clear();
   });
 
@@ -294,6 +350,17 @@ class _WaChatState extends State<WaChat> {
       if (mounted) setState(() => error = 'Couldn’t open that file. Try again.');
     }
   }
+
+  // Full size, to check it before it goes
+  void _look(_Adds f) => showDialog<void>(
+    context: context,
+    builder: (c) => Dialog(
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.all(20),
+      backgroundColor: Colors.white,
+      child: GestureDetector(onTap: () => Navigator.pop(c), child: InteractiveViewer(child: Image.memory(f.bytes))),
+    ),
+  );
 
   void _call() => launchUrl(Uri.parse('tel:${got!['phone']}'));
 
@@ -415,7 +482,26 @@ class _WaChatState extends State<WaChat> {
                 link('No answer needed'),
               ]),
             ),
+          if (file case final f?)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: C.surface, border: Border.all(color: C.border), borderRadius: BorderRadius.circular(20)),
+              child: Row(children: [
+                GestureDetector(
+                  onTap: () => _look(f),
+                  child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(f.bytes, height: 96, width: 78, fit: BoxFit.contain, gaplessPlayback: true, semanticLabel: 'Look at it')),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(f.name.replaceFirst(RegExp(r'\.[^.]*$'), ''), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, height: 1.35, fontWeight: FontWeight.w600))),
+                IconButton(tooltip: 'Take it off', onPressed: busy ? null : () => setState(() => file = null), icon: const Icon(Icons.close_rounded, size: 20, color: C.text2)),
+              ]),
+            ),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3, right: 4),
+              child: IconButton(tooltip: 'Attach', onPressed: busy ? null : _add, style: IconButton.styleFrom(fixedSize: const Size(44, 44)), icon: const Icon(Icons.add_rounded, size: 26)),
+            ),
             Expanded(
               child: TextField(
                 controller: box,
@@ -431,7 +517,7 @@ class _WaChatState extends State<WaChat> {
             const SizedBox(width: 8),
             IconButton.filled(
               tooltip: 'Send on WhatsApp',
-              onPressed: busy || box.text.trim().isEmpty ? null : _send,
+              onPressed: busy || (box.text.trim().isEmpty && file == null) ? null : _send,
               style: IconButton.styleFrom(backgroundColor: C.brand, fixedSize: const Size(50, 50)),
               icon: const Icon(Icons.send_rounded, size: 20),
             ),
@@ -489,4 +575,49 @@ class _WaChatState extends State<WaChat> {
             ]),
     );
   }
+}
+
+class _Adds {
+  _Adds(this.name, this.bytes, this.type);
+  final String name, type;
+  final Uint8List bytes;
+  String? path; // once it's up
+}
+
+// What may go with the answer. Gives back a WaPaper, or 'photo'.
+class _AddSheet extends StatefulWidget {
+  const _AddSheet({required this.chat});
+  final String chat;
+
+  @override
+  State<_AddSheet> createState() => _AddSheetState();
+}
+
+class _AddSheetState extends State<_AddSheet> {
+  List<WaPaper>? list;
+
+  @override
+  void initState() {
+    super.initState();
+    chatPapers(widget.chat).then((k) => mounted ? setState(() => list = papersOf(k)) : null, onError: (_) => mounted ? setState(() => list = const []) : null);
+  }
+
+  Widget _row(IconData icon, String title, String? sub, Object pick) => ListTile(
+    onTap: () => Navigator.pop(context, pick),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+    leading: CircleAvatar(radius: 21, backgroundColor: const Color(0xFFE3F6E9), child: Icon(icon, size: 21, color: const Color(0xFF157A3E))),
+    title: Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+    subtitle: sub == null ? null : Text(sub, style: const TextStyle(fontSize: 13.5, color: C.text2)),
+  );
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: list == null
+        ? const Padding(padding: EdgeInsets.fromLTRB(20, 20, 20, 60), child: Center(heightFactor: 1, child: Loader()))
+        : ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 12), children: [
+            for (final p in list!) _row(p.payment == null ? Icons.qr_code_rounded : Icons.receipt_long_outlined, p.title, p.sub, p),
+            _row(Icons.photo_outlined, 'Photo', null, 'photo'),
+          ]),
+  );
 }

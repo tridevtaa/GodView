@@ -438,3 +438,89 @@ button.wa-to {
     animation: none;
   }
 }
+
+.wa-attach {
+  position: relative;
+  flex: none;
+  align-self: flex-end;
+}
+
+.wa-plus {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: 4px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.wa-plus:hover,
+.wa-plus[aria-expanded="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.wa-attach + .chat-input {
+  padding-left: 4px;
+}
+
+.wa-attach .wa-menu {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 14px);
+  left: 0;
+  width: 264px;
+}
+
+.wa-menu i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #e3f6e9;
+  color: #157a3e;
+}
+
+.wa-file {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.wa-file > a {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 56px;
+  height: 92px;
+  border-radius: 10px;
+  color: var(--text-2);
+}
+
+.wa-file img {
+  display: block;
+  max-width: 130px;
+  height: 92px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.wa-file b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

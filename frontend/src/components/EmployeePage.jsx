@@ -733,7 +733,7 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
         </p>
       )}
       {role === "whatsapp" ? (
-        talk ? <WaInbox talk={talk} staff={here.filter((p) => p.status === "working")} start={start} onBack={back} onChanged={load} /> : <div className="card-skeleton aim-wait" aria-busy="true" />
+        talk ? <WaInbox school={school} talk={talk} staff={here.filter((p) => p.status === "working")} start={start} onBack={back} onChanged={load} /> : <div className="card-skeleton aim-wait" aria-busy="true" />
       ) : person ? (
         <Person
           key={role}

@@ -20,7 +20,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk@0.133.0";
 import { groqJson } from "../_shared/groq.ts";
-import { again, ANSWER, answerSystem, byRule, checked, fallback, fileOf, jobOf, ours, problem, read, saysStart, saysStop, sendBody, signedBy, sortAsk, templateAsk, templateName, templateState, turns, wantsAnswer } from "../_shared/whatsapp.js";
+import { again, answerShape, answerSystem, byRule, checked, fallback, fileOf, jobOf, offersOf, ours, problem, read, saysStart, saysStop, sendBody, signedBy, sortAsk, templateAsk, templateName, templateState, turns, wantsAnswer } from "../_shared/whatsapp.js";
 
 const META = "https://graph.facebook.com/v27.0";
 const MODEL = Deno.env.get("AI_MODEL") || "claude-sonnet-5-5";
@@ -111,7 +111,7 @@ async function tell(chat: string) {
 // ready. keep: a person chose who it's for.
 async function prepare(chat: string, message: string | null, keep = false) {
   if (message) await wait(PAUSE);
-  const talk = (must(await db.from("wa_messages").select("id, out, kind, body, at, state").eq("chat_id", chat).or("job.is.null,job.neq.brief").order("at", { ascending: false }).order("id", { ascending: false }).limit(12)) as Row[]).reverse();
+  const talk = (must(await db.from("wa_messages").select("id, out, kind, body, file, at, state").eq("chat_id", chat).or("job.is.null,job.neq.brief").order("at", { ascending: false }).order("id", { ascending: false }).limit(12)) as Row[]).reverse();
   const last = talk.at(-1);
   if (!last || last.out || (message && last.id !== message)) return; // they are still writing: the next one does it
   const c = must(await db.from("wa_chats").select("school_id, role, waiting, last_in").eq("id", chat).single()) as Row;
@@ -143,9 +143,10 @@ async function prepare(chat: string, message: string | null, keep = false) {
   const { desk } = must(await db.from("ai_roles").select("desk").eq("role", role).single()) as Row;
   const sign = `${who.name}, ${desk}`;
   const facts = must(await db.rpc("wa_facts", { p_chat: chat }));
-  const got = await ask("answer", answerSystem(sign, facts), turns(talk) as { role: "user" | "assistant"; content: string }[], ANSWER);
-  const draft = checked(got, sign, `${JSON.stringify(facts)}\n${talk.map((m) => m.body).join("\n")}`);
-  if (draft) must(await db.rpc("wa_draft", { p_chat: chat, p_message: last.id, p_draft: draft }));
+  const offers = role === "accountant" ? offersOf(must(await db.rpc("wa_offers", { p_chat: chat }))) : [];
+  const got = await ask("answer", answerSystem(sign, facts, offers), turns(talk) as { role: "user" | "assistant"; content: string }[], answerShape(offers));
+  const draft = checked(got, sign, `${JSON.stringify(facts)}\n${offers.map((o) => o.says).join("\n")}\n${talk.map((m) => m.body).join("\n")}`);
+  if (draft) must(await db.rpc("wa_draft", { p_chat: chat, p_message: last.id, p_draft: draft, p_offer: offers.find((o) => o.key === got?.attach)?.offer ?? null }));
 }
 
 // ------------------------------------------------------------- what comes in
@@ -195,7 +196,8 @@ async function send() {
     await Promise.all(list.map(async (m) => {
       const said = (state: string, wamid: string | null, why: string | null) => db.rpc("wa_status", { p_id: m.id, p_wamid: wamid, p_state: state, p_problem: why }).then(must);
       try {
-        const r = await meta(`${m.number_id}/messages`, sendBody(m));
+        const link = m.file ? must(await db.storage.from(BUCKET).createSignedUrl(m.file.path, 3600)).signedUrl : null;
+        const r = await meta(`${m.number_id}/messages`, sendBody(m, link));
         await said("sent", r.messages?.[0]?.id ?? null, null);
         sent++;
         fine.add(m.number_id);
@@ -271,6 +273,8 @@ async function clean() {
     for (let j = 0; j < files.length; j += 100) must(await db.storage.from(BUCKET).remove(files.slice(j, j + 100).map((f) => f.file.path)));
     if (files.length < 1000) must(await db.from("wa_chats").delete().in("id", some));
   }
+  const strays = must(await db.rpc("wa_strays")) as string[];
+  if (strays.length) must(await db.storage.from(BUCKET).remove(strays));
   const on = must(await db.from("wa_numbers").select("account").eq("state", "on")) as Row[];
   for (const account of new Set(on.map((n) => n.account as string))) await templates(account).catch((err) => console.log(`templates ${String(err).slice(0, 200)}`));
   return ids.length;

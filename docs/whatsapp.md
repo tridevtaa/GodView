@@ -48,6 +48,15 @@ More than one number per school fits the tables; the screens show one.
   no draft.
 - WhatsApp lets anyone answer for 24 hours after a family writes. After that,
   call them; only approved reminders can go out.
+- Within those 24 hours a picture or PDF can go with the answer: a QR to pay with
+  (the school's UPI ID, what is due and the fee note filled in), a receipt, or
+  any photo; PDFs from the website only. The accountant's draft may come with a
+  QR or receipt (`wa_chats.offer`), chosen from what `wa_kit` says is there.
+  Staff see it, and can take it off, before it goes.
+- The QR and receipt are drawn on the device (`waDraw.js`, `wa_papers.dart`; keep
+  the two alike), only for those who may see fees (`wa_papers`). Files go up to
+  `<school>/<chat>/out-<uuid>` and Meta gets a link that lasts an hour. What was
+  never sent is removed after a day.
 - "STOP" ends reminders to that number, "START" brings them back.
 - `wa_reply` refuses if something new came in meanwhile. A message whose end
   nobody knows is marked failed, never sent twice.

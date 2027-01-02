@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { chatDone, moveChat, readChat, replyChat, waNews } from "../data/api.js";
+import { addChatFile, chatDone, chatPapers, moveChat, readChat, replyChat, waNews } from "../data/api.js";
 import { AI_ROLES } from "../data/aiEmployee.js";
+import { offered, papersOf } from "../data/waPapers.js";
 import { fire, onFresh } from "../pwa/fresh.js";
 import { haptic } from "../pwa/haptics.js";
 import { faceOf } from "./AiStory.jsx";
@@ -10,6 +11,8 @@ import Icon, { WhatsAppLogo } from "./Icon.jsx";
 import Loader from "./Loader.jsx";
 import { Photo } from "./PersonCard.jsx";
 import "./wa.css";
+
+const draw = () => import("./waDraw.js"); // only once something is attached
 
 const clock = (at) => new Date(at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 function dayOf(at) {
@@ -115,13 +118,66 @@ function GivenTo({ chat, staff, admin, busy, onGive }) {
   );
 }
 
+// Something to go with the answer: a QR to pay with, a receipt, or a file
+function Attach({ chat, busy, onPaper, onFile }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState(null);
+  const box = useRef(null);
+  const input = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    let gone = false;
+    setList(null);
+    chatPapers(chat.id).then((kit) => !gone && setList(papersOf(kit).map((p) => ({ ...p, kit }))), () => !gone && setList([]));
+    const away = (e) => !box.current?.contains(e.target) && setOpen(false);
+    const esc = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      gone = true;
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open, chat.id]);
+  return (
+    <span className="wa-attach" ref={box}>
+      <button type="button" className="wa-plus" aria-haspopup="menu" aria-expanded={open} aria-label="Attach" title="Attach" disabled={busy} onClick={() => setOpen(!open)}>
+        <Icon name="plus" size={20} />
+      </button>
+      <input ref={input} type="file" accept="image/*,application/pdf" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ""; if (f) onFile(f); }} />
+      {open && (
+        <span className="wa-menu" role="menu">
+          {!list && <Loader />}
+          {list?.map((p) => (
+            <button key={`${p.what}${p.child.id}${p.payment?.id ?? ""}`} type="button" role="menuitem" onClick={() => (setOpen(false), onPaper(p))}>
+              <i><Icon name={p.what} size={20} /></i>
+              <span>
+                <b>{p.title}</b>
+                <small>{p.sub}</small>
+              </span>
+            </button>
+          ))}
+          {list && (
+            <button type="button" role="menuitem" onClick={() => (setOpen(false), input.current.click())}>
+              <i><Icon name="image" size={20} /></i>
+              <b>Photo or PDF</b>
+            </button>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 // One chat. The answer that is ready sits in the box, to change and send.
-function Talk({ chat, staff, admin, onBack, onChanged }) {
+function Talk({ school, chat, staff, admin, onBack, onChanged }) {
   const [got, setGot] = useState(null);
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState(null); // null: not touched, the ready answer shows
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [file, setFile] = useState(null); // goes with the answer: { blob, name, url, path once it's up }
+  const offer = useRef(null); // the message whose offer was looked at
   const scroller = useRef(null);
   const box = useRef(null);
   const atEnd = useRef(true);
@@ -159,6 +215,31 @@ function Talk({ chat, staff, admin, onBack, onChanged }) {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [words, got]);
+  // What is attached is made here, and shown as it will go out
+  const attach = async (make, quiet) => {
+    if (!quiet) setBusy(true);
+    setError("");
+    try {
+      const it = await make(await draw());
+      if (it) setFile((f) => (quiet && f ? f : { ...it, url: URL.createObjectURL(it.blob) }));
+    } catch (e) {
+      if (!quiet) setError(/^(Pick|That PDF)/.test(e?.message) ? e.message : "Couldn’t make that. Try again.");
+    }
+    if (!quiet) setBusy(false);
+  };
+  const url = file?.url;
+  useEffect(() => () => url && URL.revokeObjectURL(url), [url]);
+  const paper = async (p, draws) => ({ name: p.name, blob: await (p.what === "qr" ? draws.drawQr(p.kit, p.child) : draws.drawReceipt(p.kit, p.child, p.payment)) });
+  const ready = got?.waiting && got.offer ? got.last : null;
+  useEffect(() => {
+    if (!ready || offer.current === ready || text !== null) return;
+    offer.current = ready;
+    attach(async (draws) => {
+      const kit = await chatPapers(chat.id);
+      const p = offered(papersOf(kit), got.offer);
+      return p && paper({ ...p, kit }, draws);
+    }, true);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (fn) => {
     setBusy(true);
     setError("");
@@ -174,18 +255,22 @@ function Talk({ chat, staff, admin, onBack, onChanged }) {
         await load();
         setError("They just wrote again. Read it, then send.");
       } else if (/too late/.test(why)) await load();
+      else if (/too long/.test(why)) setError("Make the message shorter to send it with a file.");
       else setError(/number off/.test(why) ? "The school’s WhatsApp is switched off." : "That didn’t work. Try again.");
     }
     setBusy(false);
   };
   const send = (e) => {
     e?.preventDefault();
-    if (busy || !words.trim()) return;
+    if (busy || !(words.trim() || file)) return;
     atEnd.current = true;
     run(async () => {
-      await replyChat(chat.id, got.last, words.trim());
+      const path = file && (file.path ?? (await addChatFile(school.id, chat.id, file.blob)));
+      if (file) setFile({ ...file, path });
+      await replyChat(chat.id, got.last, words.trim(), file && { name: file.name, path });
       haptic("success");
       setText(null);
+      setFile(null);
     });
   };
   const open = got && new Date(got.until) > Date.now();
@@ -241,7 +326,31 @@ function Talk({ chat, staff, admin, onBack, onChanged }) {
                   {got.waiting && <button type="button" className="link-btn" disabled={busy} onClick={() => run(() => chatDone(chat.id, got.last))}>No answer needed</button>}
                 </p>
               )}
+              {file && (
+                <div className="wa-file">
+                  <a href={file.url} target="_blank" rel="noreferrer" title="Open">
+                    {file.blob.type === "application/pdf" ? <Icon name="file" size={26} /> : <img src={file.url} alt="" />}
+                  </a>
+                  <b>{file.name.replace(/\.[^.]*$/, "")}</b>
+                  <button type="button" className="btn-icon" onClick={() => setFile(null)} disabled={busy} aria-label="Take it off" title="Take it off">
+                    <Icon name="x" size={16} />
+                  </button>
+                </div>
+              )}
               <div className={`chat-box${got.draft != null && text == null && got.waiting ? " is-ready" : ""}`}>
+                <Attach
+                  chat={chat}
+                  busy={busy}
+                  onFile={(f) => attach((draws) => draws.readyFile(f))}
+                  onPaper={(p) =>
+                    attach(async (draws) => {
+                      const it = await paper(p, draws);
+                      // Words about another paper don't fit this one
+                      if (!words.trim() || (text === null && got.offer)) setText(p.words);
+                      return it;
+                    })
+                  }
+                />
                 <textarea
                   ref={box}
                   className="chat-input"
@@ -253,7 +362,7 @@ function Talk({ chat, staff, admin, onBack, onChanged }) {
                   onChange={(e) => setText(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !matchMedia("(pointer: coarse)").matches && send(e)}
                 />
-                <button className="chat-send" disabled={busy || !words.trim()} aria-label="Send on WhatsApp" title="Send" onPointerDown={(e) => e.preventDefault()}>
+                <button className="chat-send" disabled={busy || !(words.trim() || file)} aria-label="Send on WhatsApp" title="Send" onPointerDown={(e) => e.preventDefault()}>
                   <Icon name="send" size={18} />
                 </button>
               </div>
@@ -274,7 +383,7 @@ function Talk({ chat, staff, admin, onBack, onChanged }) {
 // The school's WhatsApp: who waits first, then those answered lately. Side by
 // side on computers; on phones a chat is a screen of its own.
 // start: { id, at }, the chat to open first.
-export default function WaInbox({ talk, staff, start, onBack, onChanged }) {
+export default function WaInbox({ school, talk, staff, start, onBack, onChanged }) {
   const wide = matchMedia("(min-width: 761px)").matches;
   const all = [...(talk.chats ?? []).map((c) => ({ ...c, waiting: true })), ...(talk.recent ?? [])];
   const [open, setOpen] = useState(() => start?.id ?? (wide ? all[0]?.id : null) ?? null);
@@ -317,7 +426,7 @@ export default function WaInbox({ talk, staff, start, onBack, onChanged }) {
           ))}
         </ul>
       </section>
-      <section className="inbox-chat">{now ? <Talk key={now.id} chat={now} staff={staff} admin={talk.admin} onBack={close} onChanged={onChanged} /> : <p className="row-sub inbox-pick-hint">Pick a chat.</p>}</section>
+      <section className="inbox-chat">{now ? <Talk key={now.id} school={school} chat={now} staff={staff} admin={talk.admin} onBack={close} onChanged={onChanged} /> : <p className="row-sub inbox-pick-hint">Pick a chat.</p>}</section>
     </div>
   );
 }

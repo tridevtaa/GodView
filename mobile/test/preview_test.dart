@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+// ignore: depend_on_referenced_packages
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:godview/data/ai_employee.dart';
+import 'package:godview/data/wa_papers.dart';
 import 'package:godview/data/ai_story.dart';
 import 'package:godview/screens/ai_employee.dart';
 import 'package:godview/screens/home.dart' show HomeScreen;
@@ -1395,6 +1398,110 @@ void main() {
     expect(saved, 'p2 Fire safety ${day(12)}');
   });
 
+  testWidgets('AI staff: a QR, a receipt or a photo with the answer', skip: !preview, (t) async {
+    final now = DateTime.now().toUtc();
+    final was = (aiEmployeeJobs, schoolChats, readChat, replyChat, chatPapers, addChatFile, ImagePickerPlatform.instance);
+    addTearDown(() {
+      aiEmployeeJobs = was.$1;
+      schoolChats = was.$2;
+      readChat = was.$3;
+      replyChat = was.$4;
+      chatPapers = was.$5;
+      addChatFile = was.$6;
+      ImagePickerPlatform.instance = was.$7;
+    });
+    final kit = <String, dynamic>{
+      'school': {'name': 'Mavericks International School', 'logo_path': null, 'phone': '+91 98120 00000', 'address': 'Ambala Road, Mullana, Haryana, 133203', 'upi_id': 'maverick@psbpay', 'upi_name': 'Mavericks International School', 'upi_mcc': '8299'},
+      'children': [
+        {'id': 'k1', 'name': 'Aarav Sharma', 'class': 'Class 5 A', 'admission_no': 'MPS/1024', 'due': 4500, 'by': null, 'payments': [
+          {'id': 'p1', 'receipt_no': 'R-0042', 'amount': 6500, 'paid_on': '2026-12-24', 'method': 'upi', 'reference': '436512908712', 'left': 4500, 'lines': [{'label': 'Tuition, Term 1', 'amount': 6000}, {'label': 'Tuition, Term 2', 'amount': 500}]},
+        ]},
+        {'id': 'k2', 'name': 'Diya Sharma', 'class': 'Class 2 B', 'admission_no': 'MPS/1100', 'due': 3200, 'by': '2027-03-10', 'payments': []},
+      ],
+    };
+    final chat = <String, dynamic>{'id': 'c1', 'role': 'accountant', 'name': 'Rohit Sharma', 'sub': 'Aarav Sharma, Class 5 A and Diya Sharma, Class 2 B', 'says': 'How can I pay the fees by UPI?', 'at': now.toIso8601String(), 'ready': true};
+    aiEmployeeJobs = (_) async => {'premium': true, 'staff': [{'role': 'accountant', 'name': 'Arjun', 'price': 3000, 'status': 'working'}], 'jobs': []};
+    schoolChats = (_) async => {'admin': true, 'number': '+91 90000 00001', 'chats': [chat], 'recent': [], 'done': [], 'words': {}};
+    readChat = (_) async => {
+      ...chat, 'waiting': true, 'draft': '₹4,500 is due for Aarav. The QR to pay it is attached. Once it is paid, please send us the UTR number.', 'offer': {'what': 'qr', 'child': 'k1'}, 'last': 'n1', 'sign': 'Arjun, Accounts',
+      'until': now.add(const Duration(hours: 23)).toIso8601String(), 'messages': [{'id': 'n1', 'out': false, 'kind': 'text', 'body': 'How can I pay the fees by UPI?', 'state': 'in', 'at': now.toIso8601String()}],
+    };
+    chatPapers = (_) async => kit;
+    final up = <String>[], sent = <String>[];
+    addChatFile = (school, id, bytes, type) async {
+      up.add('$id $type');
+      return '$school/$id/out-1';
+    };
+    var again = true;
+    replyChat = (id, seen, body, {file}) async {
+      if (again) {
+        again = false;
+        throw Exception('something new');
+      }
+      sent.add('${file?['name']} ${file?['path'] != null} $body');
+    };
+    Future<void> look(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    // Pictures are drawn outside the test's clock
+    Future<void> drawn() async {
+      for (var i = 0; i < 4; i++) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+        await t.pump(const Duration(milliseconds: 300));
+      }
+    }
+
+    final app = sample('owner', plan: 'premium');
+    await shot(t, WaChat(app: app, chat: chat), 'wa-file-first');
+    await drawn();
+    expect(find.text('Fees QR Aarav Sharma'), findsOneWidget);
+    await pictures(t);
+    await look('wa-file');
+    await t.tap(find.byTooltip('Take it off'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Attach'));
+    await t.pumpAndSettle();
+    await look('wa-attach');
+    expect(find.text('Payment QR'), findsNWidgets(2));
+    expect(find.text('Diya, ₹3,200'), findsOneWidget);
+    await t.tap(find.text('Receipt'));
+    await t.pump();
+    await drawn();
+    expect(find.text('Receipt R-0042'), findsOneWidget);
+    expect(find.textContaining('Here is the receipt for ₹6,500'), findsOneWidget);
+    await look('wa-receipt');
+    await t.tap(find.byTooltip('Send on WhatsApp'));
+    await t.pumpAndSettle();
+    expect(find.text('Receipt R-0042'), findsOneWidget);
+    await t.tap(find.byTooltip('Send on WhatsApp'));
+    await t.pumpAndSettle();
+    expect(up, ['c1 image/png']);
+    expect(sent.single, startsWith('Receipt R-0042.png true Here is the receipt for'));
+    expect(find.text('Receipt R-0042'), findsNothing);
+
+    final qr = papersOf(kit).first, receipt = papersOf(kit).last;
+    for (final (name, paper) in [('qr', qr), ('receipt', receipt)]) {
+      final bytes = (await t.runAsync(paper.draw))!;
+      File('test/goldens/wa-drawn-$name.png').writeAsBytesSync(bytes);
+      ImagePickerPlatform.instance = _Picker(bytes);
+    }
+    await t.tap(find.byTooltip('Attach'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Photo'));
+    await t.pump();
+    await drawn();
+    expect(find.descendant(of: find.byType(WaChat), matching: find.text('Photo')), findsOneWidget);
+    ImagePickerPlatform.instance = _Picker(Uint8List.fromList([1, 2, 3, 4, 5]));
+    await t.tap(find.byTooltip('Attach'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Photo').last);
+    await t.pump();
+    await drawn();
+    expect(find.text('Pick a JPG or PNG photo.'), findsOneWidget);
+    chatPapers = (_) async => null;
+    await t.tap(find.byTooltip('Attach'));
+    await t.pumpAndSettle();
+    expect(find.text('Payment QR'), findsNothing);
+  });
+
   testWidgets('AI staff: WhatsApp', skip: !preview, (t) async {
     String at(int min) => DateTime.now().subtract(Duration(minutes: min)).toUtc().toIso8601String();
     final was = (aiHistory, aiBrief, aiEmployeeJobs, schoolChats, readChat, replyChat, chatDone, moveChat, runAiJob);
@@ -1452,7 +1559,7 @@ void main() {
       _ => {'name': '+91 98222 22222', 'sub': 'Not in your records', 'role': chats.where((c) => c['id'] == id).firstOrNull?['role'], 'waiting': true, 'until': at(-60), 'sign': 'Fox High School', 'last': 'g', 'messages': [{'id': 'g', 'out': false, 'kind': 'text', 'body': 'Do you need a music teacher?', 'state': 'in', 'at': at(90)}]},
     };
     final did = <String>[];
-    replyChat = (id, seen, body) async {
+    replyChat = (id, seen, body, {file}) async {
       if (seen == 'n1') {
         last = 'n2';
         throw Exception('something new');
@@ -2143,4 +2250,12 @@ class _WaitingApi extends SignupApi {
   Future<List<DbRow>> requests() async => [
     {'id': 'r1', 'status': status, 'name': 'Neha Gill', if (classes) 'school_classes': [for (final (c, s) in [('Nursery', ['A']), ('KG 1', ['A']), ('1', ['A', 'B']), ('2', ['A', 'B']), ('3', ['A', 'B', 'C'])]) {'code': c, 'label': int.tryParse(c) == null ? c : 'Grade $c', 'sections': s}], if (done) ...{'address_proof_type': 'dl', 'education_cert_path': 'z', 'dob': '1992-04-03', 'joining_date': '2026-04-01', 'qualification': 'B.Ed.', 'emergency_name': 'Sunita', 'emergency_phone': '98111'}, 'school_name': 'Demo Public School', 'designation': 'Teacher', 'needs_kyc': true, 'id_proof_path': 'x', 'address_proof_path': 'y'},
   ];
+}
+
+class _Picker extends ImagePickerPlatform {
+  _Picker(this.bytes);
+  final Uint8List bytes;
+
+  @override
+  Future<XFile?> getImageFromSource({required ImageSource source, ImagePickerOptions options = const ImagePickerOptions()}) async => XFile.fromData(bytes);
 }

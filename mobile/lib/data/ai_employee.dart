@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show SignedUrlSuccess;
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions, SignedUrlSuccess;
 
 import 'api.dart';
 import 'models.dart';
@@ -203,7 +204,17 @@ Future<DbRow> Function(String id) readChat = (id) async {
   }
   return c;
 };
-Future<void> Function(String id, String last, String body) replyChat = (id, last, body) async => await db.rpc('wa_reply', params: {'p_id': id, 'p_last': last, 'p_body': body});
+// file: name and path, added with addChatFile
+Future<void> Function(String id, String last, String body, {Map<String, String>? file}) replyChat = (id, last, body, {file}) async =>
+    await db.rpc('wa_reply', params: {'p_id': id, 'p_last': last, 'p_body': body, 'p_file': ?file});
+// What a payment QR and receipts for this family need; null without access to fees
+Future<DbRow?> Function(String id) chatPapers = (id) async => switch (await db.rpc('wa_papers', params: {'p_id': id})) { final Map r => DbRow.from(r), _ => null };
+Future<String> Function(String schoolId, String chatId, Uint8List bytes, String type) addChatFile = (schoolId, chatId, bytes, type) async {
+  final hex = [for (var i = 0, r = Random.secure(); i < 16; i++) r.nextInt(256).toRadixString(16).padLeft(2, '0')].join();
+  final path = '$schoolId/$chatId/out-${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}.${type == 'image/png' ? 'png' : 'jpg'}';
+  await db.storage.from('school-whatsapp').uploadBinary(path, bytes, fileOptions: FileOptions(contentType: type));
+  return path;
+};
 // The morning brief on the caller's own WhatsApp: what to send to get it, and the end of it
 Future<DbRow> Function(String schoolId) askBrief = (schoolId) async => DbRow.from(await db.rpc('wa_brief_ask', params: {'p_school': schoolId}) as Map);
 Future<void> Function(String schoolId) endBrief = (schoolId) async => await db.rpc('wa_brief_off', params: {'p_school': schoolId});
