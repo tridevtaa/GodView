@@ -9,7 +9,7 @@ import Icon from "./Icon.jsx";
 import { SCREEN_PIC, picUrl } from "../data/icons.js";
 import { SECTION_LABEL } from "../data/screens.js";
 
-const ICONS = { home: "home", students: "scholar", academics: "academics", planner: "calendar", fees: "rupee", requests: "plane", employees: "teacher", transport: "bus" };
+const ICONS = { home: "home", students: "scholar", academics: "academics", planner: "calendar", fees: "rupee", requests: "plane", employees: "teacher", "ai-employee": "sparkle", transport: "bus" };
 
 const useMedia = (query) => {
   const [on, setOn] = useState(() => window.matchMedia(query).matches);

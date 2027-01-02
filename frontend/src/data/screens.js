@@ -29,7 +29,7 @@ export const SCREEN_AT = {
 };
 
 // The top bar section a page lights up
-export const SECTION_OF = { homework: "academics", calendar: "planner", admissions: "office", certificates: "office", visitors: "office", "ai-employee": "employees" };
+export const SECTION_OF = { homework: "academics", calendar: "planner", admissions: "office", certificates: "office", visitors: "office" };
 
 // section: which top bar section it's under, for the More sheet's groups
 // computerOnly: an owner or admin on a phone, without the reports and fee

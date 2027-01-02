@@ -85,8 +85,8 @@ To change a price: `update public.ai_roles set price = ... where role = ...`.
 
 ## Who sees what
 
-Owner, admins and the principal, in More on phones and the Staff panel on
-computers. Only the owner hires, names and lets go. Messages to parents need an
+Owner, admins and the principal, in More on phones and with its own button in
+the bar on computers. Only the owner hires, names and lets go. Messages to parents need an
 owner or admin; the principal approves the reminders to teachers.
 
 ## Their pages

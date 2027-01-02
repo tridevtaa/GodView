@@ -17015,19 +17015,14 @@ button.class-face:hover {
     bottom: calc(var(--dock-top) + 52px);
   }
 
-  /* WhatsApp is under Staff, whose row of screens is above the bar */
-  .app:has(.wa-inbox) {
-    --dock-row: 56px;
-  }
-
   .app .inbox {
-    height: calc(100dvh - 64px - 28px - var(--dock-top) - var(--dock-row, 0px) - 8px);
+    height: calc(100dvh - 64px - 28px - var(--dock-top) - 8px);
     min-height: 340px;
   }
 
   /* A short window scrolls to the end of it */
   .app:has(.inbox) {
-    padding-bottom: calc(var(--dock-top) + var(--dock-row, 0px));
+    padding-bottom: var(--dock-top);
   }
 
   .app .page:has(> .inbox, > * > .inbox) {
@@ -17036,7 +17031,7 @@ button.class-face:hover {
 }
 
 /* Less room: the sections' icons alone, and search a round button */
-@media (min-width: 761px) and (max-width: 1139px) {
+@media (min-width: 761px) and (max-width: 1239px) {
   .dock-tabs {
     grid-template-columns: repeat(var(--n), 54px);
   }
@@ -17064,7 +17059,7 @@ button.class-face:hover {
   }
 }
 
-@media (min-width: 761px) and (max-width: 839px) {
+@media (min-width: 761px) and (max-width: 879px) {
   .app .demi-launch {
     right: 12px;
     bottom: calc(144px + env(safe-area-inset-bottom));

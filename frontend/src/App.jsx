@@ -741,9 +741,10 @@ export default function App() {
     ...(seesFees ? [["fees", "Fees"]] : []),
     ...(isAccountant || isReceptionist ? [] : [["academics", "Academics"]]),
     ["planner", "Planner"],
-    ...(classroom ? [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]] : []),
-    ...(seesStaff || isOwner ? [["employees", "Staff", (isOwner ? pendingCount : 0) + chatCount]] : []),
+    ...(seesStaff || isOwner ? [["employees", "Staff", isOwner ? pendingCount : 0]] : []),
+    ...(hasEmployee ? [["ai-employee", "AI staff", chatCount]] : []),
     ...(seesTransport ? [["transport", "Transport"]] : []),
+    ...(classroom ? [["requests", "Inbox", mode === "requests" ? 0 : inboxCount]] : []),
   ];
   // Phones have room for these; More lists everything else directly.
   const barKeys = isAccountant
@@ -1004,7 +1005,6 @@ export default function App() {
         ["Org chart", () => switchMode("org-chart"), { current: mode === "employees" && staffTab === "people" && staffView === "chart" }],
         ...(seesStaff ? [["Attendance", () => switchMode("staff-attendance"), { current: mode === "employees" && staffTab === "checkins" }]] : []),
         ...(isOwner ? [["App access", () => switchMode("access"), { current: mode === "employees" && staffTab === "access", count: pendingCount }]] : []),
-        ...(hasEmployee ? [["AI staff", () => switchMode("ai-employee"), { current: mode === "ai-employee", face: true, count: chatCount }]] : []),
       ],
     },
     transport: {
