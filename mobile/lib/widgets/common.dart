@@ -17,19 +17,7 @@ class Photo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // No photo: initials on a soft tint picked by the name, so a list of
-    // students isn't a column of identical circles.
-    final tint = _tints[student.name.codeUnits.fold<int>(0, (h, c) => (h * 31 + c) & 0xFFFFFF) % _tints.length];
-    final fallback = Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tint.$1, tint.$2]),
-      ),
-      child: Text(initials(student.name), style: TextStyle(color: tint.$3, fontWeight: FontWeight.w700, fontSize: size * 0.34)),
-    );
+    final fallback = Initials(student.name, size: size);
     final src = student.photo;
     if (src == null) return fallback;
     return ClipOval(
@@ -43,6 +31,29 @@ class Photo extends StatelessWidget {
         placeholder: (_, _) => fallback,
         errorWidget: (_, _, _) => fallback,
       ),
+    );
+  }
+}
+
+// No photo: initials on a soft tint picked by the name, so a list of
+// people isn't a column of identical circles.
+class Initials extends StatelessWidget {
+  const Initials(this.name, {super.key, this.size = 44});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = _tints[name.codeUnits.fold<int>(0, (h, c) => (h * 31 + c) & 0xFFFFFF) % _tints.length];
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [tint.$1, tint.$2]),
+      ),
+      child: Text(initials(name), style: TextStyle(color: tint.$3, fontWeight: FontWeight.w700, fontSize: size * 0.34)),
     );
   }
 }

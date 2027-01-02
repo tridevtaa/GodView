@@ -191,6 +191,8 @@ Future<void> Function(String schoolId, String title, String day, String note) ad
 // The school's WhatsApp: who waits for an answer, one chat, and answering it.
 // last: the newest message that was seen, so nobody answers past another.
 Future<DbRow> Function(String schoolId) schoolChats = (schoolId) async => DbRow.from(await db.rpc('wa_box', params: {'p_school': schoolId}) as Map);
+// How many wait, and who wrote last. Null without a number.
+Future<DbRow?> Function(String schoolId) waNews = (schoolId) async => switch (await db.rpc('wa_news', params: {'p_school': schoolId})) { final Map r => DbRow.from(r), _ => null };
 Future<DbRow> Function(String id) readChat = (id) async {
   final c = DbRow.from(await db.rpc('wa_chat', params: {'p_id': id}) as Map);
   final files = [for (final m in c['messages'] as List) if ((m as Map)['file'] != null) m];
@@ -208,16 +210,6 @@ Future<void> Function(String schoolId) endBrief = (schoolId) async => await db.r
 Future<void> Function(String id, String last) chatDone = (id, last) async => await db.rpc('wa_done', params: {'p_id': id, 'p_last': last});
 Future<void> Function(String id, String role) moveChat = (id, role) async => await db.rpc('wa_move', params: {'p_id': id, 'p_role': role});
 
-String sinceText(DateTime at) {
-  final min = max(0, DateTime.now().difference(at).inMinutes);
-  return min < 1 ? 'Just now' : min < 60 ? '$min min ago' : min < 1440 ? _some(min ~/ 60, 'hour ago', 'hours ago') : _some(min ~/ 1440, 'day ago', 'days ago');
-}
-
-String chatState(String state) => switch (state) {
-  'queued' || 'sending' => 'sending',
-  'sent' || 'delivered' || 'read' => state,
-  _ => '',
-};
 String answered(num families) => 'Answered ${_families(families)} on WhatsApp';
 // A reminder in the words WhatsApp approved, as the first family will get it
 String waWords(String words, DbRow? person) => words

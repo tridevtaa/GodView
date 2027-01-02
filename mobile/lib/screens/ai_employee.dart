@@ -22,6 +22,7 @@ import '../widgets/upi_claims.dart' show confirmUpi, rejectUpi;
 
 part 'ai_chat.dart';
 part 'ai_check.dart';
+part 'ai_inbox.dart';
 part 'ai_mail.dart';
 part 'ai_story.dart';
 part 'ai_work.dart';
@@ -539,10 +540,8 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     if (mounted) await _talk();
   }
 
-  Future<void> _sortChats() async {
-    final c = await _lift<DbRow>(context, SortChats(chats: [for (final c in _rows(talk?['chats'])) if (c['role'] == null) c]));
-    if (c == null || !mounted) return;
-    await _sheet(context, OneChat(chat: c, admin: talk?['admin'] == true, names: _names(got)));
+  Future<void> _inbox() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaInbox(app: widget.app)));
     if (mounted) await _talk();
   }
 
@@ -631,15 +630,15 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     final shown = [...all.where((p) => p['status'] != null), if (owner) ...all.where((p) => p['status'] == null)];
     final people = _people;
     final sorting = [for (final m in _rows(box?['mails'])) if (m['role'] == null) m], loose = sorting.where((m) => m['kind'] != 'junk').length;
-    final lost = _rows(talk?['chats']).where((c) => c['role'] == null).length, number = talk?['number'];
-    Widget row(String pic, String text, VoidCallback onTap) => SliverPadding(
+    final asks = _rows(talk?['chats']).length;
+    Widget row(Widget pic, String text, VoidCallback onTap) => SliverPadding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       sliver: SliverToBoxAdapter(
         child: Tile(
           onTap: onTap,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(children: [
-            Pic(pic, size: 34),
+            SizedBox.square(dimension: 34, child: Center(child: pic)),
             const SizedBox(width: 14),
             Expanded(child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
             const Icon(Icons.chevron_right_rounded, color: C.text2),
@@ -650,7 +649,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     return Scaffold(
       backgroundColor: C.appBg,
       appBar: AppBar(title: const Text('AI staff'), actions: [
-        if (number != null) IconButton(tooltip: 'The school’s WhatsApp number, $number', onPressed: () => launchUrl(Uri.parse('https://wa.me/${'$number'.replaceAll(RegExp(r'\D'), '')}'), mode: LaunchMode.externalApplication), icon: const Icon(Icons.chat_outlined)),
+        if (talk?['number'] != null) IconButton(tooltip: 'WhatsApp', onPressed: _inbox, icon: const WaIcon(size: 25)),
         if (box?['admin'] == true && all.any((p) => p['status'] != null)) IconButton(tooltip: 'School email', onPressed: _setUp, icon: const Icon(Icons.mail_outline_rounded)),
       ]),
       body: RefreshIndicator(
@@ -662,8 +661,8 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     sliver: SliverToBoxAdapter(child: _Brief(people: people, seen: seen, onPlay: _playAll, wa: talk?['brief'] as Map?, onWa: _briefOnWa)),
                   ),
-                if (lost > 0) row('speech-balloon', '$lost WhatsApp ${lost == 1 ? 'message' : 'messages'} to sort', _sortChats),
-                if (sorting.isNotEmpty) row('email', loose > 0 ? '$loose ${loose == 1 ? 'email' : 'emails'} to sort' : 'Only junk to look through', _sort),
+                if (asks > 0) row(const WaIcon(size: 30), '$asks ${asks == 1 ? 'message' : 'messages'} to answer', _inbox),
+                if (sorting.isNotEmpty) row(const Pic('email', size: 34), loose > 0 ? '$loose ${loose == 1 ? 'email' : 'emails'} to sort' : 'Only junk to look through', _sort),
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                   sliver: SliverGrid.extent(
@@ -794,7 +793,12 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
   }
 
   Future<void> _chat(DbRow c) async {
-    await _sheet(context, OneChat(chat: c, admin: talk?['admin'] == true, names: _names(got)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaChat(app: widget.app, chat: c)));
+    if (mounted) await _talk();
+  }
+
+  Future<void> _inbox() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WaInbox(app: widget.app)));
     if (mounted) await _talk();
   }
 
@@ -879,39 +883,42 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
         ]),
       );
     }
-    final kind = aiJobs[job]!, calls = j['kind'] == 'calls';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _work(context, j),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-            child: Row(children: [
-              Pic(kind.pic, size: 40),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(kind.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text(kind.line(j), style: const TextStyle(fontSize: 13.5, height: 1.35, color: C.text2)),
-                ]),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-                decoration: const ShapeDecoration(shape: StadiumBorder(), color: C.text),
-                child: Text(calls ? 'Call' : 'Review', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
-              ),
-            ]),
-          ),
+    final kind = aiJobs[job]!;
+    return _now(Pic(kind.pic, size: 40), kind.title, kind.line(j), j['kind'] == 'calls' ? 'Call' : 'Review', () => _work(context, j));
+  }
+
+  // Something that waits for the person looking
+  Widget _now(Widget pic, String title, String line, String act, VoidCallback onTap, {int? lines}) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Material(
+      color: const Color(0xFFF3F4F6),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            pic,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(line, maxLines: lines, overflow: lines == null ? null : TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.35, color: C.text2)),
+              ]),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
+              decoration: const ShapeDecoration(shape: StadiumBorder(), color: C.text),
+              child: Text(act, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+          ]),
         ),
       ),
-    );
-  }
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -954,6 +961,10 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
           Tile(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (status == 'working' && premium) ...[
+                for (final c in chats.take(3)) _now(WaFace(chat: c, size: 40, to: false), '${c['name']}', c['failed'] == true ? 'Not sent' : '${c['says'] ?? ''}', c['ready'] == true && c['failed'] != true ? 'Check' : 'Answer', () => _chat(c), lines: 1),
+                if (chats.length > 3) TextButton(onPressed: _inbox, style: TextButton.styleFrom(foregroundColor: C.text), child: Text('${chats.length - 3} more on WhatsApp')),
+              ],
               for (final job in ready.keys) _task(job, ready[job]),
               for (final job in about.does.keys)
                 if (!ready.containsKey(job)) _task(job, null),
@@ -983,7 +994,6 @@ class _AiPersonScreenState extends State<AiPersonScreen> {
                 HireAi(app: widget.app, person: p, premium: premium, onDone: _load),
             ]),
           ),
-          if (status == 'working' && premium && chats.isNotEmpty) _ChatList(chats: chats, onOpen: _chat),
           if (status == 'working' && premium && mails.isNotEmpty) _MailList(mails: mails, onOpen: (m) => _then(OneMail(app: widget.app, mail: m, admin: box?['admin'] == true, names: _names(got)))),
           if (slides.isNotEmpty) _Tells(slides: slides, onPlay: (i) => _playFrom(slides, i)),
           if (status == 'working' && premium && report != null) _Lists(app: widget.app, report: report!, then: _then),

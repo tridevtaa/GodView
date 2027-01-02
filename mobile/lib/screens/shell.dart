@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/ph.dart';
 
 import '../data/app_state.dart';
@@ -104,15 +105,30 @@ class _ShellState extends State<Shell> {
       if (!mounted) return;
       Push.start(onOpen: _open, onShown: _shown);
       _widgetTaps = WidgetSync.listen(_open);
+      _looks = Timer.periodic(const Duration(seconds: 30), (_) => _look());
     });
   }
 
   StreamSubscription<Uri?>? _widgetTaps;
+  Timer? _looks;
+
+  // Who just wrote on WhatsApp, while the app is open. Phones that get no
+  // notifications are told here, once for each message.
+  Future<void> _look() async {
+    if (!mounted || (WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed) != AppLifecycleState.resumed) return;
+    final app = AppScope.of(context), it = (await app.refreshWa())?['newest'] as Map?;
+    if (it == null || Push.available) return;
+    final prefs = await SharedPreferences.getInstance(), key = 'godview.waSeen:${app.school.id}';
+    if (prefs.getString(key) == it['message']) return;
+    await prefs.setString(key, '${it['message']}');
+    _shown('${it['name']} on WhatsApp', '${it['says']}', PushTarget(go: 'ai-employee', chat: '${it['id']}'));
+  }
 
   @override
   void dispose() {
     Push.stopListening();
     _widgetTaps?.cancel();
+    _looks?.cancel();
     _pages.dispose();
     super.dispose();
   }
@@ -136,7 +152,11 @@ class _ShellState extends State<Shell> {
       }
       if (to.go == 'ai-employee' && app.hasEmployee) {
         go('home');
-        openEmployee(nav.context, app, brief: to.brief);
+        if (to.chat != null) {
+          openWhatsApp(nav.context, app, chat: to.chat);
+        } else {
+          openEmployee(nav.context, app, brief: to.brief);
+        }
         return;
       }
       if (to.go == 'attendance' && !app.seesAttendance) return go('home');
@@ -161,6 +181,10 @@ class _ShellState extends State<Shell> {
     if (!mounted) return;
     final app = AppScope.of(context);
     if (to?.thread != null) app.refreshInbox();
+    if (to?.chat != null) {
+      unawaited(app.refreshWa());
+      if (waOnScreen) return;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
