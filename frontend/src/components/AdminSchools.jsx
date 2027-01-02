@@ -4,6 +4,8 @@ import {
   adminAddOwner,
   adminAiSet,
   adminAiStaff,
+  adminWa,
+  adminWaSet,
   adminArchiveSchool,
   adminCreateSchool,
   adminDeleteSchool,
@@ -225,6 +227,68 @@ function HireRequests({ asked, onChanged }) {
       ))}
       {error && <p className="field-error">{error}</p>}
     </section>
+  );
+}
+
+// The school's WhatsApp number, by the two ids Meta gives it (docs/whatsapp.md)
+function WhatsApp({ school, busy, run }) {
+  const [now, setNow] = useState(undefined);
+  const [form, setForm] = useState({ id: "", account: "", number: "" });
+  const load = useCallback(() => adminWa().then((r) => setNow(r.find((n) => n.school_id === school.id) ?? null), () => {}), [school.id]);
+  useEffect(() => {
+    load();
+  }, [load]);
+  // Meta takes a few seconds
+  useEffect(() => {
+    if (now?.state !== "new") return;
+    const timer = setInterval(load, 3000);
+    return () => clearInterval(timer);
+  }, [now?.state, load]);
+  if (now === undefined) return null;
+  const set = (what, on, said) => run("wa", () => adminWaSet(school.id, what, on).then(load), said);
+  const good = /^\d{5,30}$/.test(form.id) && /^\d{5,30}$/.test(form.account) && form.number.replace(/\D/g, "").length >= 10;
+  return (
+    <>
+      <h3>WhatsApp</h3>
+      {now ? (
+        <ul className="gva-owners">
+          <li>
+            <span>
+              {now.number}
+              <span className="row-sub"> {now.state === "new" ? "Connecting…" : now.state === "error" ? now.problem : [`${now.approved} of ${now.templates} reminders approved`, now.problem].filter(Boolean).join(" · ")}</span>
+            </span>
+            {now.state === "error" && (
+              <button type="button" className="btn btn-secondary btn-sm" disabled={!!busy} onClick={() => set(now, true, "Trying again")}>
+                Try again
+              </button>
+            )}
+            <button type="button" className="btn btn-secondary btn-sm" disabled={!!busy} onClick={() => set(now, false, "WhatsApp stopped")}>
+              Stop
+            </button>
+          </li>
+        </ul>
+      ) : (
+        <form
+          className="form-grid"
+          onSubmit={(e) => {
+            e.preventDefault();
+            set(form, true, "Connecting the number");
+          }}
+        >
+          {[["number", "Number", "tel"], ["id", "Phone number ID", "numeric"], ["account", "WhatsApp account ID", "numeric"]].map(([k, label, mode]) => (
+            <label key={k}>
+              <span>{label}</span>
+              <input value={form[k]} inputMode={mode} onChange={(e) => setForm({ ...form, [k]: e.target.value.trim() })} maxLength={30} autoComplete="off" />
+            </label>
+          ))}
+          <span className="gva-save">
+            <button className="btn btn-primary btn-sm" disabled={!!busy || !good}>
+              {busy === "wa" ? "Saving…" : "Connect"}
+            </button>
+          </span>
+        </form>
+      )}
+    </>
   );
 }
 
@@ -490,6 +554,8 @@ function EditSchool({ school, hired, onClose, onChanged, onDeleted }) {
             })}
           </ul>
           {form.plan !== "premium" && <p className="row-sub gva-note">They only work on the Premium plan.</p>}
+
+          <WhatsApp school={school} busy={busy} run={run} />
 
           <h3>Owners</h3>
           <ul className="gva-owners">

@@ -345,7 +345,22 @@ Object.assign(AI_JOBS, {
   statement: mailDone("Dealt with a bank statement"),
   accounts: mailDone("Dealt with an email"),
   other: mailDone("Dealt with an email"),
+  chat: { pic: "speech-balloon", done: (c) => `Answered ${families(c)} on WhatsApp`, by: "sent" },
 });
+
+// WhatsApp: how long ago, and what became of an answer
+export function sinceText(at, now = Date.now()) {
+  const min = Math.max(0, Math.floor((now - new Date(at)) / 6e4));
+  return min < 1 ? "Just now" : min < 60 ? `${min} min ago` : min < 1440 ? some(Math.floor(min / 60), "hour ago", "hours ago") : some(Math.floor(min / 1440), "day ago", "days ago");
+}
+export const chatState = (state) => ({ queued: "sending", sending: "sending", sent: "sent", delivered: "delivered", read: "read" })[state] ?? "";
+// A reminder in the words WhatsApp approved, as the first person will get it
+export const waWords = (words, person) =>
+  words
+    .replace("{{child}}", person?.name ?? "your child")
+    .replace("{{amount}}", n(Math.round(person?.rupees ?? 0)))
+    .replace("{{teacher}}", person?.name?.split(" ")[0] ?? "there")
+    .replace("{{what}}", person?.sub ?? "");
 
 // What came of a job, once something did
 export const cameOf = ({ job, good, rupees }) =>

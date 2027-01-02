@@ -4,12 +4,13 @@ const _odd = TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w600, c
 const _hint = TextStyle(fontSize: 14.5, height: 1.4, color: C.text2);
 const _small = TextStyle(fontSize: 13, height: 1.4, color: C.text3);
 
-// What opens for a job that waits
-Widget _workOn(AppState app, DbRow j) => switch (j['kind']) {
+// What opens for a job that waits. talk: the school's WhatsApp, with the words
+// that may go there and who works here with a phone number
+Widget _workOn(AppState app, DbRow j, [DbRow? talk]) => switch (j['kind']) {
   'calls' => CallList(app: app, job: j),
   'upi' => UpiCheck(app: app),
-  'cover' => Cover(app: app),
-  _ => ReviewJob(app: app, job: j),
+  'cover' => Cover(app: app, talk: talk),
+  _ => ReviewJob(app: app, job: j, talk: talk),
 };
 
 // Payments parents say they made by UPI, the odd ones first. Nothing is ticked
@@ -194,8 +195,9 @@ class _Choose extends StatelessWidget {
 
 // Who is away today, and someone free for each of their lessons.
 class Cover extends StatefulWidget {
-  const Cover({super.key, required this.app});
+  const Cover({super.key, required this.app, this.talk});
   final AppState app;
+  final DbRow? talk;
 
   @override
   State<Cover> createState() => _CoverState();
@@ -204,7 +206,7 @@ class Cover extends StatefulWidget {
 class _CoverState extends State<Cover> {
   DbRow? got; // lessons, teachers, timetable
   final pick = <String, String>{}; // lesson -> email, where changed
-  bool busy = false;
+  bool busy = false, also = false;
   String? error;
 
   String get school => widget.app.school.id;
@@ -309,6 +311,7 @@ class _CoverState extends State<Cover> {
     final lessons = _rows(got?['lessons']), teachers = _rows(got?['teachers']);
     final open = [for (final l in lessons) if (_who(l) != null && _who(l) != l['cover']) l];
     final away = [for (final t in teachers) if (t['away'] == true && (t['said'] == true || lessons.any((l) => l['from'] == t['email']))) t];
+    final wa = _waOf(widget.talk, 'cover'), reach = open.where((l) => _hasPhone(widget.talk, _who(l))).firstOrNull;
     return _SheetBody(
       title: 'Teachers away today',
       error: error,
@@ -318,7 +321,7 @@ class _CoverState extends State<Cover> {
               ? null
               : () async {
                   final set = [for (final l in open) {'class': l['class'], 'section': l['section'], 'period': l['period'], 'email': _who(l)}];
-                  if (await _run(() => setCover(school, set)) && context.mounted) Navigator.pop(context, true);
+                  if (await _run(() => setCover(school, set, whatsapp: wa != null && reach != null && also)) && context.mounted) Navigator.pop(context, true);
                 },
           child: Text(busy ? 'Saving…' : open.isEmpty ? 'Approve' : 'Approve and tell ${open.map(_who).toSet().length}'),
         ),
@@ -348,6 +351,16 @@ class _CoverState extends State<Cover> {
           ]),
           const SizedBox(height: 6),
           for (final (i, l) in lessons.indexed) ...[if (i > 0) const Divider(height: 1, color: C.border), _lesson(l, lessons)],
+          if (wa != null && reach != null)
+            _Also(
+              on: also,
+              onChanged: (on) => setState(() => also = on),
+              words: wa,
+              person: {
+                'name': _rows(reach['free']).where((f) => f['email'] == _who(reach)).firstOrNull?['name'],
+                'sub': [for (final l in open) if (_who(l) == _who(reach)) '${l['title']}, period ${l['period']} (${l['subject']})'].join(' and '),
+              },
+            ),
           if (away.isNotEmpty && lessons.isEmpty) const Padding(padding: EdgeInsets.only(top: 10), child: Text('No lessons to cover today.', style: _hint)),
         ],
       ],

@@ -1220,7 +1220,7 @@ void main() {
         {'id': '2', 'job': 'fees', 'count': 12, 'by': 'Asha Verma', 'at': DateTime.now().subtract(const Duration(days: 1)).toUtc().toIso8601String(), 'names': ['Aarav Mehta', 'Diya Gupta', 'Kabir Singh'], 'good': 4, 'rupees': 62400},
       ],
     };
-    runAiJob = (_, job, ids, body) async => ran = (job, ids, body);
+    runAiJob = (_, job, ids, body, {whatsapp = false}) async => ran = (job, ids, body);
     nameAi = (_, role, name) async => name;
     hireAi = (_, role, name, price) async {
       asked = (role, name, price);
@@ -1391,6 +1391,234 @@ void main() {
     expect(saved, 'p2 Fire safety ${day(12)}');
   });
 
+  testWidgets('AI staff: WhatsApp', skip: !preview, (t) async {
+    String at(int min) => DateTime.now().subtract(Duration(minutes: min)).toUtc().toIso8601String();
+    final was = (aiHistory, aiBrief, aiEmployeeJobs, schoolChats, readChat, replyChat, chatDone, moveChat, runAiJob);
+    addTearDown(() {
+      aiHistory = was.$1;
+      aiBrief = was.$2;
+      aiEmployeeJobs = was.$3;
+      schoolChats = was.$4;
+      readChat = was.$5;
+      replyChat = was.$6;
+      chatDone = was.$7;
+      moveChat = was.$8;
+      runAiJob = was.$9;
+    });
+    const words = 'Dear parent, school fees of ₹{{amount}} are overdue for {{child}} at Fox High School. Please pay in the Godview app or at the school office. If you have already paid, reply here and we will check.\n\nArjun, Accounts';
+    final got = <String, dynamic>{
+      'premium': true,
+      'staff': [
+        {'role': 'receptionist', 'name': 'Tara', 'price': 2000, 'status': 'working'},
+        {'role': 'accountant', 'name': 'Arjun', 'price': 3000, 'status': 'working'},
+      ],
+      'jobs': [
+        {'job': 'fees', 'role': 'accountant', 'kind': 'parents', 'count': 2, 'rupees': 34500, 'people': [{'id': 'f1', 'name': 'Aarav Mehta', 'sub': 'Class 4 A', 'rupees': 30000}, {'id': 'f2', 'name': 'Diya Gupta', 'sub': 'Class 4 A', 'rupees': 4500}]},
+      ],
+    };
+    final chats = <DbRow>[
+      {'id': 'c1', 'role': 'accountant', 'name': 'Rohit Sharma', 'sub': 'Aarav Sharma, Class 5 A and Diya Sharma, Class 2 B', 'says': 'How much is left for this term? I paid some last week', 'at': at(4), 'ready': true},
+      {'id': 'c2', 'role': 'accountant', 'name': 'Neelam', 'sub': 'Kabir Khan, Class 7 A', 'says': 'Voice message', 'at': at(1500), 'ready': false, 'failed': true},
+      {'id': 'c4', 'role': null, 'name': '+91 98222 22222', 'sub': 'Not in your records', 'says': 'Do you need a music teacher?', 'at': at(90), 'ready': false},
+    ];
+    aiEmployeeJobs = (_) async => got;
+    aiHistory = (_, _) async => {'since': at(9 * 1440), 'month': {}, 'done': []};
+    aiBrief = (_, [role]) async => [
+      {'role': 'accountant', 'figures': [{'k': 'collected', 'n': 1284500}, {'k': 'overdue', 'n': 416000}], 'upi': {'n': 3, 'sum': 13400, 'odd': 1}},
+      {'role': 'receptionist', 'figures': [{'k': 'answered', 'n': 83, 'of': 90}], 'wrote': 12, 'waiting': 5, 'away': 7},
+    ];
+    schoolChats = (_) async => {'admin': true, 'number': '+91 90000 00001', 'chats': chats, 'done': [{'id': 'd1', 'role': 'accountant', 'job': 'chat', 'count': 3, 'names': ['Sunita Rani', 'Neelam'], 'by': 'Asha Verma', 'at': at(1500)}], 'words': {'fees': words}};
+    var last = 'n1';
+    readChat = (id) async => switch (id) {
+      'c1' => {
+        'draft': '₹4,500 is left for Aarav and ₹3,200 for Diya, both due on 10 January. Your payment of ₹6,000 on 24 December is in our records.', 'until': at(-1000), 'sign': 'Arjun, Accounts', 'phone': '+919876543210', 'last': last,
+        'messages': [
+          {'id': 'n0', 'out': true, 'kind': 'text', 'body': words.replaceFirst('{{amount}}', '7,700').replaceFirst('{{child}}', 'Aarav Sharma and Diya Sharma'), 'state': 'read', 'at': at(1460)},
+          {'id': 'n1', 'out': false, 'kind': 'text', 'body': 'How much is left for this term? I paid some last week', 'state': 'in', 'at': at(4)},
+          if (last == 'n2') {'id': 'n2', 'out': false, 'kind': 'text', 'body': 'And the bus fee too please', 'state': 'in', 'at': at(0)},
+        ],
+      },
+      'c2' => {'until': at(60), 'sign': 'Arjun, Accounts', 'phone': '+919811111111', 'last': 'v', 'messages': [{'id': 'v', 'out': false, 'kind': 'audio', 'body': '', 'url': 'https://x/y.ogg', 'file': {'name': 'Voice message.ogg', 'path': 'p'}, 'state': 'in', 'at': at(1500)}, {'id': 'w', 'out': true, 'kind': 'text', 'body': 'We will call you today.\n\nArjun, Accounts', 'state': 'failed', 'problem': 'More than 24 hours since they wrote', 'at': at(50)}]},
+      _ => {'until': at(-60), 'sign': 'Fox High School', 'last': 'g', 'messages': [{'id': 'g', 'out': false, 'kind': 'text', 'body': 'Do you need a music teacher?', 'state': 'in', 'at': at(90)}]},
+    };
+    final did = <String>[];
+    replyChat = (id, seen, body) async {
+      if (seen == 'n1') {
+        last = 'n2';
+        throw Exception('something new');
+      }
+      did.add('$id $seen ${body.substring(0, 6)}');
+      chats.removeWhere((c) => c['id'] == id);
+    };
+    chatDone = (id, seen) async {
+      did.add('done $id');
+      chats.removeWhere((c) => c['id'] == id);
+    };
+    moveChat = (id, role) async {
+      did.add('$id to $role');
+      chats.firstWhere((c) => c['id'] == id)['role'] = role;
+    };
+    runAiJob = (_, job, ids, body, {whatsapp = false}) async => did.add('$job ${ids.length} $whatsapp ${body != null}');
+    Future<void> look(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    final app = sample('owner', plan: 'premium');
+
+    await shot(t, EmployeeScreen(app: app), 'wa-cards');
+    expect(find.text('2 to answer'), findsOneWidget);
+    await t.tap(find.text('1 WhatsApp message to sort'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Do you need a music teacher?'));
+    await t.pumpAndSettle();
+    await look('wa-stranger');
+    await t.tap(find.text('Give to someone else'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Tara, Receptionist'));
+    await t.pumpAndSettle();
+    expect(did, ['c4 to receptionist']);
+    expect(find.textContaining('to sort'), findsNothing);
+
+    await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: 'accountant', first: got), 'wa-person', size: const Size(390, 1500));
+    expect(find.text('Answered 3 families on WhatsApp'), findsOneWidget);
+    expect(find.textContaining('sent by Asha Verma'), findsOneWidget);
+    t.view.physicalSize = const Size(390, 844) * t.view.devicePixelRatio;
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('Rohit Sharma'), 200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Rohit Sharma'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Rohit Sharma'));
+    await t.pumpAndSettle();
+    await look('wa-chat');
+    await t.tap(find.text('Send on WhatsApp'));
+    await t.pumpAndSettle();
+    expect(find.text('Something new came in. Look again before you send.'), findsOneWidget);
+    expect(find.text('And the bus fee too please'), findsOneWidget);
+    await t.tap(find.text('Send on WhatsApp'));
+    await t.pumpAndSettle();
+    expect(did.last, 'c1 n2 ₹4,500');
+    expect(find.text('Rohit Sharma'), findsNothing);
+    await t.tap(find.text('Neelam'));
+    await t.pumpAndSettle();
+    await look('wa-late');
+    expect(find.text('Call Neelam'), findsOneWidget);
+    await t.tap(find.text('No answer needed'));
+    await t.pumpAndSettle();
+    expect(did.last, 'done c2');
+    await t.scrollUntilVisible(find.text('Overdue fees'), -200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Overdue fees'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('On WhatsApp too'));
+    await t.pumpAndSettle();
+    await look('wa-fees');
+    expect(find.textContaining('₹30,000 are overdue for Aarav Mehta'), findsOneWidget);
+    await t.tap(find.text('Approve and send to 2'));
+    await t.pumpAndSettle();
+    expect(did.last, 'fees 2 true true');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('AI staff: WhatsApp for those who work here', skip: !preview, (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final was = (aiHistory, aiBrief, aiEmployeeJobs, schoolChats, runAiJob, askBrief, endBrief, aiCover, setCover);
+    addTearDown(() {
+      aiHistory = was.$1;
+      aiBrief = was.$2;
+      aiEmployeeJobs = was.$3;
+      schoolChats = was.$4;
+      runAiJob = was.$5;
+      askBrief = was.$6;
+      endBrief = was.$7;
+      aiCover = was.$8;
+      setCover = was.$9;
+    });
+    final got = <String, dynamic>{
+      'premium': true,
+      'staff': [
+        {'role': 'receptionist', 'name': 'Tara', 'price': 2000, 'status': 'working'},
+        {'role': 'accountant', 'name': 'Arjun', 'price': 3000, 'status': 'working'},
+        {'role': 'hr', 'name': 'Kavya', 'price': 3000, 'status': 'working'},
+      ],
+      'jobs': [
+        {'job': 'cover', 'role': 'hr', 'kind': 'cover', 'count': 2, 'people': []},
+        {'job': 'details', 'role': 'hr', 'kind': 'staff', 'count': 2, 'people': [{'id': 'lila@x', 'name': 'Lila Das', 'sub': 'phone number, date of birth'}, {'id': 'neha@x', 'name': 'Neha Rani', 'sub': 'emergency contact'}]},
+      ],
+    };
+    aiEmployeeJobs = (_) async => got;
+    aiHistory = (_, _) async => {'since': null, 'month': {}, 'done': []};
+    aiBrief = (_, [role]) async => [
+      for (final x in <DbRow>[
+        {'role': 'receptionist', 'figures': [{'k': 'answered', 'n': 83, 'of': 90}], 'wrote': 12, 'waiting': 5, 'away': 7},
+        {'role': 'accountant', 'figures': [{'k': 'collected', 'n': 1284500}, {'k': 'overdue', 'n': 416000}], 'upi': {'n': 3, 'sum': 13400, 'odd': 1}},
+        {'role': 'hr', 'figures': [{'k': 'ontime', 'n': 18, 'of': 22}, {'k': 'records', 'n': 14, 'of': 24}]},
+      ])
+        if (role == null || x['role'] == role) x,
+    ];
+    var brief = <String, dynamic>{'on': false, 'to': null};
+    schoolChats = (_) async => {
+      'admin': true, 'number': '+91 90000 00001', 'chats': [], 'done': [], 'brief': brief, 'phones': ['dev@x', 'neha@x'],
+      'words': {
+        'cover': 'Hello {{teacher}}, please take an extra class today at Fox High School: {{what}}. Reply here if you cannot.\n\nKavya, HR',
+        'details': 'Hello {{teacher}}, some of your details are still missing in the records of Fox High School: {{what}}. Please give them to the school office.\n\nKavya, HR',
+      },
+    };
+    askBrief = (_) async => {'number': '+91 90000 00001', 'say': 'Send me the morning brief K7Q4PMXW'};
+    final did = <String>[];
+    endBrief = (_) async {
+      brief = {'on': false, 'to': null};
+      did.add('end');
+    };
+    runAiJob = (_, job, ids, body, {whatsapp = false}) async => did.add('$job ${ids.length} $whatsapp ${body == null}');
+    Map<String, dynamic> free(String e, String n) => {'email': e, 'name': n, 'subject': true, 'class': false, 'lessons': 2};
+    aiCover = (_) async => {
+      'timetable': true,
+      'teachers': [for (final (e, n) in const [('ravi@x', 'Ravi Kumar'), ('dev@x', 'Devika Rao')]) {'email': e, 'name': n, 'away': e == 'ravi@x', 'said': e == 'ravi@x'}],
+      'lessons': [for (final (c, p) in const [('5', 1), ('6', 3)]) {'class': c, 'section': 'A', 'title': 'Class $c A', 'period': p, 'subject': 'Maths', 'away': 'Ravi Kumar', 'from': 'ravi@x', 'cover': null, 'pick': 'dev@x', 'free': [free('dev@x', 'Devika Rao')]}],
+    };
+    setCover = (_, c, {whatsapp = false}) async => did.add('cover ${c.length} $whatsapp');
+    Future<void> look(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+    final app = sample('owner', plan: 'premium');
+
+    await shot(t, EmployeeScreen(app: app), 'wa-brief');
+    await t.tap(find.byTooltip('Get your brief on WhatsApp'));
+    await t.pumpAndSettle();
+    await look('wa-brief-ask');
+    expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open WhatsApp')).onPressed, isNotNull);
+    brief = {'on': true, 'to': '+919876543210'};
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    await look('wa-brief-on');
+    expect(find.textContaining('It comes to +919876543210'), findsOneWidget);
+    await t.tap(find.text('Stop it'));
+    await t.pumpAndSettle();
+    expect(did, ['end']);
+    expect(find.byTooltip('Get your brief on WhatsApp'), findsOneWidget);
+
+    await shot(t, AiPersonScreen(key: UniqueKey(), app: app, role: 'hr', first: got), 'wa-hr', size: const Size(390, 1300));
+    t.view.physicalSize = const Size(390, 844) * t.view.devicePixelRatio;
+    await t.pumpAndSettle();
+    final job = find.text(aiJobs['details']!.title);
+    await t.scrollUntilVisible(job, 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(job);
+    await t.pumpAndSettle();
+    await t.tap(find.text('On WhatsApp too'));
+    await t.pumpAndSettle();
+    await look('wa-details');
+    expect(find.textContaining('Hello Neha, some of your details'), findsOneWidget);
+    expect(find.text('No phone number'), findsOneWidget);
+    await t.tap(find.text('Approve and notify 2'));
+    await t.pumpAndSettle();
+    expect(did.last, 'details 2 true true');
+    await t.tap(find.text(aiJobs['cover']!.title));
+    await t.pumpAndSettle();
+    await t.scrollUntilVisible(find.text('On WhatsApp too'), 100, scrollable: find.descendant(of: find.byType(Cover), matching: find.byType(Scrollable)).first);
+    await t.tap(find.text('On WhatsApp too'));
+    await t.pumpAndSettle();
+    await look('wa-cover');
+    expect(find.textContaining('Class 5 A, period 1 (Maths) and Class 6 A, period 3 (Maths)'), findsOneWidget);
+    await t.tap(find.text('Approve and tell 1'));
+    await t.pumpAndSettle();
+    expect(did.last, 'cover 2 true');
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('AI staff: today as a story, UPI payments, teachers away', skip: !preview, (t) async {
     SharedPreferences.setMockInitialValues({});
     String day(int n) => DateTime.now().add(Duration(days: n)).toIso8601String().substring(0, 10);
@@ -1433,7 +1661,7 @@ void main() {
     aiEmployeeJobs = (_) async => got();
     aiHistory = (_, _) async => {'since': null, 'month': {}, 'done': []};
     aiBrief = (_, [role]) async => [for (final x in tells) if (role == null || x['role'] == role) x];
-    runAiJob = (_, job, _, _) async => jobs.removeWhere((j) => j['job'] == job);
+    runAiJob = (_, job, _, _, {whatsapp = false}) async => jobs.removeWhere((j) => j['job'] == job);
     var upis = <DbRow>[
       {'id': 'u2', 'name': 'Diya Gupta', 'sub': 'Class 2 B', 'amount': 5000, 'utr': '636112345678', 'on': day(-1), 'owed': 5000, 'flag': 'twice', 'other': 'receipt R-1042'},
       {'id': 'u1', 'name': 'Aarav Mehta', 'sub': 'Class 4 A', 'amount': 4500, 'utr': '636198765432', 'on': day(-1), 'owed': 12000, 'flag': null},
@@ -1469,7 +1697,7 @@ void main() {
       ],
     };
     setAway = (_, e, away) async => away ? out.add(e) : out.remove(e);
-    setCover = (_, c) async {
+    setCover = (_, c, {whatsapp = false}) async {
       covers = c;
       jobs.removeWhere((j) => j['job'] == 'cover');
     };
