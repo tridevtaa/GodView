@@ -3,7 +3,7 @@
 // CSS variables; App.css draws the pill (or underline) from them. Works on
 // any group matching GROUPS with no change to the screens themselves.
 // (The phone tab bar has its own glass bubble and is left alone.)
-const GROUPS = ".segmented, .topbar-tabs, .sub-nav-scroll, .ig-tabs";
+const GROUPS = ".segmented, .sub-nav-scroll, .ig-tabs";
 const ACTIVE = ":scope > .active, :scope > .is-on, :scope > .is-current";
 
 function place(group) {

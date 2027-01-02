@@ -869,6 +869,7 @@ export default function App() {
     ...(isAdmin && !viewOnly ? [["bulk", "Message parents", "users"]] : []),
     ...(isAdmin ? [["event", "Add to calendar", "calendar"]] : []),
   ];
+  const quickActions = !studentPage && <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />;
   function runAction(kind) {
     if (kind === "fee") {
       setCollect({});
@@ -960,10 +961,6 @@ export default function App() {
     setFeePick(null);
     setQuery("");
   };
-  const actions = (...kinds) => ({
-    title: "Quick actions",
-    links: plusActions.filter(([k]) => kinds.includes(k)).map(([k, l]) => [l, () => runAction(k)]),
-  });
   const screenNow = {
     homework: { attendance: "attendance", homework: "homework", syllabus: "syllabus", results: "marks" }[academicsView],
     fees: { overview: "fees", collection: "collection", class: "class-report", dues: "dues-report", structure: "structure", log: "payment-log" }[feesView],
@@ -973,14 +970,12 @@ export default function App() {
   const menus = {
     home: {
       big: [["Home", () => switchMode("home")], ["My profile", () => switchMode("me")], ...(isAdmin ? [["School settings", () => openOwner("profile")]] : [])],
-      columns: [actions(...plusActions.map(([k]) => k))],
     },
     students: {
       big: [
         ["Active", () => openStudents("active"), { current: isStudents && statusPick === "active" }],
         ["Inactive", () => openStudents("inactive"), { current: isStudents && statusPick === "inactive" }],
       ],
-      columns: [actions("student", "result"), { title: "Classes", wide: true, links: gradeOptions(searchStudents).map((g) => [gradeLabel(g.value), () => openStudents("active", g.value)]) }],
     },
     // The front office: applicants on their way in, and certificates out.
     office: {
@@ -989,18 +984,16 @@ export default function App() {
         ...(screens.some((s) => s.key === "certificates") ? [["Certificates", () => switchMode("certificates"), { current: mode === "certificates" }]] : []),
         ...(screens.some((s) => s.key === "visitors") ? [["Visitors", () => switchMode("visitors"), { current: mode === "visitors" }]] : []),
       ],
-      columns: screens.some((s) => s.key === "admissions") && perms.admissions >= 2 && !viewOnly ? [{ title: "Quick actions", links: [["New enquiry", () => runAction("enquiry")]] }] : [],
     },
-    fees: { big: bigLinks("fees", { fees: "Overview", "class-report": "Class-wise", "dues-report": "Month-wise dues", collection: "Report", structure: "Structure", "payment-log": "Payment log" }), columns: [actions("fee", "bulk")] },
-    academics: { big: bigLinks("academics"), columns: [actions("attendance", "homework", "result")] },
-    planner: { big: bigLinks("planner"), columns: [actions("event", "datesheet", "notice")] },
+    fees: { big: bigLinks("fees", { fees: "Overview", "class-report": "Class-wise", "dues-report": "Month-wise dues", collection: "Report", structure: "Structure", "payment-log": "Payment log" }) },
+    academics: { big: bigLinks("academics") },
+    planner: { big: bigLinks("planner") },
     requests: {
       big: [
         ["All messages", () => switchMode("requests"), { current: mode === "requests" && inboxView === "all" }],
         ["Unread", () => switchMode("unread"), { current: mode === "requests" && inboxView === "unread" }],
         ["Requests", () => switchMode("open-requests"), { current: mode === "requests" && inboxView === "requests" }],
       ],
-      columns: [],
     },
     employees: {
       big: [
@@ -1010,7 +1003,6 @@ export default function App() {
         ...(isOwner ? [["App access", () => switchMode("access"), { current: mode === "employees" && staffTab === "access", count: pendingCount }]] : []),
         ...(hasEmployee ? [["AI staff", () => switchMode("ai-employee"), { current: mode === "ai-employee", face: true, count: chatCount }]] : []),
       ],
-      columns: seesStaff && perms.staff >= 2 ? [{ title: "Quick actions", links: [["Add staff", () => runAction("staff")]] }] : [],
     },
     transport: {
       big: [
@@ -1026,7 +1018,6 @@ export default function App() {
         ],
         ["Bus map", () => (switchMode("transport"), setView("map")), { current: mode === "transport" && view === "map" }],
       ],
-      columns: [],
     },
   };
   // On Certificates, phones get its kinds in that row instead of a list
@@ -1125,6 +1116,7 @@ export default function App() {
         onProfile={() => switchMode("me")}
         session={sessions.length > 0 && <SessionSelect sessions={sessions} value={sessionId} current={currentSession} onChange={switchSession} />}
         search={globalSearch}
+        plus={wideScreen && quickActions}
         onAsk={canAsk ? openAsk : null}
       />
       {/* Quietly shrinks full-size ERP photos in the background (computers, owners/admins). */}
@@ -1557,7 +1549,7 @@ export default function App() {
       {/* Phones: the + at the right end of the search row (not on a student's
           page, where it would sit on the page's own tabs). */}
       {canAsk && !wideScreen && mode === "home" && !studentPage && !asking && !askPeek && <DemiPeek onAsk={openAsk} />}
-      {!studentPage && <QuickActions actions={plusActions} onAction={runAction} resetKey={`${mode}|${openId}`} />}
+      {!wideScreen && quickActions}
 
       <Suspense fallback={null}>
         {hasEmployee && (

@@ -77,7 +77,7 @@ export function haptic(kind = "tap") {
 // Taps across the app, without touching every button: tab and pill
 // switches give a select tick; main buttons, round action buttons, Home
 // tiles and checkboxes a tap; any error message that appears, an error.
-const SELECT = ".tabbar button, .segmented button, .ig-tabs button, .pa-tabs button, .hw-filter button, .cls-switch button, [role='tab']";
+const SELECT = ".tabbar button, .segmented button, .ig-tabs button, .hw-filter button, .cls-switch button, [role='tab']";
 const TAP = ".btn-primary, .btn-danger, .home-att-cta, .ig-act, .hw-tile, .home-quick-btn, .avatar-btn, input[type='checkbox'], input[type='radio']";
 const ERROR = ".field-error, .notice-error";
 

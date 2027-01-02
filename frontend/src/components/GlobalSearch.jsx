@@ -10,8 +10,8 @@ import { useWide } from "./HomeTrend.jsx";
 const norm = (v) => String(v ?? "").toLowerCase();
 const digits = (v) => String(v ?? "").replace(/\D/g, "");
 
-// Phones: the search floats above the tab bar. Once tapped, what was opened
-// lately and the everyday screens; while typing, filters by kind.
+// Once it's opened: what was opened lately and the everyday screens. While
+// typing, phones add filters by kind.
 const SHORTCUTS = [
   ["attendance", "green"],
   ["homework", "teal"],
@@ -61,7 +61,7 @@ function Hit({ text, term }) {
 
 // One search for the whole app: screens, students, staff and conversations,
 // grouped. Typing "class" goes straight to the Class-wise report.
-// In the header on computers; a bar above the tab bar on phones. Staff and
+// At the left of the bottom bar on computers; above the tab bar on phones. Staff and
 // conversations load the first time it's used.
 // students: the session's students. seesStaff: owners, admins, principal.
 // screens: data/screens.js.
@@ -206,7 +206,7 @@ export default function GlobalSearch({ school, students, seesStaff, screens, onS
         <input
           ref={input}
           type="search"
-          placeholder={phone ? "Students, staff, screens" : "Search anything"}
+          placeholder={phone ? "Students, staff, screens" : "Search"}
           aria-label="Search students, staff, messages and screens"
           value={q}
           onFocus={() => (warm(), typing(true))}
@@ -232,7 +232,7 @@ export default function GlobalSearch({ school, students, seesStaff, screens, onS
         )}
       </label>
 
-      {phone && !results && (
+      {(open || phone) && !results && (recentRows.length > 0 || shortcuts.length > 0) && (
         <div className="gsearch-panel" onTouchMove={() => input.current?.blur()}>
           {recentRows.length > 0 && (
             <section>

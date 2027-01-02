@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Logo from "./Logo.jsx";
 import GlassPill from "./GlassPill.jsx";
@@ -6,18 +6,8 @@ import AccountMenu from "./AccountMenu.jsx";
 import DemiFace from "./DemiFace.jsx";
 import { TeamFace } from "./EmployeeFace.jsx";
 import Icon from "./Icon.jsx";
-import { SCREEN_PIC, SECTION_PIC, picUrl } from "../data/icons.js";
+import { SCREEN_PIC, picUrl } from "../data/icons.js";
 import { SECTION_LABEL } from "../data/screens.js";
-
-// One of Godview's pictures (data/icons.js), a little muted until its tab is
-// open; the line icon when there's none (or it hasn't been made yet).
-function PicIcon({ pic, icon, on, size }) {
-  const [missing, setMissing] = useState(false);
-  if (pic && !missing)
-    return <img className={`tab-icon tab-pic${on ? " is-on" : ""}`} src={picUrl(pic)} alt="" width={size} height={size} decoding="async" onError={() => setMissing(true)} />;
-  return <Icon name={icon} size={size} className="tab-icon" weight={on ? "fill" : "regular"} />;
-}
-const TabIcon = ({ value, on, size }) => <PicIcon pic={SECTION_PIC[value]} icon={ICONS[value] ?? "file"} on={on} size={size} />;
 
 const ICONS = { home: "home", students: "scholar", academics: "academics", planner: "calendar", fees: "rupee", requests: "plane", employees: "teacher", transport: "bus" };
 
@@ -34,66 +24,30 @@ const useMedia = (query) => {
 };
 
 // sections: [[value, label, badgeCount?], …], already filtered by role.
-// Computers: plain titles along the top, with Inbox as an icon beside search;
-// pausing on one drops its panel over the page, which blurs (menus: App.jsx).
-// Search opens the same way, on a click.
-// Phones: barKeys in a bar at the bottom, then More (every other screen,
-// directly; screens: data/screens.js), with search floating above the bar. The section's sub-categories
-// float above the bar.
+// The header holds the school, the session, Demi and the account. Everything
+// else is in a glass bar at the bottom.
+// Computers: one floating row, search then every section then the + (plus). The
+// open section's screens sit above it, and pausing on another section shows
+// that one's there instead, so any screen is one click away (menus: App.jsx).
+// Phones: barKeys in the bar, then More (every other screen, directly; screens:
+// data/screens.js), with search or the section's screens floating above it.
 // onSettings: School settings (owners and admins), from the account menu.
 // session: the session picker, shown beside the logo.
 // onAsk: opens Demi (Premium): a small face beside the account, or on phones a
 // row in More (there Demi also looks in on Home, DemiPeek.jsx).
-export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, subNav = true, onSettings, onProfile, session, search, onAsk }) {
+export default function TopBar({ mode, onMode, sections, barKeys, screens, menus, subNav = true, onSettings, onProfile, session, search, plus, onAsk }) {
   const [more, setMore] = useState(false);
   const wide = useMedia("(min-width: 761px)");
   const canHover = useMedia("(hover: hover) and (min-width: 761px)");
-  const [open, setOpen] = useState(null); // a section, "search" or nothing
-  const [height, setHeight] = useState(0);
-  const inner = useRef(null);
+  // Computers: the section being pointed at, whose screens show meanwhile
+  const [peek, setPeek] = useState(null);
   const timer = useRef(0);
-  // What's in the panel stays there while it closes
-  const last = useRef(null);
-  if (open) last.current = open;
-  const shown = last.current;
-  const later = (fn, ms) => {
+  const point = (value, ms) => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(fn, ms);
+    timer.current = setTimeout(() => setPeek(value), ms);
   };
-  const close = () => (clearTimeout(timer.current), setOpen(null));
   useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(close, [mode]);
-
-  // The panel is as tall as what's in it, gliding between sections.
-  useLayoutEffect(() => {
-    const el = inner.current;
-    if (!el) return;
-    const measure = () => setHeight(el.scrollHeight);
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [shown, wide]);
-
-  useEffect(() => {
-    if (open === "search") inner.current?.querySelector(".gsearch input")?.focus();
-    else if (inner.current?.contains(document.activeElement)) document.activeElement.blur();
-  }, [open]);
-
-  // Escape closes just this; "/" opens search.
-  useEffect(() => {
-    if (!wide) return;
-    const onKey = (e) => {
-      if (e.key === "Escape" && open) {
-        e.stopPropagation();
-        close();
-      } else if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement?.tagName ?? "")) {
-        setOpen("search");
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [wide, open]);
+  useEffect(() => (clearTimeout(timer.current), setPeek(null)), [mode]);
 
   const bar = sections.filter(([v]) => barKeys.includes(v));
   const rest = sections.filter(([v]) => !barKeys.includes(v));
@@ -101,76 +55,24 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
   const at = inMore ? bar.length : bar.findIndex(([v]) => v === mode);
   const waiting = rest.reduce((n, [, , count]) => n + (count || 0), 0);
   const tab = ([value, label, count]) => (
-    <button key={value} className={mode === value ? "active" : ""} aria-current={mode === value ? "page" : undefined} aria-label={label} onClick={() => onMode(value)}>
+    <button key={value} className={mode === value ? "active" : ""} aria-current={mode === value ? "page" : undefined} aria-label={label} onMouseEnter={() => wide && canHover && point(value, peek ? 60 : 140)} onClick={() => onMode(value)}>
       <Icon name={ICONS[value] ?? "file"} size={23} className="tab-icon" weight={mode === value ? "fill" : "regular"} />
       <span className="tab-label">{label}</span>
       {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
     </button>
   );
-  const title = ([value, label, count]) => (
-    <button
-      key={value}
-      className={`${mode === value ? "active" : ""}${open === value ? " is-open" : ""}`}
-      aria-current={mode === value ? "page" : undefined}
-      aria-label={label}
-      aria-expanded={open === value}
-      onMouseEnter={() => canHover && open !== "search" && later(() => setOpen(value), open ? 70 : 120)}
-      onMouseLeave={() => open !== value && clearTimeout(timer.current)}
-      onKeyDown={(e) => {
-        if (e.key !== "ArrowDown") return;
-        e.preventDefault();
-        setOpen(value);
-        setTimeout(() => inner.current?.querySelector(".nav-link")?.focus(), 60);
-      }}
-      // No hover (touch tablets): a tap opens the panel, the only way to its screens
-      onClick={() => (canHover ? (close(), onMode(value)) : setOpen(open === value ? null : value))}
-    >
-      <TabIcon value={value} on={mode === value} size={20} />
-      <span className="tab-label">{label}</span>
-      {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
-    </button>
-  );
-  // Inbox has no panel: it opens straight away, its filters are on its page.
-  const inboxIcon = ([value, label, count]) => (
-    <button
-      key={value}
-      className={`nav-icon-btn${mode === value ? " active" : ""}`}
-      aria-current={mode === value ? "page" : undefined}
-      aria-label={label}
-      onMouseEnter={() => open && open !== "search" && later(close, 70)}
-      onClick={() => (close(), onMode(value))}
-    >
-      <TabIcon value={value} on={mode === value} size={20} />
-      <span className="tab-label">{label}</span>
-      {count > 0 && <span className="seg-count">{count > 99 ? "99+" : count}</span>}
-    </button>
-  );
-  const quick = ["attendance", "homework", "fees", "class-report", "notices"].map((k) => screens.find((s) => s.key === k)).filter(Boolean);
+  // Inbox has its filters on its page, and Home is one screen
+  const screensOf = (v) => (v && v !== "home" && v !== "requests" && menus[v]?.big.length > 1 ? menus[v].big : null);
+  const above = screensOf(peek) ?? (peek || !subNav ? null : screensOf(mode));
   return (
     <>
-      <header
-        className={`topbar${open ? " has-panel" : ""}`}
-        onMouseEnter={() => open !== "search" && clearTimeout(timer.current)}
-        onMouseLeave={() => canHover && open !== "search" && later(close, 200)}
-      >
+      <header className="topbar">
         <div className="topbar-inner">
           <span className="topbar-left">
             <Logo />
             {session}
           </span>
-          {sections.length > 1 && (
-            <nav className="topbar-tabs" aria-label="Section">
-              {sections.filter(([v]) => v !== "requests").map((s) => title(s))}
-            </nav>
-          )}
           <span className="topbar-right">
-            {wide && (
-              <button type="button" className={`nav-icon-btn${open === "search" ? " is-open" : ""}`} aria-label="Search" aria-expanded={open === "search"} onClick={() => (open === "search" ? close() : setOpen("search"))}>
-                <PicIcon pic="magnifier" icon="search" on size={20} />
-              </button>
-            )}
-            {/* Messages sit with search */}
-            {wide && sections.some(([v]) => v === "requests") && inboxIcon(sections.find(([v]) => v === "requests"))}
             {wide && onAsk && (
               <button type="button" className="ask-btn" onClick={onAsk} aria-label="Ask Demi" title="Ask Demi">
                 <DemiFace />
@@ -179,27 +81,25 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
             <AccountMenu onSettings={onSettings} onProfile={onProfile} />
           </span>
         </div>
-        {wide && (
-          <div className={`nav-panel${open ? " is-open" : ""}`} style={{ height: open ? height : 0 }}>
-            <div className="nav-panel-inner" ref={inner}>
-              <div className="nav-search" hidden={shown !== "search"} onClick={(e) => e.target.closest(".gsearch-row") && close()}>
-                {search}
-                <div className="nav-quick">
-                  <h3>Quick links</h3>
-                  {quick.map((s) => (
-                    <button key={s.key} type="button" className="nav-link" onClick={() => (close(), onMode(s.key))}>
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {menus[shown] && <NavColumns key={shown} label={sections.find(([v]) => v === shown)?.[1]} menu={menus[shown]} onPick={close} />}
+      </header>
+      {wide && (
+        <div className="dock">
+          <div className={`dock-in${peek ? " is-peek" : ""}`} onMouseLeave={() => point(null, 260)} onMouseEnter={() => clearTimeout(timer.current)}>
+            {sections.length > 1 && above && <SubNav key={peek ?? mode} links={above} counts />}
+            <div className="dock-row">
+              {search}
+              {sections.length > 1 && (
+                <nav className="dock-tabs" aria-label="Section" style={{ "--n": sections.length }}>
+                  <GlassPill index={sections.findIndex(([v]) => v === mode)} count={sections.length} />
+                  {sections.map(tab)}
+                </nav>
+              )}
+              {plus}
             </div>
           </div>
-        )}
-      </header>
-      {wide && <div className={`nav-scrim${open ? " is-open" : ""}`} onClick={close} aria-hidden="true" />}
-      {sections.length > 1 && (
+        </div>
+      )}
+      {!wide && sections.length > 1 && (
         <nav className="tabbar" aria-label="Section">
           <GlassPill index={at} count={bar.length + 1} />
           {bar.map(tab)}
@@ -228,38 +128,9 @@ export default function TopBar({ mode, onMode, sections, barKeys, screens, menus
   );
 }
 
-// One section's panel: its screens large, then columns of smaller links. The
-// links come in one after another, top to bottom.
-function NavColumns({ label, menu, onPick }) {
-  let i = 0;
-  const link = ([text, go, { current, count, face } = {}], cls) => (
-    <button key={text} type="button" className={`nav-link${cls}${current ? " is-current" : ""}`} aria-current={current ? "page" : undefined} style={{ "--i": i++ }} onClick={() => (onPick(), go())}>
-      {face && <TeamFace />}
-      {text}
-      {count > 0 && <span className="seg-count">{count}</span>}
-    </button>
-  );
-  return (
-    <div className="nav-columns">
-      <div className="nav-col">
-        <h3>{label}</h3>
-        {menu.big.map((l) => link(l, " is-big"))}
-      </div>
-      {menu.columns
-        .filter((c) => c.links.length)
-        .map((c) => (
-          <div key={c.title} className={`nav-col${c.wide ? " is-wide" : ""}`}>
-            <h3>{c.title}</h3>
-            <div className="nav-col-links">{c.links.map((l) => link(l, ""))}</div>
-          </div>
-        ))}
-    </div>
-  );
-}
-
-// Phones: where the search bar was, the section's screens. The current one is
-// kept in view when they scroll.
-function SubNav({ links }) {
+// Above the bar, the section's screens. The current one is kept in view when
+// they scroll. counts: how many wait on each (computers).
+function SubNav({ links, counts }) {
   const row = useRef(null);
   const [cut, setCut] = useState(false); // more to the right: it fades out
   const check = () => row.current && setCut(row.current.scrollLeft + row.current.clientWidth < row.current.scrollWidth - 2);
@@ -275,6 +146,7 @@ function SubNav({ links }) {
           {links.map(([text, go, o]) => (
             <button key={text} type="button" className={o?.current ? "is-current" : ""} aria-current={o?.current ? "page" : undefined} onClick={go}>
               {text}
+              {counts && o?.count > 0 && <span className="seg-count">{o.count > 99 ? "99+" : o.count}</span>}
             </button>
           ))}
         </div>

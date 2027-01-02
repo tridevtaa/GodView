@@ -143,16 +143,6 @@
   margin: 6px 0 0;
 }
 
-.segmented.pa-tabs {
-  align-self: stretch;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, auto));
-}
-
-.segmented.pa-tabs button {
-  justify-content: center;
-}
-
 /* lists */
 .pa-list {
   display: flex;
@@ -354,13 +344,6 @@
   content: "";
 }
 
-.segmented.pa-tabs button {
-  gap: 0;
-  padding-right: 6px;
-  padding-left: 6px;
-  white-space: nowrap;
-}
-
 .pa-hw {
   display: flex;
   flex-direction: column;
@@ -413,16 +396,6 @@
   margin: 8px 0 6px;
   line-height: 1.55;
   white-space: pre-wrap;
-}
-
-.segmented.pa-tabs {
-  grid-template-columns: repeat(5, 1fr);
-}
-
-@media (max-width: 420px) {
-  .segmented.pa-tabs button {
-    font-size: 12px;
-  }
 }
 
 .pa-att-today {
@@ -485,35 +458,6 @@
   margin: 0;
 }
 
-/* Tabs: four equal columns with icons, like the student page */
-.ig-tabs.pa-tabs {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-}
-
-.ig-tabs.pa-tabs button {
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  margin: 0;
-  padding: 10px 2px 9px;
-  font-size: 12px;
-}
-
-.pa-tab-icon {
-  position: relative;
-  display: inline-grid;
-}
-
-.pa-tab-icon .seg-count {
-  position: absolute;
-  top: -6px;
-  right: -12px;
-}
-
 .pa-chat {
   padding: 0;
 }
@@ -527,10 +471,6 @@
 
 /* Phones: sections live in the bottom bar, not under the child */
 @media (max-width: 760px) {
-  .ig-tabs.pa-tabs {
-    display: none;
-  }
-
   .pa-hero {
     margin-bottom: 4px;
   }
