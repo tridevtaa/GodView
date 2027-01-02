@@ -81,7 +81,7 @@ function Reply({ chat, person, onChat, onSent, skip, next }) {
   </>;
 }
 
-function Preview({ item, school, person, onReview, next, skip }) {
+function Preview({ item, school, onReview, next, skip }) {
   const { job, mail, auto } = item;
   const words = AI_JOBS[job?.job];
   const preview = job?.kind === "parents" && words.body?.(school.name);
@@ -89,13 +89,13 @@ function Preview({ item, school, person, onReview, next, skip }) {
     ({ upi: "Check payments", calls: "Open call list", cover: "Find cover", parents: "Review & send", visitors: "Review sign-outs" })[job.kind] ?? "Review list";
   return <>
     {job && <div>
-      <div className="aid-between"><b>{item.title === words.title ? `${job.count} to review` : words.title}</b><button className="aid-link" onClick={onReview}>View all <Icon name="chevronRight" size={15} /></button></div>
-      {job.people.slice(0, 2).map((p) => <div className="aid-recipient" key={p.id}><span>{p.name} {p.sub && <small>{p.sub}</small>}</span>{p.rupees > 0 && <b>{money(p.rupees)}</b>}</div>)}
+      <div className="aid-between"><b>{item.title === words.title ? `${job.count} to review` : words.title}</b>{job.count > 2 && <button className="aid-link" onClick={onReview}>View all <Icon name="chevronRight" size={15} /></button>}</div>
+      {job.people.slice(0, preview ? 2 : 4).map((p) => <div className="aid-recipient" key={p.id}><span>{p.name} {p.sub && <small>{p.sub}</small>}</span>{p.rupees > 0 && <b>{money(p.rupees)}</b>}</div>)}
     </div>}
-    <div className="aid-draft">
-      <b>{preview ? "Message in the app" : auto ? "Last run failed" : mail ? "School email" : person?.name ?? "School email"}</b>
-      <p>{preview || (auto ? ruleOf(auto) : mail ? mail.todo || mail.title : job ? AI_ROLES[job.role]?.does[job.job] || words.title : "Choose the right person for each message.")}</p>
-    </div>
+    {(preview || !job) && <div className="aid-draft">
+      <b>{preview ? "Message in the app" : auto ? "Last run failed" : "School email"}</b>
+      <p>{preview || (auto ? ruleOf(auto) : mail ? mail.todo || mail.title : "Choose the right person for each message.")}</p>
+    </div>}
     <Buttons next={next} skip={skip}><button className="btn btn-primary" onClick={onReview}>{label} <Icon name="arrowRight" size={17} /></button></Buttons>
   </>;
 }
@@ -108,7 +108,7 @@ function Activity({ row, expanded, onClick }) {
   const subtitle = status || AI_ROLES[person.role].title;
   if (expanded) return <button className="aid-film" onClick={onClick}>
     <Scene role={person.role}>
-      <span className="aid-live">{row.sending ? "Sending" : row.scheduled ? "Scheduled" : "On staff"}</span>
+      <span className="aid-live">{AI_ROLES[person.role].title}</span>
       <strong>{person.name}</strong>
       <span>{title}</span>
       {status && status !== "On staff" && <span>{status}</span>}
@@ -118,7 +118,7 @@ function Activity({ row, expanded, onClick }) {
   return <button className="aid-doing" onClick={onClick}>
     <span className="aid-ring" style={{ "--fill": `${pct ?? 0}%` }}><img src={faceOf(person.role)} alt="" /></span>
     <span className="aid-grow"><b>{title}</b><small>{person.name}{subtitle !== "On staff" && ` · ${subtitle}`}</small></span>
-    <span className="aid-tally">{metric ? <>{numbers}<small>{unit}</small></> : row.scheduled ? "Scheduled" : row.sending ? "Sending" : ""}</span>
+    <span className="aid-tally">{metric ? <>{numbers}<small>{unit}</small></> : row.scheduled && !row.sending ? <Icon name="lightning" size={18} /> : ""}</span>
     <Icon name="chevronRight" size={16} />
   </button>;
 }
@@ -128,7 +128,7 @@ function ActivityDetail({ row, show, onReview, onClose }) {
   return <Sheet title={`${person.name} · ${AI_ROLES[person.role].title}`} onClose={onClose}
     foot={<button className="btn btn-primary" onClick={() => show(person.role)}>View work & history</button>}>
     <div className="aid-detail">
-      <Scene role={person.role}><strong>{person.name}</strong></Scene>
+      <Scene role={person.role} />
       {!!sending && <p>{sending} pending on WhatsApp</p>}
       {metric && <div className="aid-draft">
         <div className="aid-between"><b>{caption}</b><span>{num(metric.n)} / {num(metric.of)}</span></div>
@@ -144,7 +144,8 @@ function ActivityDetail({ row, show, onReview, onClose }) {
   </Sheet>;
 }
 
-export default function AiDesk({ school, people, jobs, talk, box, autos, reports, onReview, onChat, onSent, show, picked, choose, expanded, back }) {
+// brief: { seen, play }, everyone's day as a story; null while there is none
+export default function AiDesk({ school, people, jobs, talk, box, autos, reports, brief, onReview, onChat, onSent, show, picked, choose, expanded, back }) {
   const [detail, setDetail] = useState(null);
   const tabs = useRef(null);
   const touch = useRef(null);
@@ -185,13 +186,13 @@ export default function AiDesk({ school, people, jobs, talk, box, autos, reports
       </div>
       <section className="aid-card" key={item.id} onTouchStart={(e) => { touch.current = e.touches[0]; }} onTouchEnd={onEnd}>
         <Scene role={person?.role}>
-          <div className="aid-by">{person ? <><img src={faceOf(person.role)} alt="" /><b>{person.name}</b> · {AI_ROLES[person.role].title}</> : "School inbox"}</div>
+          <div className="aid-by">{person ? <><img src={faceOf(person.role)} alt="" /><span><b>{person.name}</b> · {AI_ROLES[person.role].title}</span></> : "School inbox"}</div>
           <h2>{item.chat ? <>Reply to<br />{item.chat.name}</> : fee ? <>{money(item.job.rupees)}<br />in overdue fees</> : item.title}</h2>
           <span>{fee ? item.tab : item.sub}</span>
         </Scene>
         <div className="aid-copy">
           {item.chat ? <Reply key={item.chat.at} chat={item.chat} person={person} onChat={onChat} onSent={onSent} skip={skip} next={rest.length > 0} />
-            : <Preview item={item} school={school} person={person} onReview={() => onReview(item)} skip={skip} next={rest.length > 0} />}
+            : <Preview item={item} school={school} onReview={() => onReview(item)} skip={skip} next={rest.length > 0} />}
         </div>
       </section>
     </div>}
@@ -207,7 +208,9 @@ export default function AiDesk({ school, people, jobs, talk, box, autos, reports
       {rows.length > 0 && <section className="aid-panel aid-activity">
         <div className="aid-between">
           {full ? <h2>Team activity</h2> : <button className="aid-expand" onClick={() => show("activity")}>Team activity ↗</button>}
-          {!full && <span className="aid-live">{rows.length} on staff</span>}
+          {brief && <button className={`aid-play${brief.seen ? "" : " is-new"}`} onClick={brief.play}>
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.4-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z" /></svg>Today’s brief
+          </button>}
         </div>
         <div className="aid-rows">{rows.map((row) => <Activity key={row.person.role} row={row} expanded={full} onClick={() => setDetail(row.person.role)} />)}</div>
       </section>}

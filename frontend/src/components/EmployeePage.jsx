@@ -796,7 +796,7 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
           {got && !staff.length && <p className="aie-quiet">The school’s owner can hire them here.</p>}
           {got && !team && (working.length > 0 || chats.length > 0 || mails.length > 0) &&
             <AiDesk school={school} people={working} jobs={jobs} talk={talk} box={box} autos={autos} reports={tells}
-              picked={picked} choose={choose} expanded={role === "activity"} show={show} back={back}
+              brief={people.length > 1 ? { seen: played(school.id, "all"), play: () => play("all") } : null} picked={picked} choose={choose} expanded={role === "activity"} show={show} back={back}
               onChat={toChat} onReview={review} onSent={(chat) => {
                 setTalk((prev) => ({ ...prev, chats: prev.chats.filter((c) => c.id !== chat.id || c.at !== chat.at) }));
                 load();
@@ -814,7 +814,7 @@ export default function EmployeePage({ school, isOwner, brief, chat, onNamed }) 
               <Icon name="mail" size={26} /><span className="aid-grow"><b>School email</b><small>{box.address || "Set up Gmail forwarding"}</small></span><Icon name="chevronRight" size={16} />
             </button>}
             {talk?.brief && <button className="aid-doing" onClick={() => setOpen({ brief: true })}>
-              <Icon name="bell" size={24} /><span className="aid-grow"><b>WhatsApp updates</b><small>{talk.brief.on ? "On" : "Off"}</small></span><Icon name="chevronRight" size={16} />
+              <Icon name="bell" size={24} /><span className="aid-grow"><b>Your brief on WhatsApp</b><small>{talk.brief.on ? "On" : "Off"}</small></span><Icon name="chevronRight" size={16} />
             </button>}
           </div>
         </Sheet>

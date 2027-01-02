@@ -96,7 +96,7 @@ void main() {
 
   testWidgets('A decision advances only after approval and keeps the actual recipient selection', (t) async {
     await desk(t);
-    expect(find.text('Today’s brief'), findsNothing);
+    expect(find.text('Today’s brief'), findsNothing); // only one of them has something to tell
     expect(find.text('64 / 186'), findsOneWidget);
     await tap(t, 'Edit');
     await t.enterText(find.byType(TextField), 'Changed');

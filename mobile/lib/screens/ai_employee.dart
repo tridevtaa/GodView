@@ -469,7 +469,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
   List<DbRow> autos = const []; // what they may do by themselves
   List<DbRow>? tells; // what each of them has to tell
   late bool play = widget.brief; // as soon as it's here
-  bool failed = false, team = false, expanded = false;
+  bool failed = false, team = false, expanded = false, briefSeen = true;
   String? picked;
   int chatRequest = 0;
   Timer? poll;
@@ -504,11 +504,10 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     try {
       final r = await aiBrief(widget.app.school.id);
       if (!mounted) return;
-      setState(() {
-        tells = r;
-
-      });
+      setState(() => tells = r);
       _asked();
+      final seen = await playedToday(widget.app.school.id, ['all']);
+      if (mounted && seen.contains('all') != briefSeen) setState(() => briefSeen = !briefSeen);
     } catch (_) {
       // The cards stand without it
     }
@@ -532,7 +531,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
     final people = _people;
     List<DbRow> jobs() => [for (final j in _rows(got?['jobs'])) if (aiJobs.containsKey(j['job']) && people.any((p) => p.person['role'] == j['role'])) j];
     unawaited(setPlayed(widget.app.school.id, 'all'));
-
+    setState(() => briefSeen = true);
     await _playStory(
       context,
       people: people,
@@ -665,7 +664,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
       if (box?['admin'] == true)
         ListTile(leading: const Icon(Icons.mail_outline_rounded), title: const Text('School email'), subtitle: Text('${box!['address'] ?? 'Set up Gmail forwarding'}'), onTap: () => Navigator.pop(context, 'email')),
       if (talk?['brief'] != null)
-        ListTile(leading: const Icon(Icons.notifications_none_rounded), title: const Text('WhatsApp updates'), onTap: () => Navigator.pop(context, 'updates')),
+        ListTile(leading: const Icon(Icons.notifications_none_rounded), title: const Text('Your brief on WhatsApp'), subtitle: Text((talk!['brief'] as Map)['on'] == true ? 'On' : 'Off'), onTap: () => Navigator.pop(context, 'updates')),
     ]));
     if (!mounted) return;
     if (choice == 'inbox') await _inbox();
@@ -756,6 +755,7 @@ class _EmployeeScreenState extends State<EmployeeScreen> {
                   onExpand: () => setState(() => expanded = !expanded),
                   onTeam: () => setState(() => team = true),
                   onReview: _review, onSent: _sent, onInspect: _inspect,
+                  onBrief: _people.length > 1 ? _playAll : null, briefSeen: briefSeen,
                 ))),
               if (g != null && showTeam && shown.isNotEmpty)
                 SliverPadding(

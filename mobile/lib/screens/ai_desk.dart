@@ -92,18 +92,13 @@ class _Activity {
   late final int sending;
   double? ratio;
   String caption = '', unit = '', tally = '';
-  String get status => sending > 0
-      ? 'Sending'
-      : scheduled != null
-      ? 'Scheduled'
-      : 'On staff';
   String get title => sending > 0
       ? 'Sending on WhatsApp'
       : scheduled != null
-      ? aiJobs[scheduled!['job']]!.title
+      ? aiRoles[role]!.does[scheduled!['job']] ?? aiJobs[scheduled!['job']]!.title
       : ratio != null
       ? caption
-      : aiRoles[role]!.title;
+      : aiRoles[role]!.about;
   String get sub => sending > 0
       ? '$sending pending'
       : scheduled != null
@@ -227,6 +222,8 @@ class _Desk extends StatelessWidget {
     required this.onReview,
     required this.onSent,
     required this.onInspect,
+    this.onBrief,
+    this.briefSeen = true,
   });
   final List<_Decision> queue;
   final List<_Activity> activities;
@@ -238,6 +235,8 @@ class _Desk extends StatelessWidget {
   final ValueChanged<_Decision> onReview;
   final ValueChanged<DbRow> onSent;
   final ValueChanged<_Activity> onInspect;
+  final VoidCallback? onBrief; // everyone's day as a story; null while there is none
+  final bool briefSeen;
 
   @override
   Widget build(BuildContext context) {
@@ -337,7 +336,7 @@ class _Desk extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (!full) _StatePill('${activities.length} on staff'),
+                  if (onBrief != null) _BriefButton(seen: briefSeen, onPlay: onBrief!),
                 ],
               ),
               for (final a in activities) _ActivityTile(a, full, () => onInspect(a)),
@@ -559,13 +558,14 @@ class _DecisionBodyState extends State<_DecisionBody> {
           Row(
             children: [
               Expanded(child: Text(item.title == job.title ? '${row['count']} to review' : job.title, style: _deskBold)),
-              InkWell(
-                onTap: widget.onReview,
-                child: const Text('View all ›', style: _deskBold),
-              ),
+              if ((row['count'] as num? ?? 0) > 2)
+                InkWell(
+                  onTap: widget.onReview,
+                  child: const Text('View all ›', style: _deskBold),
+                ),
             ],
           ),
-          for (final p in _rows(row['people']).take(2))
+          for (final p in _rows(row['people']).take(preview != null ? 2 : 4))
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Row(
@@ -575,10 +575,7 @@ class _DecisionBodyState extends State<_DecisionBody> {
                 ],
               ),
             ),
-          _draft(
-            preview != null ? 'Message in the app' : widget.person?.name ?? 'Review',
-            preview ?? aiRoles[item.role]?.does[row['job']] ?? job.title,
-          ),
+          if (preview != null) _draft('Message in the app', preview),
         ] else if (item.kind == 'auto')
           _draft('Last run failed', autoRule(row))
         else
@@ -606,6 +603,31 @@ class _DecisionBodyState extends State<_DecisionBody> {
   }
 }
 
+// A dot until it has been played today
+class _BriefButton extends StatelessWidget {
+  const _BriefButton({required this.seen, required this.onPlay});
+  final bool seen;
+  final VoidCallback onPlay;
+  @override
+  Widget build(BuildContext context) => Badge(
+    isLabelVisible: !seen,
+    smallSize: 9,
+    backgroundColor: const Color(0xff3d7fd6),
+    alignment: const Alignment(.84, -.84),
+    child: OutlinedButton.icon(
+      onPressed: onPlay,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 38),
+        padding: const EdgeInsets.only(left: 10, right: 14),
+        backgroundColor: C.surface,
+        foregroundColor: C.text,
+      ),
+      icon: const Icon(Icons.play_arrow_rounded, size: 19),
+      label: const Text('Today’s brief', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+    ),
+  );
+}
+
 class _StatePill extends StatelessWidget {
   const _StatePill(this.text);
   final String text;
@@ -613,19 +635,9 @@ class _StatePill extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(color: const Color(0xffe7f8ef), borderRadius: BorderRadius.circular(50)),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const DecoratedBox(
-          decoration: BoxDecoration(color: _green, shape: BoxShape.circle),
-          child: SizedBox.square(dimension: 7),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: const TextStyle(color: Color(0xff05765a), fontSize: 11, fontWeight: FontWeight.w600),
-        ),
-      ],
+    child: Text(
+      text,
+      style: const TextStyle(color: Color(0xff05765a), fontSize: 11, fontWeight: FontWeight.w600),
     ),
   );
 }
@@ -648,7 +660,7 @@ class _ActivityTile extends StatelessWidget {
             child: Semantics(
               button: true,
               child: _Panorama(row.role, [
-                _StatePill(row.status),
+                _StatePill(aiRoles[row.role]!.title),
                 const SizedBox(height: 15),
                 Text(row.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                 Text(row.title, style: const TextStyle(fontSize: 13)),
@@ -696,7 +708,10 @@ class _ActivityTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(showMetric ? row.tally : row.status, style: _deskSmall),
+            if (showMetric)
+              Text(row.tally, style: _deskSmall)
+            else if (row.scheduled != null && row.sending == 0)
+              const Icon(Icons.bolt_outlined, size: 18, color: C.text3),
             const SizedBox(width: 7),
             const Icon(Icons.chevron_right, size: 17, color: C.text3),
           ],
@@ -716,7 +731,7 @@ class _ActivitySheet extends StatelessWidget {
     children: [
       ClipRRect(
         borderRadius: BorderRadius.circular(18),
-        child: _Panorama(row.role, [Text(row.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 23))]),
+        child: _Panorama(row.role, const [SizedBox(height: 120)]),
       ),
       const SizedBox(height: 16),
       if (row.sending > 0) Text('${row.sending} pending on WhatsApp', style: _hint),

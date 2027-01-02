@@ -15,6 +15,24 @@ unless an owner or admin has turned on its automation.
 | Sales & canvassing | ₹2,000 | New parents to call; the canvassing list; enquiries gone quiet; asking settled families to recommend the school | Admissions funnel over a year, positive leads |
 | Admin head (`office`) | ₹2,500 | Children with no birth certificate or Aadhaar on record | Documents complete, school papers and when they end, new CBSE circulars |
 
+## The first screen
+
+One decision at a time (`AiDesk.jsx`, `aiDesk.js`, `ai_desk.dart`): who waits on
+WhatsApp, automations that failed, work to approve, then the school's email. A
+WhatsApp answer in plain words is edited and sent there; one with a file, or
+where the parent has written again, opens the chat. Everything else opens the
+same list as before, so nothing is approved without it. Skip only moves on.
+
+Team activity beside it shows a figure from `ai_brief` for each of them, or the
+next job that goes by itself. These are how the school stands, not how far a task
+has got: nothing reports that. Today's brief plays from there. Team holds the
+cards, hiring and each one's page; Connections holds WhatsApp and the school's
+email.
+
+The wide pictures are `<role>-desk.webp` (`frontend/public/staff/` and
+`mobile/assets/employee/`), for the roles in `wide`; the others use their
+portrait.
+
 ## Automations
 
 Under AI staff, owners and admins can let a job go by itself: when, for fees how
@@ -56,9 +74,9 @@ email: docs/school-email.md.
 
 ## Hiring
 
-The owner names the receptionist the first time they open Home, then sees
-everyone as a card. A card opens that role's page, where Hire only asks: Godview admins get a notification, collect the
-payment outside the app, and press "Paid, start" on godview.in/admin. The price
+The owner names the receptionist the first time they open Home. Under Team,
+everyone is a card that opens that role's page, where Hire only asks: Godview
+admins get a notification, collect the payment outside the app, and press "Paid, start" on godview.in/admin. The price
 agreed is kept with the hire, so changing the list later doesn't change it.
 Letting someone go stops them the same day and tells the admins. They only work
 at Premium schools.

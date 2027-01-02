@@ -53,7 +53,7 @@ export function activityFor(person, reports, autos, recent) {
   const rules = autos.filter((a) => a.role === role && a.on && AI_JOBS[a.job]);
   const scheduled = rules.find((a) => !a.problem);
   const sending = recent.filter((c) => c.role === role && c.ours && ["sending", "queued"].includes(c.state)).length;
-  const title = sending ? "Sending on WhatsApp" : scheduled ? AI_JOBS[scheduled.job].title : metric ? caption : AI_ROLES[role].title;
+  const title = sending ? "Sending on WhatsApp" : scheduled ? AI_ROLES[role].does[scheduled.job] ?? AI_JOBS[scheduled.job].title : metric ? caption : AI_ROLES[role].about;
   const status = sending ? `${sending} pending` : scheduled ? ruleOf(scheduled) : metric ? "" : "On staff";
   return { person, rules, title, status, metric, caption, unit, sending, scheduled };
 }

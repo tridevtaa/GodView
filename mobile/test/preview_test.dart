@@ -1838,7 +1838,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Connections'));
     await t.pumpAndSettle();
-    await t.tap(find.text('WhatsApp updates'));
+    await t.tap(find.text('Your brief on WhatsApp'));
     await t.pumpAndSettle();
     await look('wa-brief-ask');
     expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Open WhatsApp')).onPressed, isNotNull);
@@ -1972,7 +1972,7 @@ void main() {
 
     // The brief, a slide from each
     await shot(t, EmployeeScreen(app: app), 'story-page');
-    expect(find.text('Today’s brief'), findsNothing);
+    expect(find.text('Today’s brief'), findsOneWidget);
     await t.pumpWidget(MaterialApp(theme: godviewTheme(), home: EmployeeScreen(key: UniqueKey(), app: app, brief: true)));
     await t.pumpAndSettle();
     await look('story-1');
